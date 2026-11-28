@@ -1224,6 +1224,7 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adj
 }
 .money-field input::placeholder { color: var(--ink-3); font-weight: 500; font-size: 15px; }
 .money-field i { font-style: normal; font-weight: 700; color: var(--ink-3); }
+.money-field.unit-words i { font-size: 14px; font-weight: 600; }
 .tool-out { display: contents; }
 .plan-rows .money-field { margin-top: 2px; }
 .plan-rows .money-field .mf-l { font-size: 13.5px; white-space: nowrap; }

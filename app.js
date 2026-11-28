@@ -1650,7 +1650,7 @@
       var rs = reminderCardState();
       if (rs) {
         html += '<div class="card reminder-card"><div class="rc-head"><span class="rc-ic">' + ICON.bell + '</span><div>' +
-          '<b>תזכורת יומית בערב</b><span>' + (rs === 'install'
+          '<b>' + (IS_NATIVE ? 'תזכורת בבוקר ואחר הצהריים' : 'תזכורת יומית בערב') + '</b><span>' + (rs === 'install'
             ? 'באייפון תזכורות עובדות רק מהאפליקציה המותקנת במסך הבית.'
             : 'הודעה קצרה רק בימים שעוד לא עשית שיעור. אפשר לכבות בפרופיל.') + '</span></div></div>' +
           '<div class="row"><button class="btn" data-act="' + (rs === 'install' ? 'install' : 'reminder-on') + '" data-from="home" data-placement="home">' +
@@ -1773,6 +1773,7 @@
   function openSheet(inner, cls, skin) {
     if (tour) tourEnd('sheet');
     closeSheet(true);
+    toolOther = {}; toolFocus = null; // every tool opens with only the boxes its numbers need
     var wrap = document.createElement('div');
     wrap.id = 'sheet';
     wrap.innerHTML = '<div class="scrim" data-act="close-sheet"></div><div class="sheet gutter' + (cls ? ' ' + cls : '') + '"' +
@@ -3617,7 +3618,7 @@
     openSheet('<div class="ask-ic">' + ICON.bell + '</div>' + (st === 'install'
       ? '<h3>תזכורת יומית באייפון</h3><p class="lead">באייפון התראות עובדות רק מהאפליקציה שבמסך הבית. מוסיפים אותה פעם אחת, וההתקדמות עוברת לשם לבד.</p>' +
         '<button class="btn gold" data-act="install" data-placement="done_ask">' + ICON.addHome + 'איך מוסיפים</button>'
-      : '<h3>להדליק תזכורת יומית?</h3><p class="lead">הודעה קצרה אחת בערב, רק בימים שעוד לא עשית שיעור. ככה הרצף לא נשבר.</p>' +
+      : '<h3>להדליק תזכורת יומית?</h3><p class="lead">' + (IS_NATIVE ? 'שתי הודעות קצרות ביום, בבוקר ואחר הצהריים' : 'הודעה קצרה אחת בערב') + ', רק בימים שעוד לא עשית שיעור. ככה הרצף לא נשבר.</p>' +
         (S.share || IS_NATIVE ? '' : '<p class="fine">התזכורת עובדת דרך נתוני השימוש, ולכן הדלקה שלה מדליקה גם את שיתוף נתוני השימוש האנונימיים.</p>') +
         '<button class="btn gold" data-act="done-ask-on">' + ICON.bell + 'להדליק תזכורת</button>') + skip);
   }
@@ -4199,63 +4200,79 @@
   // to the front or a lesson ends, the evenings of the next two weeks are handed to the phone, without today once
   // today's lesson is done. Someone who stays away longer than that stops hearing from us. Works with usage sharing off.
   var nativePerm = 'default'; // 'granted' | 'denied' | 'default' (not asked yet), read from the phone at every open
+  // 0.44 (Jonathan, 28.11: "פעמיים ביום, פעם בבוקר, פעם בערב. ורנדומלי, כל פעם שעה אחרת"): two reminders a day, one in
+  // each window of config.reminders.slots (08:00-13:00 and 15:00-20:00), at a minute that changes from day to day. The
+  // minute comes from this device's id and the date, so planning again on the next open keeps the same times.
+  function remRand(key) {
+    var h = 2166136261, x = String(S.uid || '') + '|' + key;
+    for (var j = 0; j < x.length; j++) { h ^= x.charCodeAt(j); h = Math.imul(h, 16777619) >>> 0; }
+    return h / 4294967296;
+  }
   function nativeReminderItems() {
-    var out = [], now = Date.now(), d0 = new Date(), msgs = RCFG.messages || [], doneToday = S.lastDay === dayKey();
-    for (var i = 0; i < 14 && msgs.length; i++) {
-      var d = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() + i, RCFG.hour, 0, 0, 0);
-      if (d.getTime() < now + 60000 || (i === 0 && doneToday)) continue;
-      out.push({ id: 'daily-' + dayKey(d), kind: 'daily', at: d.getTime(), title: CFG.appName, body: msgs[d.getDay() % msgs.length] });
+    var out = [], now = Date.now(), d0 = new Date(), doneToday = S.lastDay === dayKey(), slots = RCFG.slots || [[8, 0, 13, 0], [15, 0, 20, 0]];
+    for (var i = 0; i < 14; i++) {
+      if (i === 0 && doneToday) continue;
+      var day = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() + i), key = dayKey(day);
+      for (var s = 0; s < slots.length; s++) {
+        var w = slots[s], a = w[0] * 60 + w[1], b = w[2] * 60 + w[3], m = a + Math.floor(remRand(key + ':' + s) * (b - a + 1));
+        var at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(m / 60), m % 60, 0, 0).getTime();
+        if (at >= now + 60000) out.push({ id: 'daily-' + key + '-' + s, day: i, slot: s, at: at });
+      }
     }
     return out;
   }
   // 0.44 (Jonathan, 28.11: "לשפר את כל ה-notifications", then "תשפר אותם מקסימום"): the reminder speaks to this person.
   // Every open and every finished lesson plans the next two weeks again, so each line is true on the day it shows.
-  // - Days: today to day 3 every day, then days 5, 7, 10 and 14 (config.reminders.ladder). Day 14 is a goodbye, and after
-  //   it nothing comes until the next open: someone away for weeks hears less, not the same line every evening.
-  // - What: the streak while it is alive, the next lesson by name, its one line, a line on its unit's topic, a week-away
-  //   line, then lines from config.reminders.messages (by date, so two days in a row never repeat).
-  // - A streak of 2 days or more that breaks tonight gets a second, later reminder (lateHour); with a day off held, that
-  //   reminder says the day off will cover tonight, and that a lesson now keeps the day off for later.
-  // Each reminder has a kind (streak, next, what, topic, line, week, last, late), so push_clicked shows what works.
+  // - Days: today to day 3, then days 5, 7, 10 and 13 (config.reminders.ladder), morning and evening. Day 13 is one
+  //   goodbye in the evening, and after it nothing comes until the next open.
+  // - Morning: the streak while it is alive, else the next lesson by name, its one line, a line on its unit's topic, or
+  //   the week-away line. Evening: with a streak of 2+ that ends tonight, "ends at midnight" (or, with a day off held,
+  //   that the day off will cover it); otherwise a line from config.reminders.messages (by date and slot, never the same
+  //   twice in a row) or the next lesson.
+  // Each reminder has a kind (streak, late, late_off, next, what, topic, week, line, last, practice) for push_clicked.
   // The title carries the news: the phone already shows the app's name above it.
   function reminderPersonal(items) {
     var today = dayKey(), done = S.lastDay === today, streak = currentStreak(), nx = currentLesson();
-    var ladder = RCFG.ladder || [0, 1, 2, 3, 5, 7, 10, 14], last = ladder[ladder.length - 1];
-    var msgs = RCFG.messages || [], topic = nx && RCFG.unitLines ? RCFG.unitLines[String(nx.unit.id)] : null;
+    var ladder = RCFG.ladder || [0, 1, 2, 3, 5, 7, 10, 13], last = ladder[ladder.length - 1];
+    var msgs = RCFG.messages || [], topic = nx && RCFG.unitLines ? RCFG.unitLines[String(nx.unit.id)] || [] : [];
     var min = nx ? lessonMinutes(nx) : 3, nxNext = nx ? ' הבא בתור: ' + nx.title : '';
+    var what = nx ? 'שיעור של ' + min + ' דקות' : 'תרגול של שתי דקות', cover = DO.enabled && streak >= DO.minStreak && S.daysOff > 0;
     var out = [];
     items.forEach(function (it) {
-      var day = new Date(it.at), i = daysBetween(today, dayKey(day));
+      var i = it.day, sl = it.slot, day = new Date(it.at);
       if (ladder.indexOf(i) < 0) return;
-      var t = null, b = null, k = 'line', live = (i === 0 && !done) || (i === 1 && done); // the streak is still alive that day
-      if (live && streak > 0) {
-        t = streak === 1 ? 'אתמול התחלת רצף' : 'רצף של ' + streak + ' ימים';
-        b = 'שיעור אחד היום, והרצף עולה ל-' + (streak + 1) + '.' + nxNext; k = 'streak';
-      } else if (i === last) {
+      var live = streak > 0 && ((i === 0 && !done) || (i === 1 && done)); // the streak is still alive that day
+      var doy = Math.floor((new Date(day.getFullYear(), day.getMonth(), day.getDate()) - new Date(day.getFullYear(), 0, 1)) / 864e5);
+      var t = null, b = null, k = 'line';
+      var line = function () { if (msgs.length) { t = CFG.appName; b = msgs[(doy * 2 + sl) % msgs.length]; k = 'line'; } };
+      var next = function () { t = 'השיעור הבא שלך, ' + min + ' דקות'; b = nx.title; k = 'next'; };
+      if (i === last) {
+        if (sl === 0) return;
         t = 'נעצור כאן עם התזכורות'; b = 'נראה שהן לא עוזרות כרגע. ' + (nx ? 'השיעור הבא, "' + nx.title + '", יחכה לך מתי שנוח לך.' : 'אפשר לחזור לתרגל מתי שנוח לך.'); k = 'last';
       } else if (!nx) {
-        t = 'סיימת את כל השיעורים'; b = 'תרגול של שתי דקות שומר על מה שלמדת.'; k = 'practice';
-      } else if (i <= 1) { t = 'השיעור הבא שלך, ' + min + ' דקות'; b = nx.title; k = 'next'; }
-      else if (i === 2 && nx.what) { t = 'חוזרים לשיעור הבא?'; b = nx.what; k = 'what'; }
-      else if (i === 3 && topic && topic.length) { t = nx.unit.title; b = topic[day.getDate() % topic.length]; k = 'topic'; }
-      else if (i === 7) { t = 'שבוע בלי שיעור'; b = 'השיעור הבא, "' + nx.title + '", לוקח ' + min + ' דקות. אפשר להמשיך מאיפה שעצרת.'; k = 'week'; }
-      else if (msgs.length) { var doy = Math.floor((day - new Date(day.getFullYear(), 0, 1)) / 864e5); t = CFG.appName; b = msgs[doy % msgs.length]; }
+        if (sl === 0) { t = 'סיימת את כל השיעורים'; b = 'תרגול של שתי דקות שומר על מה שלמדת.'; k = 'practice'; } else line();
+      } else if (live) {
+        if (sl === 0) {
+          t = streak === 1 ? 'אתמול התחלת רצף' : 'רצף של ' + streak + ' ימים';
+          b = 'שיעור אחד היום, והרצף עולה ל-' + (streak + 1) + '.' + nxNext; k = 'streak';
+        } else if (streak >= 2) {
+          k = cover ? 'late_off' : 'late';
+          t = cover ? 'יום חופש ישמור הלילה על הרצף' : 'הרצף של ' + streak + ' ימים נגמר בחצות';
+          b = cover ? 'רוצה לשמור אותו ליום עמוס? ' + what + ' עכשיו, והוא נשאר אצלך.' : 'עוד יש זמן. ' + what + ' שומר עליו.';
+        } else next();
+      } else if (i <= 1) { if (sl === 0) next(); else line(); }
+      else if (i === 2) { if (sl === 0 && nx.what) { t = 'חוזרים לשיעור הבא?'; b = nx.what; k = 'what'; } else line(); }
+      else if (i === 3) { if (sl === 0 && topic[0]) { t = nx.unit.title; b = topic[0]; k = 'topic'; } else line(); }
+      else if (i === 7) { if (sl === 0) { t = 'שבוע בלי שיעור'; b = 'השיעור הבא, "' + nx.title + '", לוקח ' + min + ' דקות. אפשר להמשיך מאיפה שעצרת.'; k = 'week'; } else line(); }
+      else if (i === 10 && sl === 1 && topic[1]) { t = nx.unit.title; b = topic[1]; k = 'topic'; }
+      else if (sl === 0) line(); else next();
       if (!b) return;
       out.push({ id: it.id, kind: k, at: it.at, title: t || CFG.appName, body: b });
     });
-    // a streak of 2+ that ends tonight (today with no lesson yet, or tomorrow after today's lesson): one more, later reminder
-    var late = +RCFG.lateHour || 0, hr = S.reminder && S.reminder.hour >= 0 ? +S.reminder.hour : RCFG.hour;
-    if (late > hr && streak >= 2) {
-      var ld = new Date(), lat = new Date(ld.getFullYear(), ld.getMonth(), ld.getDate() + (done ? 1 : 0), late, +RCFG.lateMinute || 0, 0, 0);
-      var what = nx ? 'שיעור של ' + min + ' דקות' : 'תרגול של שתי דקות';
-      var cover = DO.enabled && streak >= DO.minStreak && S.daysOff > 0;
-      // with a day off held, the streak does not end tonight: the line says so, and offers to keep the day off for later
-      if (lat.getTime() > Date.now() + 60000) out.push({ id: 'late-' + dayKey(lat), kind: cover ? 'late_off' : 'late', at: lat.getTime(),
-        title: cover ? 'יום חופש ישמור הלילה על הרצף' : 'הרצף של ' + streak + ' ימים נגמר בחצות',
-        body: cover ? 'רוצה לשמור אותו ליום עמוס? ' + what + ' עכשיו, והוא נשאר אצלך.' : 'עוד יש זמן. ' + what + ' שומר עליו.' });
-    }
     return out;
   }
+  // how the reminders arrive, for the switch, the popups and the toast
+  function remWhenText() { return IS_NATIVE ? 'שתי הודעות ביום, בבוקר ואחר הצהריים, כל יום בשעה אחרת בין 8:00 ל-20:00' : 'הודעה אחת בערב, החל מ-' + hourLabel(); }
   // 0.44: a tap on a reminder lands on the next lesson's card (one more tap starts it), like a ?go= link
   function reminderLand() {
     var cur = currentLesson();
@@ -4293,7 +4310,7 @@
       render();
       var nb = document.querySelector('#sheet [data-act="popup-reminder-on"]');
       if (nb) nb.outerHTML = '<p class="nudge">' + ICON.check + '<span>התראות דלוקות</span></p>';
-      toast(ICON.bell + '<b>סגור.</b> תזכורת כל ערב, החל מ-' + hourLabel(), 'info', 2600);
+      toast(ICON.bell + '<b>סגור.</b> תזכורת פעמיים ביום, בין 8:00 ל-20:00', 'info', 2600);
       fin();
     }).catch(function (e) {
       pushBusy = false;
@@ -4660,7 +4677,7 @@
     openSheet('<div class="ask-ic">' + ICON.bell + '</div>' + (st === 'install'
       ? '<h3>תזכורת יומית באייפון</h3><p class="lead">באייפון התראות עובדות רק מהאפליקציה שבמסך הבית. מוסיפים אותה פעם אחת, ושם מדליקים תזכורת.</p>' +
         '<button class="btn gold" data-act="install" data-placement="popup">איך מתקינים</button>'
-      : '<h3>להדליק התראות?</h3><p class="lead">הודעה קצרה אחת בערב, רק בימים שעוד לא עשית שיעור. ככה הרצף לא נשבר.</p>' +
+      : '<h3>להדליק התראות?</h3><p class="lead">' + (IS_NATIVE ? 'שתי הודעות קצרות ביום, בבוקר ואחר הצהריים' : 'הודעה קצרה אחת בערב') + ', רק בימים שעוד לא עשית שיעור. ככה הרצף לא נשבר.</p>' +
         (S.share || IS_NATIVE ? '' : '<p class="fine">התזכורת עובדת דרך נתוני השימוש, ולכן הדלקה שלה מדליקה גם את שיתוף נתוני השימוש האנונימיים.</p>') +
         '<button class="btn gold" data-act="popup-reminder-on">' + ICON.bell + 'להדליק התראות</button>') +
       '<button class="btn text" data-act="popup-later">לא עכשיו</button>');
@@ -4678,7 +4695,7 @@
   function reminderRow() {
     var st = pushState();
     if (st === 'unsupported') return '';
-    var daily = 'הודעה אחת בערב, החל מ-' + hourLabel() + ', רק אם עוד לא עשית שיעור באותו יום.';
+    var daily = remWhenText() + ', רק אם עוד לא עשית שיעור באותו יום.';
     var note = st === 'install' ? 'באייפון זה עובד רק מהאפליקציה המותקנת במסך הבית.'
       : st === 'denied' ? (IS_NATIVE ? 'ההתראות חסומות. מאפשרים אותן בהגדרות האייפון, תחת ' + esc(CFG.appName) + ', וחוזרים לכאן.' : 'ההתראות חסומות. מאפשרים אותן בהגדרות הדפדפן או הטלפון ופותחים שוב.')
       : (st === 'off' && !S.share && !IS_NATIVE) ? daily + ' התזכורת עובדת דרך נתוני השימוש, ולכן הדלקה שלה מדליקה גם את שיתוף נתוני השימוש האנונימיים.'
@@ -5732,7 +5749,7 @@
       my_plan: civ ? 'הכסף שבצד וקרן חירום בעמוד אחד: לכל שקל תפקיד.' : 'פיקדון, מענק וקרן חירום בעמוד אחד: לכל שקל תפקיד, עוד לפני שהכסף נכנס.' }[id] || '';
   }
   function toolIcon(id) { return { discharge: ICON.coins, pikadon_check: ICON.shieldCheck, time_machine: ICON.hourglass, fees: ICON.percent, my_plan: ICON.jars }[id] || ICON.toolbox; }
-  function yearsText(y) { return y + (y > 10 ? ' שנה' : ' שנים'); }
+  function yearsText(y) { return y === 1 ? 'שנה אחת' : y === 2 ? 'שנתיים' : y + (y > 10 ? ' שנה' : ' שנים'); }
   function pctText(x) { return ltr(String(+(+x).toFixed(2)) + '%'); }
   function money0(v) { return 'כ-' + fmt(v) + ' ₪'; } // plain text, for the notes copy
   function monthsText(n) { return n === 1 ? 'כחודש' : 'כ-' + n + ' חודשים'; }
@@ -5916,6 +5933,11 @@
     if (key === 'plan') { var pc = planCalc(); if (pc && pc.complete && !S.tools.plan.done) { S.tools.plan.done = true; planJustDone = true; } }
     save();
     if (typing) toolPatch(typing); else { sfx.tap(); toolRefresh(); }
+    if (toolFocus && !typing) {
+      var fb = document.querySelector('#sheet [data-act="tool-num"][data-id="' + toolFocus[0] + '"][data-k="' + toolFocus[1] + '"]');
+      toolFocus = null;
+      if (fb) { try { fb.focus({ preventScroll: true }); fb.scrollIntoView({ block: 'nearest' }); } catch (e) { /* ignore */ } }
+    }
     var live = document.getElementById('tool-live');
     if (live) live.textContent = toolAnnounce(key);
     if (planJustDone) {
@@ -5933,6 +5955,8 @@
   }
   function toolSetField(key, c, k, v, d) {
     var A = amountCfg(), C = planCfg();
+    if (v === 'other') { toolOther[key + ':' + k] = true; toolFocus = [key, k]; return; } // opens the box; the number changes once typed
+    if (v != null) toolOther[key + ':' + k] = false;
     if (k === 'amt') {
       if (d) { c.src = 'custom'; c.amount = stepAmount(c.amount, d); }
       else if (v === 'grant') { c.src = 'grant'; c.amount = grantEstimate(); }
@@ -5953,15 +5977,18 @@
     var key = el.getAttribute('data-id'), k = el.getAttribute('data-k');
     if (['growth', 'fees', 'plan'].indexOf(key) < 0) return;
     var raw = String(el.value || '').replace(/[^\d]/g, '').replace(/^0+(?=\d)/, '').slice(0, 7), v = raw === '' ? null : +raw;
-    toolSet(key, function (c) {
+    // when the box loses focus the number was already counted while typing: only its look changes. Nothing is redrawn,
+    // so a tap on a chip that took the focus away still lands on that chip.
+    if (!final) toolSet(key, function (c) {
       var C = planCfg(), I;
       if (k === 'amt') { c.src = 'custom'; c.amount = clampAmount(v || 0); }
       else if (k === 'monthly') c.monthly = clampMonthly(v || 0);
+      else if (k === 'years') c.years = v == null ? null : Math.min(50, Math.max(1, v));
       else if (k === 'g') { I = planIn(); c.g = v == null ? null : I.soldier && I.est ? Math.min(I.est.grant, v) : clampAmount(v); }
       else if (k === 'expenses') c.expenses = v == null ? null : Math.min(C.ex.max, Math.max(C.ex.min, v));
       else if (k === 'treat') c.treat = Math.min(1e6, v || 0);
       else if (k === 'transfer') c.transfer = v == null ? C.transferDefault : Math.max(100, clampMonthly(v));
-    }, final ? null : el);
+    }, el);
     if (final) {
       var box = document.querySelector('#sheet [data-act="tool-num"][data-id="' + key + '"][data-k="' + k + '"]');
       var st = key === 'growth' ? growthState() : key === 'fees' ? feesState() : planState();
@@ -6090,32 +6117,47 @@
     var g = grantEstimate(), A = amountCfg();
     return g ? { src: 'grant', amount: g } : { src: 'preset', amount: A.presets.indexOf(10000) >= 0 ? 10000 : A.presets[0] || 10000 };
   }
+  // 0.44: any whole number of years from 1 to 50 (the round ones are chips, the rest go in the "אחר" box)
+  function clampYears(v, def) { v = Math.round(+v); return v >= 1 && v <= 50 ? v : def; }
   function pickIn(list, v, def) { return (list || []).indexOf(v) >= 0 ? v : def; }
   function chipBtn(attrs, pressed, label) { return '<button class="chip-btn" ' + attrs + ' aria-pressed="' + !!pressed + '">' + label + '</button>'; }
   function setAttrs(key, k, v) { return 'data-act="tool-set" data-id="' + key + '" data-k="' + k + '" data-v="' + v + '"'; }
   var KEY_TOOL = { check: 'pikadon_check', growth: 'time_machine', fees: 'fees', plan: 'my_plan' };
   // 0.44 (Jonathan, 28.11: "אין בו שום הגיון מבחינת בחירה של הסכומים", "למה הכי הרבה שאפשר להפקיד זה 300₪??"): every
   // amount is a box to type any sum in, with a few round sums as shortcuts. A typed sum updates the result as it is typed.
-  function moneyField(key, k, val, label, ph) {
-    return '<label class="money-field"><span class="mf-l">' + label + '</span><span class="mf-box"><input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" enterkeyhint="done" dir="ltr"' +
-      ' data-act="tool-num" data-id="' + key + '" data-k="' + k + '" value="' + (val ? fmt(val) : '') + '" placeholder="' + (ph || '') + '" aria-label="' + label + ', בשקלים"><i>₪</i></span></label>';
+  function moneyField(key, k, val, label, ph, unit) {
+    return '<label class="money-field' + (unit ? ' unit-words' : '') + '"><span class="mf-l">' + label + '</span><span class="mf-box"><input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" enterkeyhint="done" dir="ltr"' +
+      ' data-act="tool-num" data-id="' + key + '" data-k="' + k + '" value="' + (val ? fmt(val) : '') + '" placeholder="' + (ph || '') + '" aria-label="' + label + (unit ? ', ב' + unit : ', בשקלים') + '"><i>' + (unit || '₪') + '</i></span></label>';
+  }
+  // 0.44 (Jonathan, 28.11: "תעשה כפתור של אחר, ואז טקסט בוקס, שלא יופיע לכולם"): round choices first, and a last chip
+  // "אחר" that opens a box for an exact number. The box shows only after "אחר", or when the number already is not one of
+  // the round choices. Which boxes are open is kept for the open sheet only.
+  var toolOther = {}, toolFocus = null;
+  function otherOn(key, k, custom) { var f = toolOther[key + ':' + k]; return f != null ? f : !!custom; }
+  function otherChip(key, k, on) { return chipBtn(setAttrs(key, k, 'other'), on, 'אחר'); }
+  function yearsPicker(key, st, list, label) {
+    var on = otherOn(key, 'years', list.indexOf(st.years) < 0);
+    return '<div class="calc-field"><span class="eyebrow">' + label + '</span><div class="chips">' +
+      list.map(function (y) { return chipBtn(setAttrs(key, 'years', y), !on && st.years === y, yearsText(y)); }).join('') + otherChip(key, 'years', on) + '</div>' +
+      (on ? moneyField(key, 'years', list.indexOf(st.years) < 0 ? st.years : null, 'כמה שנים בדיוק', 'למשל 15', 'שנים') : '') + '</div>';
   }
   function amountPicker(key, st) {
-    var A = amountCfg(), g = grantEstimate();
-    var chips = (g ? chipBtn(setAttrs(key, 'amt', 'grant'), st.src === 'grant', 'המענק שלך<small>' + money(g) + '</small>') : '') +
+    var A = amountCfg(), g = grantEstimate(), on = otherOn(key, 'amt', st.src === 'custom');
+    var chips = (g ? chipBtn(setAttrs(key, 'amt', 'grant'), !on && st.src === 'grant', 'המענק שלך<small>' + money(g) + '</small>') : '') +
       // the grant stands in for the round sum nearest to it, so the chips stay on one row
       A.presets.filter(function (p) { return !(g && p && Math.abs(p - g) < 8000); }).map(function (p) {
-        return chipBtn(setAttrs(key, 'amt', p), st.src !== 'grant' && st.amount === p, p ? ltr(fmt(p) + ' ₪') : 'מאפס');
-      }).join('');
+        return chipBtn(setAttrs(key, 'amt', p), !on && st.src !== 'grant' && st.amount === p, p ? ltr(fmt(p) + ' ₪') : 'מאפס');
+      }).join('') + otherChip(key, 'amt', on);
     return '<div class="calc-field"><span class="eyebrow">כמה יש בצד היום</span><div class="chips">' + chips + '</div>' +
-      moneyField(key, 'amt', st.amount, 'או כל סכום אחר', '0') +
+      (on ? moneyField(key, 'amt', st.src === 'custom' ? st.amount : null, 'כמה בדיוק', 'למשל 15,000') : '') +
       (!g && S.status !== 'civ' && calcEnabled() ? '<button class="link" data-act="tool-calc" data-id="' + KEY_TOOL[key] + '">לחשב קודם את המענק</button>' : '') + '</div>';
   }
   function monthlyPicker(key, st) {
-    var chips = (TG.monthly || [0]).map(function (m) { return chipBtn(setAttrs(key, 'monthly', m), st.monthly === m, m ? ltr(fmt(m) + ' ₪') : 'בלי'); }).join('');
+    var list = TG.monthly || [0], on = otherOn(key, 'monthly', list.indexOf(st.monthly) < 0);
+    var chips = list.map(function (m) { return chipBtn(setAttrs(key, 'monthly', m), !on && st.monthly === m, m ? ltr(fmt(m) + ' ₪') : 'בלי'); }).join('') + otherChip(key, 'monthly', on);
     var sol = S.status === 'sadir' || S.status === 'pre' || !S.status;
     return '<div class="calc-field"><span class="eyebrow">ועוד כל חודש</span><div class="chips">' + chips + '</div>' +
-      moneyField(key, 'monthly', st.monthly, 'או כל סכום בחודש', 'למשל 800') +
+      (on ? moneyField(key, 'monthly', list.indexOf(st.monthly) < 0 ? st.monthly : null, 'כמה בדיוק בחודש', 'למשל 800') : '') +
       '<p class="fine">' + (sol ? 'משכורת של חייל סדיר היא בערך ' + ltr('2,000 ₪') + ' בחודש, ושל לוחם בערך ' + ltr('2,900 ₪') + '. גם חלק קטן ממנה, כל חודש, מצטבר.'
         : 'למשל סכום קבוע מהמשכורת, שעובר לבד ביום שהיא נכנסת.') + '</p></div>';
   }
@@ -6149,7 +6191,7 @@
   function realValue(A, m, y, infl) { return (A + 12 * y * m) / Math.pow(1 + infl, y); }
   function growthState() {
     var raw = S.tools.growth, a = readAmount(raw) || defaultAmount();
-    return { src: a.src, amount: a.amount, years: pickIn(TG.years, raw && raw.years, TG.defaultYears || 10), monthly: clampMonthly(raw && raw.monthly) };
+    return { src: a.src, amount: a.amount, years: clampYears(raw && raw.years, TG.defaultYears || 10), monthly: clampMonthly(raw && raw.monthly) };
   }
   function growthRows(st) {
     var dep = roundShow(st.amount + 12 * st.years * st.monthly);
@@ -6177,7 +6219,6 @@
       if (i === rows.length - 1) return 'מהכיס: ' + money(dep) + '. עוד ' + money(gain) + ' הוסיפה הריבית דריבית.';
       return '';
     });
-    var years = (TG.years || []).map(function (y) { return chipBtn(setAttrs('growth', 'years', y), st.years === y, yearsText(y)); }).join('');
     // 0.30: the example rates come from config.tools.growth.rates (4, 7 and 10 since Jonathan's "תן ממוצע של 10% בשנה", 13.11)
     var pos = rows.filter(function (x) { return x.r > 0; }).map(function (x) { return x.r; }), hi = pos[pos.length - 1], lo = pos[0];
     var rateList = pos.map(function (r) { return ltr(r + '%'); });
@@ -6188,7 +6229,7 @@
       (gain > dep ? '<p>ב-' + ltr(top.r + '%') + ', רוב הסכום הגיע מהריבית דריבית, לא מהכיס.</p>' : '');
     return '<h3>מכונת הזמן</h3><p class="lead">בוחרים סכום ומספר שנים, ורואים מה הזמן עושה לו: כשהוא רק יושב בעו״ש, וכשהוא גדל ב-' + listOr + ' בשנה.</p>' +
       amountPicker('growth', st) +
-      '<div class="calc-field"><span class="eyebrow">כמה שנים</span><div class="chips">' + years + '</div></div>' +
+      yearsPicker('growth', st, TG.years || [10, 20, 30, 40], 'כמה שנים') +
       monthlyPicker('growth', st) +
       (emptyGrow(st) ? EMPTY_GROW : '<div class="tool-result"><div class="tr-head">' + (st.amount ? ltr(fmt(st.amount) + ' ₪') + (st.monthly ? ' ועוד ' + ltr(fmt(st.monthly) + ' ₪') + ' בחודש' : '') : ltr(fmt(st.monthly) + ' ₪') + ' בחודש') +
         ', בעוד ' + yearsText(st.years) + ', אם הכסף...</div>' + tmBars(rows, false, notes) +
@@ -6203,7 +6244,7 @@
   // ----- what management fees cost (level 4) -----
   function feesState() {
     var raw = S.tools.fees, a = readAmount(raw) || readAmount(S.tools.growth) || defaultAmount();
-    return { src: a.src, amount: a.amount, years: pickIn(TF.years, raw && raw.years, TF.defaultYears || 30), gap: pickIn(TF.gaps, raw && raw.gap, TF.defaultGap || 0.5),
+    return { src: a.src, amount: a.amount, years: clampYears(raw && raw.years, TF.defaultYears || 30), gap: pickIn(TF.gaps, raw && raw.gap, TF.defaultGap || 0.5),
       monthly: clampMonthly(raw && raw.monthly) };
   }
   // both totals are rounded first, so the gap on screen always adds up
@@ -6219,11 +6260,10 @@
   }
   function feesBody() {
     var st = feesState(), f = feesCalc(st), l33 = BY_ID['3.3'];
-    var years = (TF.years || []).map(function (y) { return chipBtn(setAttrs('fees', 'years', y), st.years === y, yearsText(y)); }).join('');
     var gaps = (TF.gaps || []).map(function (g) { return chipBtn(setAttrs('fees', 'gap', g), st.gap === g, pctText(g)); }).join('');
     return '<h3>כמה עולים דמי ניהול?</h3><p class="lead">דמי ניהול יורדים מהחיסכון בשקט: אחוז ממה שנצבר, בכל שנה, גם בשנים של ירידות.</p>' +
       amountPicker('fees', st) +
-      '<div class="calc-field"><span class="eyebrow">לכמה שנים</span><div class="chips">' + years + '</div></div>' +
+      yearsPicker('fees', st, TF.years || [10, 20, 30, 40], 'לכמה שנים') +
       '<div class="calc-field"><span class="eyebrow">הפער בדמי הניהול</span><div class="chips">' + gaps + '</div></div>' +
       monthlyPicker('fees', st) +
       (emptyGrow(st) ? EMPTY_GROW : '<div class="tool-result"><div class="tr-head">אם המסלול הזול גדל ב-' + pctText(f.gross) + ' בשנה אחרי דמי ניהול, והיקר ב-' + pctText(f.net) + ':</div>' + feesBars(f) +
@@ -6287,7 +6327,8 @@
   function planResult(c, glint) {
     var w = function (v) { return 'flex:' + v + ' 1 0'; }; // shares of the amount; the gaps between them always fit
     var carry = c.L >= 1000;
-    var transfers = planCfg().transfer.map(function (m) { return chipBtn(setAttrs('plan', 'transfer', m), c.M === m, ltr(fmt(m) + ' ₪')); }).join('');
+    var tl = planCfg().transfer, tOn = otherOn('plan', 'transfer', tl.indexOf(c.M) < 0);
+    var transfers = tl.map(function (m) { return chipBtn(setAttrs('plan', 'transfer', m), !tOn && c.M === m, ltr(fmt(m) + ' ₪')); }).join('') + otherChip('plan', 'transfer', tOn);
     return '<div class="tool-result plan-result"><h4 class="tr-head">התוכנית</h4>' +
       '<div class="plan-bar" role="img" aria-label="קרן חירום ' + fmt(c.toEF) + ' ₪, פינוק ' + fmt(c.T) + ' ₪, טווח ארוך ' + fmt(c.L) + ' ₪">' +
         (c.toEF ? '<i class="ef" style="' + w(c.toEF) + '"></i>' : '') + (c.T ? '<i class="tr" style="' + w(c.T) + '"></i>' : '') +
@@ -6297,7 +6338,7 @@
         '<li class="ef"><b>קרן חירום · ' + money(c.toEF) + (c.soldier ? ' מהמענק' : '') + '</b>' +
           (c.short === 0 ? '<span>היעד: ' + c.B + ' חודשים של ' + money(c.X) + '. מכוסה.</span>'
             : '<span>היעד: ' + money(c.E) + '. חסרים עוד ' + money(c.short) + '.</span><span class="fine">ואם מעבירים כל חודש</span><div class="chips">' + transfers + '</div>' +
-              moneyField('plan', 'transfer', c.M, 'או כל סכום בחודש') +
+              (tOn ? moneyField('plan', 'transfer', tl.indexOf(c.M) < 0 ? c.M : null, 'כמה בדיוק בחודש', 'למשל 700') : '') +
               '<span>מגיעים ליעד בעוד ' + monthsText(c.months) + '.</span>') +
           '<span class="fine">איפה מחזיקים אותה: נזילה, בסיכון נמוך מאוד ונפרדת מהעו״ש.</span></li>' +
         '<li class="tr"><b>פינוק · ' + (c.T ? money(c.T) : 'בלי') + '</b></li>' +
@@ -6322,19 +6363,21 @@
     } else if (I.soldier) {
       html += '<p class="plan-in">קודם מחשבים כמה יהיה לך בשחרור.</p><button class="btn ghost" data-act="tool-calc" data-id="my_plan">לחשב בדקה</button>';
     } else {
+      var gl = A.presets.filter(function (p) { return p > 0; }), gOn = otherOn('plan', 'g', I.G != null && gl.indexOf(I.G) < 0);
       html += '<span class="fine">כמה כסף יש לך בצד, או ייכנס בקרוב?</span><div class="chips">' +
-        A.presets.filter(function (p) { return p > 0; }).map(function (p) { return chipBtn(setAttrs('plan', 'g', p), I.G === p, ltr(fmt(p) + ' ₪')); }).join('') + '</div>' +
-        moneyField('plan', 'g', I.G, 'או כל סכום אחר', 'למשל 15,000');
+        gl.map(function (p) { return chipBtn(setAttrs('plan', 'g', p), !gOn && I.G === p, ltr(fmt(p) + ' ₪')); }).join('') + otherChip('plan', 'g', gOn) + '</div>' +
+        (gOn ? moneyField('plan', 'g', gl.indexOf(I.G) < 0 ? I.G : null, 'כמה בדיוק', 'למשל 15,000') : '');
     }
+    var exOn = otherOn('plan', 'expenses', C.ex.presets.indexOf(st.expenses) < 0), trOn = otherOn('plan', 'treat', st.treat > 0 && C.treat.presets.indexOf(st.treat) < 0);
     html += '</div><div class="plan-sec"><div class="eyebrow">כמה עולה חודש, רק ההכרחי?</div><p class="fine">אוכל, תחבורה, טלפון, ושכירות אם יש. בלי בילויים וקניות. ' +
         'גרים אצל ההורים? בערך ' + ltr('1,500 ₪') + '. בדירה עם שותפים? בערך ' + ltr('4,000 ₪') + '.</p>' +
-      '<div class="chips">' + C.ex.presets.map(function (x) { return chipBtn(setAttrs('plan', 'expenses', x), st.expenses === x, ltr(fmt(x) + ' ₪')); }).join('') + '</div>' +
-      moneyField('plan', 'expenses', st.expenses, 'או כל סכום בחודש', 'למשל 2,000') +
+      '<div class="chips">' + C.ex.presets.map(function (x) { return chipBtn(setAttrs('plan', 'expenses', x), !exOn && st.expenses === x, ltr(fmt(x) + ' ₪')); }).join('') + otherChip('plan', 'expenses', exOn) + '</div>' +
+      (exOn ? moneyField('plan', 'expenses', C.ex.presets.indexOf(st.expenses) < 0 ? st.expenses : null, 'כמה בדיוק בחודש', 'למשל 2,000') : '') +
       '<span class="fine">קרן חירום של</span><div class="chips">' + C.buffer.map(function (b) { return chipBtn(setAttrs('plan', 'buffer', b), st.buffer === b, b + ' חודשים'); }).join('') + '</div>' +
       '<p class="fine">כלל האצבע מהשיעור: בין 3 ל-6 חודשים של הוצאות הכרחיות. מתחילים מ-3.</p></div>' +
-      '<div class="plan-sec"><div class="eyebrow">פינוק, בלי רגשות אשם</div><p class="fine">טיול אחרי הצבא, מחשב חדש, חופשה. מה שמחליטים לבזבז, בלי לגעת בשאר.</p><div class="chips">' + chipBtn(setAttrs('plan', 'treat', 0), !st.treat, 'בלי') +
-        C.treat.presets.map(function (x) { return chipBtn(setAttrs('plan', 'treat', x), st.treat === x, ltr(fmt(x) + ' ₪')); }).join('') + '</div>' +
-        moneyField('plan', 'treat', st.treat || null, 'או כל סכום אחר', 'למשל 8,000') +
+      '<div class="plan-sec"><div class="eyebrow">פינוק, בלי רגשות אשם</div><p class="fine">טיול אחרי הצבא, מחשב חדש, חופשה. מה שמחליטים לבזבז, בלי לגעת בשאר.</p><div class="chips">' + chipBtn(setAttrs('plan', 'treat', 0), !trOn && !st.treat, 'בלי') +
+        C.treat.presets.map(function (x) { return chipBtn(setAttrs('plan', 'treat', x), !trOn && st.treat === x, ltr(fmt(x) + ' ₪')); }).join('') + otherChip('plan', 'treat', trOn) + '</div>' +
+        (trOn ? moneyField('plan', 'treat', st.treat > 0 && C.treat.presets.indexOf(st.treat) < 0 ? st.treat : null, 'כמה בדיוק', 'למשל 8,000') : '') +
         (I.G != null && st.treat > I.G ? '<p class="fine">הפינוק גדול ' + (I.soldier ? 'מהמענק' : 'מכל הסכום') + ', אז התוכנית מחשבת פינוק של ' + money(I.G) + '.</p>' : '') + '</div>';
     if (I.soldier) {
       html += '<div class="plan-sec"><div class="eyebrow">הפיקדון ישמש ל...</div><div class="chips">' +
