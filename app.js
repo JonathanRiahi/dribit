@@ -4208,23 +4208,60 @@
     }
     return out;
   }
-  // 0.44 (Jonathan, 28.11: "לשפר את כל ה-notifications"): the reminder speaks to this person. Every open and every finished
-  // lesson plans the next two weeks again, so what it says is true on the day it shows: the streak while it is still
-  // alive, then the next lesson by name, then the week's lines from config.reminders.messages. The title carries the news
-  // (the phone already shows the app's name above it).
+  // 0.44 (Jonathan, 28.11: "לשפר את כל ה-notifications", then "תשפר אותם מקסימום"): the reminder speaks to this person.
+  // Every open and every finished lesson plans the next two weeks again, so each line is true on the day it shows.
+  // - Days: today to day 3 every day, then days 5, 7, 10 and 14 (config.reminders.ladder). Day 14 is a goodbye, and after
+  //   it nothing comes until the next open: someone away for weeks hears less, not the same line every evening.
+  // - What: the streak while it is alive, the next lesson by name, its one line, a line on its unit's topic, a week-away
+  //   line, then lines from config.reminders.messages (by date, so two days in a row never repeat).
+  // - A streak of 2 days or more that breaks tonight gets a second, later reminder (lateHour); with a day off held, that
+  //   reminder says the day off will cover tonight, and that a lesson now keeps the day off for later.
+  // Each reminder has a kind (streak, next, what, topic, line, week, last, late), so push_clicked shows what works.
+  // The title carries the news: the phone already shows the app's name above it.
   function reminderPersonal(items) {
     var today = dayKey(), done = S.lastDay === today, streak = currentStreak(), nx = currentLesson();
-    var nxNext = nx ? ' הבא בתור: ' + nx.title : '';
-    return items.map(function (it) {
-      var i = daysBetween(today, dayKey(new Date(it.at)));
-      var t = null, b = null;
-      if (i === 0 && streak > 0 && !done) { t = streak === 1 ? 'אתמול התחלת רצף' : 'רצף של ' + streak + ' ימים'; b = 'שיעור אחד היום שומר עליו.' + nxNext; }
-      else if (i === 1 && done && streak > 0) { t = streak === 1 ? 'רצף של יום אחד' : 'רצף של ' + streak + ' ימים'; b = 'שיעור אחד היום, והוא עולה ל-' + (streak + 1) + '.' + nxNext; }
-      else if (i <= 1 && nx) { t = 'השיעור הבא שלך, ' + lessonMinutes(nx) + ' דקות'; b = nx.title; }
-      else if (i === 2 && nx && nx.what) { t = 'חוזרים לשיעור הבא?'; b = nx.what; }
-      else if (!nx && i <= 2) { t = 'סיימת את כל השיעורים'; b = 'תרגול של שתי דקות שומר על מה שלמדת.'; }
-      return t ? { id: it.id, kind: it.kind, at: it.at, title: t, body: b } : it;
+    var ladder = RCFG.ladder || [0, 1, 2, 3, 5, 7, 10, 14], last = ladder[ladder.length - 1];
+    var msgs = RCFG.messages || [], topic = nx && RCFG.unitLines ? RCFG.unitLines[String(nx.unit.id)] : null;
+    var min = nx ? lessonMinutes(nx) : 3, nxNext = nx ? ' הבא בתור: ' + nx.title : '';
+    var out = [];
+    items.forEach(function (it) {
+      var day = new Date(it.at), i = daysBetween(today, dayKey(day));
+      if (ladder.indexOf(i) < 0) return;
+      var t = null, b = null, k = 'line', live = (i === 0 && !done) || (i === 1 && done); // the streak is still alive that day
+      if (live && streak > 0) {
+        t = streak === 1 ? 'אתמול התחלת רצף' : 'רצף של ' + streak + ' ימים';
+        b = 'שיעור אחד היום, והרצף עולה ל-' + (streak + 1) + '.' + nxNext; k = 'streak';
+      } else if (i === last) {
+        t = 'נעצור כאן עם התזכורות'; b = 'נראה שהן לא עוזרות כרגע. ' + (nx ? 'השיעור הבא, "' + nx.title + '", יחכה לך מתי שנוח לך.' : 'אפשר לחזור לתרגל מתי שנוח לך.'); k = 'last';
+      } else if (!nx) {
+        t = 'סיימת את כל השיעורים'; b = 'תרגול של שתי דקות שומר על מה שלמדת.'; k = 'practice';
+      } else if (i <= 1) { t = 'השיעור הבא שלך, ' + min + ' דקות'; b = nx.title; k = 'next'; }
+      else if (i === 2 && nx.what) { t = 'חוזרים לשיעור הבא?'; b = nx.what; k = 'what'; }
+      else if (i === 3 && topic && topic.length) { t = nx.unit.title; b = topic[day.getDate() % topic.length]; k = 'topic'; }
+      else if (i === 7) { t = 'שבוע בלי שיעור'; b = 'השיעור הבא, "' + nx.title + '", לוקח ' + min + ' דקות. אפשר להמשיך מאיפה שעצרת.'; k = 'week'; }
+      else if (msgs.length) { var doy = Math.floor((day - new Date(day.getFullYear(), 0, 1)) / 864e5); t = CFG.appName; b = msgs[doy % msgs.length]; }
+      if (!b) return;
+      out.push({ id: it.id, kind: k, at: it.at, title: t || CFG.appName, body: b });
     });
+    // a streak of 2+ that ends tonight (today with no lesson yet, or tomorrow after today's lesson): one more, later reminder
+    var late = +RCFG.lateHour || 0, hr = S.reminder && S.reminder.hour >= 0 ? +S.reminder.hour : RCFG.hour;
+    if (late > hr && streak >= 2) {
+      var ld = new Date(), lat = new Date(ld.getFullYear(), ld.getMonth(), ld.getDate() + (done ? 1 : 0), late, +RCFG.lateMinute || 0, 0, 0);
+      var what = nx ? 'שיעור של ' + min + ' דקות' : 'תרגול של שתי דקות';
+      var cover = DO.enabled && streak >= DO.minStreak && S.daysOff > 0;
+      // with a day off held, the streak does not end tonight: the line says so, and offers to keep the day off for later
+      if (lat.getTime() > Date.now() + 60000) out.push({ id: 'late-' + dayKey(lat), kind: cover ? 'late_off' : 'late', at: lat.getTime(),
+        title: cover ? 'יום חופש ישמור הלילה על הרצף' : 'הרצף של ' + streak + ' ימים נגמר בחצות',
+        body: cover ? 'רוצה לשמור אותו ליום עמוס? ' + what + ' עכשיו, והוא נשאר אצלך.' : 'עוד יש זמן. ' + what + ' שומר עליו.' });
+    }
+    return out;
+  }
+  // 0.44: a tap on a reminder lands on the next lesson's card (one more tap starts it), like a ?go= link
+  function reminderLand() {
+    var cur = currentLesson();
+    if (!cur || !S.onboarded || !doneCount()) return;
+    openAsked = true;
+    setTimeout(function () { if (view === 'home' && !sheetOpen && !tour) previewSheet(cur.id); }, 500);
   }
   function nativeReminderPlan() {
     if (!IS_NATIVE || !S.reminder || !S.reminder.on) return;
@@ -4268,7 +4305,7 @@
   // a tap on a reminder brought the person in (asked once per tap: the phone hands it over and forgets it)
   function nativeReminderTapped() {
     nativeCall('launch.info').then(function (r) {
-      if (r && r.notification) track('push_clicked', { app_open: true, kind: r.notification.kind || 'daily' });
+      if (r && r.notification) { track('push_clicked', { app_open: true, kind: r.notification.kind || 'daily' }); reminderLand(); }
     }).catch(function () { /* ignore */ });
   }
   // at every open and return: the permission may have changed in the phone's settings, and the plan moves a day on
@@ -7205,6 +7242,7 @@
     if (JUMP && view === 'home' && !sheetOpen && !carryCode && !exitCode) { openAsked = true; previewSheet(JUMP); }
     else if (showIntro && view === 'home' && !sheetOpen) { openAsked = true; daysOffIntro(); }
     else if (OPEN_SOURCE !== 'push') maybeAsk();
+    else reminderLand();
     registerSW();
     syncPush();
     socQuiet(false);

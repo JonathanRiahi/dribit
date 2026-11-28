@@ -65,15 +65,22 @@ const POLL_MS = +(process.env.POLL_MS || 10000);
 const POLL_TRIES = 24; // about 4 minutes; timeout-minutes in the workflow leaves room for it
 const VAPID_PRIVATE = (process.env.VAPID_PRIVATE_KEY || '').trim();
 
-// one message per weekday (0 = Sunday), so a week of reminders does not repeat itself
+// the same lines as config.reminders.messages (0.44), one per date so two days in a row never repeat
 const MESSAGES = [
-  'שבוע חדש. שיעור אחד של 3 דקות, וזה כבר בכיס.',
+  'שיעור אחד של 3 דקות, וזה כבר בכיס.',
   'כמה מהמשכורת נשאר לך עד סוף החודש? שיעור קצר עוזר לענות.',
   'משכורת של 2,000 ₪ זה לא הרבה. לדעת מה לעשות איתה, זה כן.',
   'המענק נכנס פעם אחת. עדיף לדעת מה עושים איתו לפני שהוא נכנס.',
   'שלוש דקות היום, פחות הפתעות בעו״ש בהמשך.',
-  'שישי בבית? זה זמן טוב לשיעור קצר אחד.',
-  'שבת רגועה. שיעור קצר אחד, ומחר ממשיכים.'
+  'מינוס בבנק עולה ריבית כל יום. שווה לדעת כמה.',
+  'כרטיס אשראי זה לא כסף נוסף. שיעור קצר מסביר למה.',
+  'רוב האנשים לומדים על כסף אחרי טעות. אפשר גם לפני.',
+  'שלוש דקות ביום זה 21 דקות בשבוע. מספיק כדי להתחיל להבין כסף.',
+  'מה עושים עם 200 ₪ שנשארו בסוף החודש? יש לזה תשובה.',
+  'הידע מצטבר כמו ריבית דריבית. עוד שיעור קצר?',
+  'עוד שיעור, עוד נקודות, ואולי כלי חדש שנפתח לך.',
+  'דמי ניהול של חצי אחוז נשמעים כמו כלום. הם לא.',
+  'השיעור הבא לוקח פחות זמן מהתור בשק״ם.'
 ];
 
 function israelNow() {
@@ -190,7 +197,7 @@ async function main() {
   counts.skipped_reminded = all.length - counts.skipped_active - targets.length;
 
   // 3. record, then send the daily message
-  const which = t.weekday % MESSAGES.length;
+  const which = Math.floor((Date.UTC(+t.date.slice(0, 4), +t.date.slice(5, 7) - 1, +t.date.slice(8, 10)) - Date.UTC(+t.date.slice(0, 4), 0, 1)) / 864e5) % MESSAGES.length;
   // a tag per day: a new day's reminder pops up even if yesterday's is still in the notification list (one tag for every
   // day made the new one quietly replace the old one, with no sound or banner)
   const payload = JSON.stringify({ title: 'דריבית', body: MESSAGES[which], url: './?source=push', tag: 'daily-' + t.date });
