@@ -1732,6 +1732,43 @@
   }
 
   // ---------- Sheets ----------
+  // 0.44 (Jonathan, 28.11: "יש מלא מסכים שגוללים והמסך מאחורה נגלל"): while a sheet is open the page behind it never
+  // scrolls. The page itself is locked (html.sheet-lock), and on iPhone, where a drag that reaches the sheet's top or
+  // bottom (or starts on the dimmed part) still moves the page, that drag is stopped here. Inside the sheet it scrolls.
+  function sheetLock(on) { document.documentElement.classList.toggle('sheet-lock', !!on); }
+  var shTouch = null;
+  function sheetTouchStart(e) { shTouch = sheetOpen && e.touches && e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }
+  function sheetTouchMove(e) {
+    if (!sheetOpen || !shTouch || !e.cancelable || !e.touches || e.touches.length !== 1) return;
+    var t = e.target, x = e.touches[0].clientX, y = e.touches[0].clientY, dx = x - shTouch.x, dy = y - shTouch.y;
+    shTouch.x = x; shTouch.y = y;
+    var box = t && t.closest ? t.closest('#sheet .sheet') : null;
+    if (!box) { e.preventDefault(); return; } // the dimmed part: nothing behind it moves
+    if (Math.abs(dx) > Math.abs(dy) || t.closest('textarea, input[type="range"]')) return; // sideways chips, a text box
+    // the nearest box that scrolls up or down, up to the sheet itself: it may move only while it has room in that direction
+    for (var el = t; el && el.nodeType === 1; el = el.parentNode) {
+      var oy = getComputedStyle(el).overflowY;
+      if ((oy === 'auto' || oy === 'scroll') && el.scrollHeight > el.clientHeight + 1) {
+        if (dy > 0 && el.scrollTop > 0) return;
+        if (dy < 0 && el.scrollTop + el.clientHeight < el.scrollHeight - 1) return;
+      }
+      if (el === box) break;
+    }
+    e.preventDefault();
+  }
+  // back from another app with a sheet open: an iPhone can come back with the sheet's scrolling asleep, so the first drags
+  // went to the page behind (Jonathan, in the pikadon tool). The lock is set again and the sheet's scrolling restarted.
+  function sheetWake() {
+    if (!sheetOpen) return;
+    sheetLock(true);
+    var sh = document.querySelector('#sheet .sheet');
+    if (!sh) return;
+    var y = sh.scrollTop;
+    sh.style.overflowY = 'hidden';
+    void sh.offsetHeight;
+    sh.style.overflowY = '';
+    sh.scrollTop = y;
+  }
   // skin: a color id draws the whole sheet in that color (a new or locked color, 0.12)
   function openSheet(inner, cls, skin) {
     if (tour) tourEnd('sheet');
@@ -1742,6 +1779,7 @@
       (SKIN_IDS.indexOf(skin) >= 0 ? ' data-skin="' + skin + '"' : '') + ' role="dialog" aria-modal="true">' + inner + '</div>';
     document.body.appendChild(wrap);
     sheetOpen = true;
+    sheetLock(true);
     sheetOpened(inner);
     if (topIsSheet) histReplace({ view: view, sheet: true }); else histEnter({ view: view, sheet: true });
     // not the color preview's look-alike button, and never a partner's link
@@ -1754,6 +1792,7 @@
     if (s) s.remove();
     var was = sheetOpen;
     sheetOpen = false;
+    sheetLock(false);
     if (was) sheetClosed();
     if (was && !keepEntry && topIsSheet) { topIsSheet = false; histBack(1); }
     // 0.28: a screen whose walkthrough waited for this popup gets it now
@@ -4169,9 +4208,27 @@
     }
     return out;
   }
+  // 0.44 (Jonathan, 28.11: "לשפר את כל ה-notifications"): the reminder speaks to this person. Every open and every finished
+  // lesson plans the next two weeks again, so what it says is true on the day it shows: the streak while it is still
+  // alive, then the next lesson by name, then the week's lines from config.reminders.messages. The title carries the news
+  // (the phone already shows the app's name above it).
+  function reminderPersonal(items) {
+    var today = dayKey(), done = S.lastDay === today, streak = currentStreak(), nx = currentLesson();
+    var nxNext = nx ? ' הבא בתור: ' + nx.title : '';
+    return items.map(function (it) {
+      var i = daysBetween(today, dayKey(new Date(it.at)));
+      var t = null, b = null;
+      if (i === 0 && streak > 0 && !done) { t = streak === 1 ? 'אתמול התחלת רצף' : 'רצף של ' + streak + ' ימים'; b = 'שיעור אחד היום שומר עליו.' + nxNext; }
+      else if (i === 1 && done && streak > 0) { t = streak === 1 ? 'רצף של יום אחד' : 'רצף של ' + streak + ' ימים'; b = 'שיעור אחד היום, והוא עולה ל-' + (streak + 1) + '.' + nxNext; }
+      else if (i <= 1 && nx) { t = 'השיעור הבא שלך, ' + lessonMinutes(nx) + ' דקות'; b = nx.title; }
+      else if (i === 2 && nx && nx.what) { t = 'חוזרים לשיעור הבא?'; b = nx.what; }
+      else if (!nx && i <= 2) { t = 'סיימת את כל השיעורים'; b = 'תרגול של שתי דקות שומר על מה שלמדת.'; }
+      return t ? { id: it.id, kind: it.kind, at: it.at, title: t, body: b } : it;
+    });
+  }
   function nativeReminderPlan() {
     if (!IS_NATIVE || !S.reminder || !S.reminder.on) return;
-    nativeCall('notifications.schedule', { items: nativeReminderItems() }).catch(function () { /* ignore */ });
+    nativeCall('notifications.schedule', { items: reminderPersonal(nativeReminderItems()) }).catch(function () { /* ignore */ });
   }
   function nativeReminderOn(from, fin) {
     fin = fin || function () { /* nothing waits */ };
@@ -5335,7 +5392,7 @@
       '<button class="btn' + (est ? ' ghost' : '') + '" data-act="calc-open" data-from="profile">' + (est ? 'לעדכן' : 'לחשב') + '</button></div>';
   }
   function calcSheetInner() {
-    return '<h3>כמה יהיה לך בשחרור?</h3><p class="lead">פיקדון ומענק משוערים לפי סוג השירות והחודשים. האפליקציה מחשבת, לא אתם.</p>' + calcWidget('sheet');
+    return '<h3>מענק ופיקדון: כמה יהיה לך?</h3><p class="lead">מענק השחרור והפיקדון, משוערים לפי סוג השירות והחודשים. האפליקציה מחשבת, לא אתם.</p>' + calcWidget('sheet');
   }
   // back: a tool that sent here for the estimate (0.10); the sheet's main button returns to it
   var calcBack = null;
@@ -5385,7 +5442,8 @@
   function toolsOn() { return !!(TOOLS.enabled && TOOLS.list && TOOLS.list.length); }
   function toolLevelOf(t) { var lf = t.levelFor && t.levelFor[S.status]; return Math.max(1, Math.round(+(lf != null ? lf : t.level) || 1)); }
   function toolShows(t) {
-    return !!t && TOOL_IDS.indexOf(t.id) >= 0 && (!t.audience || t.audience.indexOf(S.status) >= 0) &&
+    // 0.44 (Jonathan, 28.11: "חישוב המענק לא מופיע בכלים שלך בכלל"): someone who skipped the status question counts as a soldier
+    return !!t && TOOL_IDS.indexOf(t.id) >= 0 && (!t.audience || t.audience.indexOf(S.status || 'sadir') >= 0) &&
       (t.id !== 'discharge' || calcEnabled()) && toolLevelOf(t) <= CFG.levels.length;
   }
   // the tools this status sees, by level: { id, level, open }
@@ -5619,18 +5677,18 @@
   }
 
   // ----- names and words -----
-  var TOOL_SHORT = { discharge: 'מחשבון השחרור', pikadon_check: 'בודק הפיקדון', time_machine: 'מכונת הזמן', fees: 'מחשבון דמי הניהול', my_plan: 'התוכנית שלי' };
+  var TOOL_SHORT = { discharge: 'מחשבון המענק', pikadon_check: 'בודק הפיקדון', time_machine: 'מכונת הזמן', fees: 'מחשבון דמי הניהול', my_plan: 'התוכנית שלי' };
   var TOOL_FEM = { time_machine: true, my_plan: true }; // "נפתחת מכונת הזמן"
   function toolShort(id) { return TOOL_SHORT[id] || ''; }
   // "חזרה לתוכנית שלי": ל merges with the article, so each name has its own form
-  function toolTo(id) { return { discharge: 'למחשבון השחרור', pikadon_check: 'לבודק הפיקדון', time_machine: 'למכונת הזמן', fees: 'למחשבון דמי הניהול', my_plan: 'לתוכנית שלי' }[id] || ''; }
+  function toolTo(id) { return { discharge: 'למחשבון המענק', pikadon_check: 'לבודק הפיקדון', time_machine: 'למכונת הזמן', fees: 'למחשבון דמי הניהול', my_plan: 'לתוכנית שלי' }[id] || ''; }
   function toolName(id) {
-    return { discharge: 'כמה יהיה לך בשחרור?', pikadon_check: 'מה מותר לעשות עם הפיקדון?', time_machine: 'מכונת הזמן', fees: 'כמה עולים דמי ניהול?',
+    return { discharge: 'מענק ופיקדון: כמה יהיה לך?', pikadon_check: 'מה מותר לעשות עם הפיקדון?', time_machine: 'מכונת הזמן', fees: 'כמה עולים דמי ניהול?',
       my_plan: S.status === 'civ' ? 'התוכנית שלי לכסף שבצד' : 'התוכנית שלי לכסף מהצבא' }[id] || '';
   }
   function toolTeaser(id) {
     var civ = S.status === 'civ';
-    return { discharge: 'פיקדון ומענק לפי סוג השירות והחודשים. האפליקציה מחשבת, לא אתם.',
+    return { discharge: 'מענק השחרור והפיקדון, לפי סוג השירות והחודשים. האפליקציה מחשבת, לא אתם.',
       pikadon_check: 'טיול? שכר דירה? שיעורי נהיגה? בוחרים, ורואים מיד אם מותר לממן את זה מהפיקדון, ומתי.',
       time_machine: civ ? 'מה 10 שנים עושות לסכום שבוחרים, ומה קורה לו כשהוא רק יושב בעו״ש.' : 'מה 10 שנים עושות למענק שלך, ומה קורה לו כשהוא רק יושב בעו״ש.',
       fees: 'חצי אחוז נשמע כמו כלום. כאן רואים כמה שקלים הוא שווה אחרי 30 שנה.',
@@ -5812,7 +5870,7 @@
     if (f) { try { f.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
   }
   var toolTimer = null, toolPending = null, planJustDone = false;
-  function toolSet(key, fn) {
+  function toolSet(key, fn, typing) {
     var c = key === 'check' ? { wish: S.tools.check && S.tools.check.wish } : key === 'growth' ? growthState() : key === 'fees' ? feesState() : planState();
     fn(c);
     if (key === 'plan') c.savedAt = Date.now();
@@ -5820,18 +5878,17 @@
     S.tools = cleanTools(S.tools);
     if (key === 'plan') { var pc = planCalc(); if (pc && pc.complete && !S.tools.plan.done) { S.tools.plan.done = true; planJustDone = true; } }
     save();
-    sfx.tap();
-    toolRefresh();
+    if (typing) toolPatch(typing); else { sfx.tap(); toolRefresh(); }
     var live = document.getElementById('tool-live');
     if (live) live.textContent = toolAnnounce(key);
     if (planJustDone) {
       planJustDone = false;
       // the finishing moment is far below the goal chips: bring the banner and the copy button up
       var pd = document.querySelector('#sheet [data-act="plan-copy"]');
-      if (pd) { try { pd.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' }); } catch (e) { pd.scrollIntoView(); } }
+      if (pd && !typing) { try { pd.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' }); } catch (e) { pd.scrollIntoView(); } }
       sfx.pair(); confetti(false);
     }
-    if (view === 'tools') render();
+    if (view === 'tools' && !typing) render();
     if (toolPending && toolPending !== key) toolUsed(toolPending);
     toolPending = key;
     clearTimeout(toolTimer);
@@ -5852,6 +5909,56 @@
     } else if (k === 'expenses') c.expenses = Math.min(C.ex.max, Math.max(C.ex.min, d ? (c.expenses || C.ex.presets[0]) + d * C.ex.step : +v));
     else if (k === 'treat') c.treat = Math.max(0, d ? (c.treat || 0) + d * C.treat.step : +v);
     else c[k] = +v; // years, monthly, gap, buffer, transfer: clamped to the config lists when read
+  }
+  // 0.44: a typed sum. While typing, everything around the box is redrawn and the box itself is left alone (the keyboard
+  // stays up and the cursor stays put); when the box loses focus, its number is written back rounded and with commas.
+  function toolTyped(el, final) {
+    var key = el.getAttribute('data-id'), k = el.getAttribute('data-k');
+    if (['growth', 'fees', 'plan'].indexOf(key) < 0) return;
+    var raw = String(el.value || '').replace(/[^\d]/g, '').replace(/^0+(?=\d)/, '').slice(0, 7), v = raw === '' ? null : +raw;
+    toolSet(key, function (c) {
+      var C = planCfg(), I;
+      if (k === 'amt') { c.src = 'custom'; c.amount = clampAmount(v || 0); }
+      else if (k === 'monthly') c.monthly = clampMonthly(v || 0);
+      else if (k === 'g') { I = planIn(); c.g = v == null ? null : I.soldier && I.est ? Math.min(I.est.grant, v) : clampAmount(v); }
+      else if (k === 'expenses') c.expenses = v == null ? null : Math.min(C.ex.max, Math.max(C.ex.min, v));
+      else if (k === 'treat') c.treat = Math.min(1e6, v || 0);
+      else if (k === 'transfer') c.transfer = v == null ? C.transferDefault : Math.max(100, clampMonthly(v));
+    }, final ? null : el);
+    if (final) {
+      var box = document.querySelector('#sheet [data-act="tool-num"][data-id="' + key + '"][data-k="' + k + '"]');
+      var st = key === 'growth' ? growthState() : key === 'fees' ? feesState() : planState();
+      var now = k === 'amt' ? st.amount : k === 'g' ? planIn().G : k === 'transfer' ? planCalc() && planCalc().M : st[k];
+      if (box) box.value = now ? fmt(now) : '';
+    }
+  }
+  // redraws the open tool around one element that keeps its place (a box being typed in): siblings are swapped for their
+  // new versions, and the path down to the kept element is walked. A different shape on that path redraws it all.
+  function morphKeep(a, b, keep) {
+    if (a.childNodes.length !== b.childNodes.length) return false;
+    for (var i = b.childNodes.length - 1; i >= 0; i--) {
+      var x = a.childNodes[i], y = b.childNodes[i];
+      if (x === keep) continue;
+      if (x.nodeType === 1 && x.contains(keep)) {
+        if (y.nodeType !== 1 || x.tagName !== y.tagName || !morphKeep(x, y, keep)) return false;
+        continue;
+      }
+      if (x.nodeType === 1 && x.tagName === 'DETAILS' && x.open && y.nodeType === 1) y.open = true;
+      a.replaceChild(y, x);
+    }
+    return true;
+  }
+  function toolPatch(keep) {
+    var el = document.querySelector('#sheet .tool');
+    if (!el || !el.contains(keep)) { toolRefresh(); return; }
+    var tmp = document.createElement('div');
+    tmp.innerHTML = toolBody(el.getAttribute('data-tool'));
+    if (morphKeep(el, tmp, keep)) return;
+    // the shape changed: a full redraw, and the cursor goes back to the end of the same box
+    var k = keep.getAttribute('data-k'), id = keep.getAttribute('data-id'), val = keep.value;
+    toolRefresh();
+    var nb = document.querySelector('#sheet [data-act="tool-num"][data-id="' + id + '"][data-k="' + k + '"]');
+    if (nb) { nb.value = val; try { nb.focus({ preventScroll: true }); nb.setSelectionRange(val.length, val.length); } catch (e) { /* ignore */ } }
   }
   function toolUsed(key) {
     toolPending = null;
@@ -5919,8 +6026,11 @@
   }
 
   // ----- shared inputs: amounts, chips, steppers -----
-  function amountCfg() { return { presets: TG.presets || [5000, 10000, 20000], step: TG.step || 1000, min: TG.min || 1000, max: TG.max || 200000 }; }
+  function amountCfg() { return { presets: TG.presets || [0, 10000, 20000, 50000], step: TG.step || 1000, min: TG.min != null ? TG.min : 0, max: TG.max || 1000000 }; }
   function clampAmount(v) { var A = amountCfg(); return Math.min(A.max, Math.max(A.min, Math.round(+v || 0))); }
+  // 0.44: a monthly sum (deposit, or a transfer to the emergency fund) is any whole amount up to monthlyMax
+  function monthlyMax() { return TG.monthlyMax || 50000; }
+  function clampMonthly(v) { return Math.min(monthlyMax(), Math.max(0, Math.round(+v || 0))); }
   // the "סכום אחר" stepper moves faster as the amount grows (1,000 up to 20,000, then 5,000, then 10,000 from 100,000)
   function stepAmount(v, d) {
     var A = amountCfg(), x = d > 0 ? v : v - 1, s = x < 20000 ? A.step : x < 100000 ? Math.max(A.step, 5000) : Math.max(A.step, 10000);
@@ -5936,7 +6046,7 @@
     var g = grantEstimate(), A = amountCfg();
     if (raw.src === 'grant' && g) return { src: 'grant', amount: g };
     if (raw.src === 'preset' && A.presets.indexOf(raw.amount) >= 0) return { src: 'preset', amount: raw.amount };
-    if (raw.src === 'custom' && raw.amount > 0) return { src: 'custom', amount: clampAmount(raw.amount) };
+    if (raw.src === 'custom' && raw.amount >= 0) return { src: 'custom', amount: clampAmount(raw.amount) };
     return null;
   }
   function defaultAmount() {
@@ -5946,25 +6056,31 @@
   function pickIn(list, v, def) { return (list || []).indexOf(v) >= 0 ? v : def; }
   function chipBtn(attrs, pressed, label) { return '<button class="chip-btn" ' + attrs + ' aria-pressed="' + !!pressed + '">' + label + '</button>'; }
   function setAttrs(key, k, v) { return 'data-act="tool-set" data-id="' + key + '" data-k="' + k + '" data-v="' + v + '"'; }
-  function moneyStepper(key, k, val, min, max, label) {
-    var sa = function (d) { return 'data-act="tool-set" data-id="' + key + '" data-k="' + k + '" data-d="' + d + '"'; };
-    return '<div class="stepper small money-step" role="group" aria-label="' + label + '"><button ' + sa(-1) + ' aria-label="פחות"' + (val <= min ? ' disabled' : '') + '>&minus;</button>' +
-      '<b>' + ltr(fmt(val) + ' ₪') + '</b><button ' + sa(1) + ' aria-label="עוד"' + (val >= max ? ' disabled' : '') + '>+</button></div>';
-  }
   var KEY_TOOL = { check: 'pikadon_check', growth: 'time_machine', fees: 'fees', plan: 'my_plan' };
+  // 0.44 (Jonathan, 28.11: "אין בו שום הגיון מבחינת בחירה של הסכומים", "למה הכי הרבה שאפשר להפקיד זה 300₪??"): every
+  // amount is a box to type any sum in, with a few round sums as shortcuts. A typed sum updates the result as it is typed.
+  function moneyField(key, k, val, label, ph) {
+    return '<label class="money-field"><span class="mf-l">' + label + '</span><span class="mf-box"><input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" enterkeyhint="done" dir="ltr"' +
+      ' data-act="tool-num" data-id="' + key + '" data-k="' + k + '" value="' + (val ? fmt(val) : '') + '" placeholder="' + (ph || '') + '" aria-label="' + label + ', בשקלים"><i>₪</i></span></label>';
+  }
   function amountPicker(key, st) {
     var A = amountCfg(), g = grantEstimate();
     var chips = (g ? chipBtn(setAttrs(key, 'amt', 'grant'), st.src === 'grant', 'המענק שלך<small>' + money(g) + '</small>') : '') +
-      A.presets.map(function (p) { return chipBtn(setAttrs(key, 'amt', p), st.src === 'preset' && st.amount === p, ltr(fmt(p) + ' ₪')); }).join('') +
-      chipBtn(setAttrs(key, 'amt', 'custom'), st.src === 'custom', 'סכום אחר');
-    return '<div class="calc-field"><span class="eyebrow">מאיזה סכום</span><div class="chips">' + chips + '</div>' +
-      (st.src === 'custom' ? moneyStepper(key, 'amt', st.amount, A.min, A.max, 'הסכום') : '') +
+      // the grant stands in for the round sum nearest to it, so the chips stay on one row
+      A.presets.filter(function (p) { return !(g && p && Math.abs(p - g) < 8000); }).map(function (p) {
+        return chipBtn(setAttrs(key, 'amt', p), st.src !== 'grant' && st.amount === p, p ? ltr(fmt(p) + ' ₪') : 'מאפס');
+      }).join('');
+    return '<div class="calc-field"><span class="eyebrow">כמה יש בצד היום</span><div class="chips">' + chips + '</div>' +
+      moneyField(key, 'amt', st.amount, 'או כל סכום אחר', '0') +
       (!g && S.status !== 'civ' && calcEnabled() ? '<button class="link" data-act="tool-calc" data-id="' + KEY_TOOL[key] + '">לחשב קודם את המענק</button>' : '') + '</div>';
   }
   function monthlyPicker(key, st) {
     var chips = (TG.monthly || [0]).map(function (m) { return chipBtn(setAttrs(key, 'monthly', m), st.monthly === m, m ? ltr(fmt(m) + ' ₪') : 'בלי'); }).join('');
-    return '<details class="calc-more"><summary>הפקדה כל חודש: ' + (st.monthly ? ltr(fmt(st.monthly) + ' ₪') : 'בלי') + '</summary>' +
-      '<div class="chips">' + chips + '</div><p class="fine">כמו מאיה ועומר מהשיעור על ריבית דריבית, שהפקידו ' + ltr('300 ₪') + ' בחודש.</p></details>';
+    var sol = S.status === 'sadir' || S.status === 'pre' || !S.status;
+    return '<div class="calc-field"><span class="eyebrow">ועוד כל חודש</span><div class="chips">' + chips + '</div>' +
+      moneyField(key, 'monthly', st.monthly, 'או כל סכום בחודש', 'למשל 800') +
+      '<p class="fine">' + (sol ? 'משכורת של חייל סדיר היא בערך ' + ltr('2,000 ₪') + ' בחודש, ושל לוחם בערך ' + ltr('2,900 ₪') + '. גם חלק קטן ממנה, כל חודש, מצטבר.'
+        : 'למשל סכום קבוע מהמשכורת, שעובר לבד ביום שהיא נכנסת.') + '</p></div>';
   }
   function lessonLink(id, label) { return BY_ID[id] && shown(BY_ID[id]) ? '<button class="link tool-link" data-act="preview" data-id="' + id + '"><span class="u">' + label + '</span></button>' : ''; }
   function toolFoot(text) { return '<p class="fine tool-foot">' + text + ' ' + esc(CFG.disclaimer) + '.</p><button class="btn" data-act="close-sheet">סגירה</button>'; }
@@ -5996,7 +6112,7 @@
   function realValue(A, m, y, infl) { return (A + 12 * y * m) / Math.pow(1 + infl, y); }
   function growthState() {
     var raw = S.tools.growth, a = readAmount(raw) || defaultAmount();
-    return { src: a.src, amount: a.amount, years: pickIn(TG.years, raw && raw.years, TG.defaultYears || 10), monthly: pickIn(TG.monthly, raw && raw.monthly, 0) };
+    return { src: a.src, amount: a.amount, years: pickIn(TG.years, raw && raw.years, TG.defaultYears || 10), monthly: clampMonthly(raw && raw.monthly) };
   }
   function growthRows(st) {
     var dep = roundShow(st.amount + 12 * st.years * st.monthly);
@@ -6013,6 +6129,8 @@
         (notes && notes[i] ? '<small>' + notes[i] + '</small>' : '') + '</div>';
     }).join('') + '</div>';
   }
+  function emptyGrow(st) { return !st.amount && !st.monthly; }
+  var EMPTY_GROW = '<div class="tool-result empty"><p>בוחרים סכום להתחלה או הפקדה חודשית, והתוצאה תופיע כאן.</p></div>';
   function tmBody() {
     var st = growthState(), rows = growthRows(st), top = rows[rows.length - 1], zero = rows[0], dep = zero.dep, gain = top.v - dep;
     var infl = TG.inflation || 3, real = roundShow(realValue(st.amount, st.monthly, st.years, infl / 100));
@@ -6035,8 +6153,9 @@
       amountPicker('growth', st) +
       '<div class="calc-field"><span class="eyebrow">כמה שנים</span><div class="chips">' + years + '</div></div>' +
       monthlyPicker('growth', st) +
-      '<div class="tool-result"><div class="tr-head">בעוד ' + yearsText(st.years) + ', אם הכסף...</div>' + tmBars(rows, false, notes) +
-        '<div class="tm-legend"><span><i class="dep"></i>מהכיס</span><span><i class="gain"></i>ריבית דריבית</span></div>' + '<div class="tr-lines">' + lines + '</div></div>' +
+      (emptyGrow(st) ? EMPTY_GROW : '<div class="tool-result"><div class="tr-head">' + (st.amount ? ltr(fmt(st.amount) + ' ₪') + (st.monthly ? ' ועוד ' + ltr(fmt(st.monthly) + ' ₪') + ' בחודש' : '') : ltr(fmt(st.monthly) + ' ₪') + ' בחודש') +
+        ', בעוד ' + yearsText(st.years) + ', אם הכסף...</div>' + tmBars(rows, false, notes) +
+        '<div class="tm-legend"><span><i class="dep"></i>מהכיס</span><span><i class="gain"></i>ריבית דריבית</span></div>' + '<div class="tr-lines">' + lines + '</div></div>') +
       '<p class="tool-note">לפי הסדר מהשיעורים: קודם קרן חירום, ורק אחר כך כסף לטווח ארוך.</p>' +
       (S.status !== 'civ' ? '<p class="tool-note">את הפיקדון לא מחשבים כאן: בחמש השנים הראשונות הוא נעול לשש מטרות. המענק מותר לכל מטרה מהיום הראשון.</p>' : '') +
       '<p class="fine caveat">' + listAnd + ' הם אחוזים לדוגמה מהשיעורים, לא תחזית ולא הבטחה. בשוק ההון התשואה לא קבועה, ויש שנים של ירידות. רק במחשבון הכסף גדל באותו אחוז בכל שנה.</p>' +
@@ -6048,7 +6167,7 @@
   function feesState() {
     var raw = S.tools.fees, a = readAmount(raw) || readAmount(S.tools.growth) || defaultAmount();
     return { src: a.src, amount: a.amount, years: pickIn(TF.years, raw && raw.years, TF.defaultYears || 30), gap: pickIn(TF.gaps, raw && raw.gap, TF.defaultGap || 0.5),
-      monthly: pickIn(TG.monthly, raw && raw.monthly, 0) };
+      monthly: clampMonthly(raw && raw.monthly) };
   }
   // both totals are rounded first, so the gap on screen always adds up
   function feesCalc(st) {
@@ -6070,10 +6189,10 @@
       '<div class="calc-field"><span class="eyebrow">לכמה שנים</span><div class="chips">' + years + '</div></div>' +
       '<div class="calc-field"><span class="eyebrow">הפער בדמי הניהול</span><div class="chips">' + gaps + '</div></div>' +
       monthlyPicker('fees', st) +
-      '<div class="tool-result"><div class="tr-head">אם המסלול הזול גדל ב-' + pctText(f.gross) + ' בשנה אחרי דמי ניהול, והיקר ב-' + pctText(f.net) + ':</div>' + feesBars(f) +
+      (emptyGrow(st) ? EMPTY_GROW : '<div class="tool-result"><div class="tr-head">אם המסלול הזול גדל ב-' + pctText(f.gross) + ' בשנה אחרי דמי ניהול, והיקר ב-' + pctText(f.net) + ':</div>' + feesBars(f) +
         '<div class="fees-gap"><b>הפער עלה ' + money(f.cost) + '</b><span>כ-' + ltr(f.share + '%') + ' ממה שהיה נצבר במסלול הזול.</span></div>' +
         '<div class="tr-lines"><p>אותן השקעות בדיוק, רק מחיר אחר.</p>' +
-        (st.gap === 1 && (f.gross === 10 || f.gross === 6) ? '<p>פער של ' + ltr('1%') + ' בשנה, כשהתשואה ' + ltr(f.gross + '%') + ', הוא ' + (f.gross === 10 ? 'עשירית' : 'שישית') + ' מהרווח השנתי.</p>' : '') + '</div></div>' +
+        (st.gap === 1 && (f.gross === 10 || f.gross === 6) ? '<p>פער של ' + ltr('1%') + ' בשנה, כשהתשואה ' + ltr(f.gross + '%') + ', הוא ' + (f.gross === 10 ? 'עשירית' : 'שישית') + ' מהרווח השנתי.</p>' : '') + '</div></div>') +
       (l33 && l33.remember ? '<div class="takeaway remember"><div class="eyebrow">משפט לזכור</div><p>' + esc(l33.remember) + '</p></div>' : '') +
       '<p class="tool-note">החוק קובע רק תקרה, ומתחתיה אפשר להתמקח. משווים מסלולים דומים באתרים של רשות שוק ההון: גמל נט ופנסיה נט. מה שנגבה בפועל מופיע בדוח השנתי.</p>' +
       '<p class="fine">' + pctText(f.gross) + ' הם תשואה לדוגמה מהשיעור, לא תחזית. התשואה האמיתית לא ידועה מראש, והפער בדמי הניהול נגבה בכל שנה.</p>' +
@@ -6086,9 +6205,9 @@
   // ----- my plan for the army money (level 6) -----
   function planCfg() {
     var E = TP.expenses || {}, T = TP.treat || {};
-    return { ex: { presets: E.presets || [2000, 3000, 4000], step: E.step || 250, min: E.min || 1000, max: E.max || 10000 },
-      buffer: TP.buffer || [3, 6], treat: { presets: T.presets || [500, 1000, 1500], step: T.step || 500 },
-      transfer: TP.transfer || [250, 500, 1000], transferDefault: TP.transferDefault || 500, revisit: TP.revisitDays || 180 };
+    return { ex: { presets: E.presets || [1500, 2500, 4000], step: E.step || 250, min: E.min || 500, max: E.max || 30000 },
+      buffer: TP.buffer || [3, 6], treat: { presets: T.presets || [1000, 3000, 5000], step: T.step || 500 },
+      transfer: TP.transfer || [500, 1000, 2000], transferDefault: TP.transferDefault || 500, revisit: TP.revisitDays || 180 };
   }
   // what the plan splits: the calculator's grant (and the locked pikadon) for soldiers, an amount picked here otherwise
   function planIn() {
@@ -6104,9 +6223,10 @@
   function planState() {
     var C = planCfg(), p = S.tools.plan || {};
     return { g: p.g != null ? p.g : null,
-      expenses: p.expenses > 0 ? Math.min(C.ex.max, Math.max(C.ex.min, Math.round(p.expenses))) : null,
+      // 0.44: a middle sum is picked from the start, so the plan shows right away (the person changes it)
+      expenses: p.expenses > 0 ? Math.min(C.ex.max, Math.max(C.ex.min, Math.round(p.expenses))) : C.ex.presets[Math.min(1, C.ex.presets.length - 1)] || 2500,
       buffer: pickIn(C.buffer, p.buffer, C.buffer[0]), treat: p.treat > 0 ? Math.round(p.treat) : 0,
-      goal: GOAL_IDS.indexOf(p.goal) >= 0 ? p.goal : null, transfer: pickIn(C.transfer, p.transfer, C.transferDefault),
+      goal: GOAL_IDS.indexOf(p.goal) >= 0 ? p.goal : null, transfer: p.transfer >= 100 ? clampMonthly(p.transfer) : C.transferDefault,
       savedAt: num0(p.savedAt), done: p.done === true };
   }
   // E = X·B; the treat is capped at G; what is left fills the emergency fund first, the rest is long term. The pikadon never
@@ -6129,7 +6249,7 @@
   }
   function planResult(c, glint) {
     var w = function (v) { return 'flex:' + v + ' 1 0'; }; // shares of the amount; the gaps between them always fit
-    var A = amountCfg(), carry = c.L >= A.min;
+    var carry = c.L >= 1000;
     var transfers = planCfg().transfer.map(function (m) { return chipBtn(setAttrs('plan', 'transfer', m), c.M === m, ltr(fmt(m) + ' ₪')); }).join('');
     return '<div class="tool-result plan-result"><h4 class="tr-head">התוכנית</h4>' +
       '<div class="plan-bar" role="img" aria-label="קרן חירום ' + fmt(c.toEF) + ' ₪, פינוק ' + fmt(c.T) + ' ₪, טווח ארוך ' + fmt(c.L) + ' ₪">' +
@@ -6140,6 +6260,7 @@
         '<li class="ef"><b>קרן חירום · ' + money(c.toEF) + (c.soldier ? ' מהמענק' : '') + '</b>' +
           (c.short === 0 ? '<span>היעד: ' + c.B + ' חודשים של ' + money(c.X) + '. מכוסה.</span>'
             : '<span>היעד: ' + money(c.E) + '. חסרים עוד ' + money(c.short) + '.</span><span class="fine">ואם מעבירים כל חודש</span><div class="chips">' + transfers + '</div>' +
+              moneyField('plan', 'transfer', c.M, 'או כל סכום בחודש') +
               '<span>מגיעים ליעד בעוד ' + monthsText(c.months) + '.</span>') +
           '<span class="fine">איפה מחזיקים אותה: נזילה, בסיכון נמוך מאוד ונפרדת מהעו״ש.</span></li>' +
         '<li class="tr"><b>פינוק · ' + (c.T ? money(c.T) : 'בלי') + '</b></li>' +
@@ -6160,28 +6281,30 @@
     if (I.soldier && I.est) {
       html += '<p class="plan-in">לפי מחשבון השחרור: פיקדון ' + money(I.est.pikadon) + ' · מענק ' + money(I.est.grant) + ' <span class="fine">(סכומי ' + esc(CALC.asOf || '') + ')</span></p>' +
         '<button class="link" data-act="tool-calc" data-id="my_plan">לעדכן</button>' +
-        (S.status === 'post' ? '<span class="fine">כמה נשאר מהמענק?</span>' + moneyStepper('plan', 'g', I.G, 0, I.est.grant, 'כמה נשאר מהמענק') : '');
+        (S.status === 'post' ? moneyField('plan', 'g', I.G, 'כמה נשאר מהמענק?') : '');
     } else if (I.soldier) {
       html += '<p class="plan-in">קודם מחשבים כמה יהיה לך בשחרור.</p><button class="btn ghost" data-act="tool-calc" data-id="my_plan">לחשב בדקה</button>';
     } else {
       html += '<span class="fine">כמה כסף יש לך בצד, או ייכנס בקרוב?</span><div class="chips">' +
-        A.presets.map(function (p) { return chipBtn(setAttrs('plan', 'g', p), I.G === p, ltr(fmt(p) + ' ₪')); }).join('') + '</div>' +
-        (I.G != null ? moneyStepper('plan', 'g', I.G, A.min, A.max, 'הסכום') : '');
+        A.presets.filter(function (p) { return p > 0; }).map(function (p) { return chipBtn(setAttrs('plan', 'g', p), I.G === p, ltr(fmt(p) + ' ₪')); }).join('') + '</div>' +
+        moneyField('plan', 'g', I.G, 'או כל סכום אחר', 'למשל 15,000');
     }
-    html += '</div><div class="plan-sec"><div class="eyebrow">כמה עולה חודש, רק ההכרחי?</div><p class="fine">אוכל, תחבורה, טלפון, ושכירות אם יש. בלי בילויים וקניות.</p>' +
+    html += '</div><div class="plan-sec"><div class="eyebrow">כמה עולה חודש, רק ההכרחי?</div><p class="fine">אוכל, תחבורה, טלפון, ושכירות אם יש. בלי בילויים וקניות. ' +
+        'גרים אצל ההורים? בערך ' + ltr('1,500 ₪') + '. בדירה עם שותפים? בערך ' + ltr('4,000 ₪') + '.</p>' +
       '<div class="chips">' + C.ex.presets.map(function (x) { return chipBtn(setAttrs('plan', 'expenses', x), st.expenses === x, ltr(fmt(x) + ' ₪')); }).join('') + '</div>' +
-      (st.expenses != null ? moneyStepper('plan', 'expenses', st.expenses, C.ex.min, C.ex.max, 'הוצאות הכרחיות בחודש') : '') +
+      moneyField('plan', 'expenses', st.expenses, 'או כל סכום בחודש', 'למשל 2,000') +
       '<span class="fine">קרן חירום של</span><div class="chips">' + C.buffer.map(function (b) { return chipBtn(setAttrs('plan', 'buffer', b), st.buffer === b, b + ' חודשים'); }).join('') + '</div>' +
       '<p class="fine">כלל האצבע מהשיעור: בין 3 ל-6 חודשים של הוצאות הכרחיות. מתחילים מ-3.</p></div>' +
-      '<div class="plan-sec"><div class="eyebrow">פינוק, בלי רגשות אשם</div><div class="chips">' + chipBtn(setAttrs('plan', 'treat', 0), !st.treat, 'בלי') +
+      '<div class="plan-sec"><div class="eyebrow">פינוק, בלי רגשות אשם</div><p class="fine">טיול אחרי הצבא, מחשב חדש, חופשה. מה שמחליטים לבזבז, בלי לגעת בשאר.</p><div class="chips">' + chipBtn(setAttrs('plan', 'treat', 0), !st.treat, 'בלי') +
         C.treat.presets.map(function (x) { return chipBtn(setAttrs('plan', 'treat', x), st.treat === x, ltr(fmt(x) + ' ₪')); }).join('') + '</div>' +
-        (st.treat > 0 ? moneyStepper('plan', 'treat', st.treat, 0, I.G != null ? Math.max(I.G, st.treat) : 50000, 'פינוק') : '') + '</div>';
+        moneyField('plan', 'treat', st.treat || null, 'או כל סכום אחר', 'למשל 8,000') +
+        (I.G != null && st.treat > I.G ? '<p class="fine">הפינוק גדול ' + (I.soldier ? 'מהמענק' : 'מכל הסכום') + ', אז התוכנית מחשבת פינוק של ' + money(I.G) + '.</p>' : '') + '</div>';
     if (I.soldier) {
       html += '<div class="plan-sec"><div class="eyebrow">הפיקדון ישמש ל...</div><div class="chips">' +
         GOAL_IDS.map(function (g) { return chipBtn(setAttrs('plan', 'goal', g), st.goal === g, esc(goalLabel(g))); }).join('') + '</div></div>';
     }
-    html += c ? planResult(c, glint)
-      : '<div class="tool-result empty"><p>' + (I.G == null ? (I.soldier ? 'מחשבים קודם את המענק, והתוכנית תופיע כאן.' : 'בוחרים סכום, והתוכנית תופיע כאן.') : 'בוחרים כמה עולה חודש, והתוכנית תופיע כאן.') + '</p></div>';
+    html += '<div class="tool-out">' + (c ? planResult(c, glint)
+      : '<div class="tool-result empty"><p>' + (I.G == null ? (I.soldier ? 'מחשבים קודם את המענק, והתוכנית תופיע כאן.' : 'בוחרים סכום, והתוכנית תופיע כאן.') : 'בוחרים כמה עולה חודש, והתוכנית תופיע כאן.') + '</p></div>') + '</div>';
     return html + toolFoot('התוכנית בנויה רק ממה שבחרת. היא לא בודקת את המצב האישי שלך ולא ממליצה על מוצר או על גוף.');
   }
   // copying failed: the text shows above the button, to select by hand
@@ -6694,6 +6817,7 @@
   }
 
   function onInput(e) {
+    if (e.target.getAttribute && e.target.getAttribute('data-act') === 'tool-num') { toolTyped(e.target, false); return; }
     if (e.target.classList && e.target.classList.contains('num') && session) {
       var st = step();
       st.input = e.target.value;
@@ -6705,6 +6829,7 @@
   function onKey(e) {
     if (tour && tourKey(e)) return;
     if (e.key === 'Escape' && sheetOpen) { closeSheet(); return; }
+    if (e.key === 'Enter' && e.target.getAttribute && e.target.getAttribute('data-act') === 'tool-num') { e.preventDefault(); e.target.blur(); return; }
     if (e.key === 'Enter' && sheetOpen && e.target.closest && e.target.closest('.soc-form') && e.target.tagName === 'INPUT') {
       e.preventDefault();
       var go = document.querySelector('#sheet .soc-form .btn:not(.text)');
@@ -6842,6 +6967,7 @@
     if (startEnded && startAt && view !== 'lesson' && (!S.onboarded || !doneCount())) { startEnded = false; startAt = 0; startShown(); }
     var away = hiddenAt ? Date.now() - hiddenAt : 0, byApp = outByApp;
     hiddenAt = 0; outByApp = false;
+    sheetWake();
     if (SESS && !SESS.shownAt) { SESS.shownAt = Date.now(); sessionTouch(); }
     if (away >= OPEN_AWAY_MS) {
       newOpen();
@@ -6947,6 +7073,7 @@
     document.documentElement.dir = 'rtl';
     document.addEventListener('click', onClick);
     document.addEventListener('input', onInput);
+    document.addEventListener('change', function (e) { if (e.target.getAttribute && e.target.getAttribute('data-act') === 'tool-num') toolTyped(e.target, true); });
     // 0.19 (Daniel: "שאי אפשר יהיה להעתיק טקסט"): no selecting, copying or long-press menu outside the boxes people type
     // in (the transfer code and the message to copy by hand stay copyable). styles.css turns off selection too.
     var typingBox = function (t) { return !!(t && t.closest && t.closest('input, textarea')); };
@@ -6956,6 +7083,8 @@
     document.addEventListener('keydown', onKey);
     document.addEventListener('touchstart', swipeStart, { passive: true });
     document.addEventListener('touchmove', swipeMove, { passive: false });
+    document.addEventListener('touchstart', sheetTouchStart, { passive: true });
+    document.addEventListener('touchmove', sheetTouchMove, { passive: false });
     document.addEventListener('touchend', swipeEnd, { passive: true });
     document.addEventListener('touchcancel', swipeEnd, { passive: true });
     document.addEventListener('visibilitychange', onVisibility);
