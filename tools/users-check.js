@@ -79,6 +79,20 @@ const SINCE = "timestamp >= toDateTime('2026-10-01 00:00:00')";
     WHERE x.d >= toDate(toTimeZone(now(), 'Asia/Jerusalem')) - ${DAYS}
     ORDER BY x.d`));
 
+
+  print('לפי שעה: היום ואתמול (ישראל)', ['day', 'hour', 'people opened', 'IL', 'new', 'new IL', 'new iPhone app', 'new android web', 'new other', 'started a lesson (new)', 'finished a lesson (new)'], await hogql(`
+    SELECT toDate(toTimeZone(p.t0, 'Asia/Jerusalem')) AS d, toHour(toTimeZone(p.t0, 'Asia/Jerusalem')) AS h, 0, 0, count(), countIf(p.c = 'IL'),
+      countIf(p.ia), countIf(p.aw AND NOT p.ia), countIf(NOT p.ia AND NOT p.aw), countIf(coalesce(l.st, 0)), countIf(coalesce(l.fin, 0))
+    FROM (${PER}) p LEFT JOIN (${LESSON}) l ON p.person_id = l.person_id
+    WHERE toDate(toTimeZone(p.t0, 'Asia/Jerusalem')) >= toDate(toTimeZone(now(), 'Asia/Jerusalem')) - 1
+    GROUP BY d, h ORDER BY d, h`));
+
+  print('אנשים שפתחו לפי שעה: היום ואתמול', ['day', 'hour', 'people opened', 'IL', 'iPhone app'], await hogql(`
+    SELECT toDate(${IL}) AS d, toHour(${IL}) AS h, uniq(person_id), uniqIf(person_id, ${CTRY} = 'IL'), uniqIf(person_id, ${IOS_APP})
+    FROM events WHERE ${OPEN} AND timestamp >= now() - INTERVAL 2 DAY AND ${T}
+      AND toDate(${IL}) >= toDate(toTimeZone(now(), 'Asia/Jerusalem')) - 1
+    GROUP BY d, h ORDER BY d, h`));
+
   print('אנשים פעילים בטווח', ['window', 'people', 'IL', 'android app', 'iPhone app'], await hogql(`
     SELECT w, uniq(person_id), uniqIf(person_id, c = 'IL'), uniqIf(person_id, aa), uniqIf(person_id, ia) FROM (
       SELECT person_id, ${CTRY} AS c, ${ANDROID_APP} AS aa, ${IOS_APP} AS ia, timestamp AS ts FROM events
