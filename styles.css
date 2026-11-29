@@ -385,7 +385,11 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   display: flex; flex-direction: column; gap: 14px;
   animation: up .22s ease;
   direction: rtl;
+  overscroll-behavior: contain; /* 0.44: the end of the sheet never hands the drag to the page behind */
 }
+/* 0.44: while a sheet is open the page behind it stays put */
+html.sheet-lock { overflow: hidden; }
+#sheet .scrim { touch-action: none; }
 .sheet h3 { font-size: 24px; }
 .sheet .lead { color: var(--ink-2); }
 .chips { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -1205,8 +1209,26 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adj
 .tool .chip-btn[aria-pressed="true"] { border-color: var(--t); background: var(--t-soft); color: var(--t-ink); box-shadow: 0 3px 0 var(--t); }
 .tool .chip-btn[aria-pressed="true"] small { color: var(--t-ink); }
 .tool .stepper button { color: var(--t); }
-.stepper.money-step { justify-content: flex-start; gap: 14px; }
-.stepper.money-step b { font-size: 22px; min-width: 7ch; }
+/* 0.44: a box to type any sum in, next to the shortcut chips */
+.money-field { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.money-field .mf-l { font-size: 14.5px; color: var(--ink-2); font-weight: 600; }
+.money-field .mf-box {
+  display: flex; align-items: center; gap: 6px; direction: ltr; flex: 0 1 190px; min-width: 0;
+  border: 2px solid var(--line); border-radius: 14px; background: var(--surface); padding: 0 12px; min-height: 48px;
+  transition: border-color .15s, box-shadow .15s;
+}
+.money-field .mf-box:focus-within { border-color: var(--t, var(--brand)); box-shadow: 0 0 0 3px var(--t-soft, var(--brand-soft)); }
+.money-field input {
+  flex: 1; min-width: 0; border: 0; background: none; outline: none; color: var(--ink);
+  font: 700 18px/1.2 var(--font-display); font-variant-numeric: tabular-nums; text-align: right; padding: 10px 0;
+}
+.money-field input::placeholder { color: var(--ink-3); font-weight: 500; font-size: 15px; }
+.money-field i { font-style: normal; font-weight: 700; color: var(--ink-3); }
+.money-field.unit-words i { font-size: 14px; font-weight: 600; }
+.tool-out { display: contents; }
+.plan-rows .money-field { margin-top: 2px; }
+.plan-rows .money-field .mf-l { font-size: 13.5px; white-space: nowrap; }
+.plan-rows .money-field .mf-box { flex-basis: 150px; }
 .tool .link { color: var(--t-ink); align-self: flex-start; text-align: right; }
 .tool-result { background: var(--example-bg); border-radius: var(--r-md); padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; border-inline-start: 4px solid var(--t, var(--brand)); }
 .tool-result.empty p { color: var(--ink-3); font-size: 15px; }
