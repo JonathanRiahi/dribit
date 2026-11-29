@@ -320,8 +320,14 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .node.done:active { box-shadow: 0 1px 0 var(--gold-deep); }
 .node.current { position: relative; background: var(--u, var(--brand)); color: #fff; box-shadow: 0 7px 0 var(--u-deep, var(--brand-deep)); }
 .node.current:active { box-shadow: 0 1px 0 var(--u-deep, var(--brand-deep)); }
-.node.open { background: var(--u, var(--brand)); color: #fff; box-shadow: 0 7px 0 var(--u-deep, var(--brand-deep)); opacity: .8; }
+/* 0.45.1 (Jonathan's screenshots, 29.11): opacity on an open circle let iPhone Safari draw its 3D shadow through the face in
+   some screen tiles, as a dark band with a straight edge. The lighter look now comes from mixed colors, with no opacity. */
+.node.open { background: var(--u, var(--brand)); color: #fff; box-shadow: 0 7px 0 var(--u-deep, var(--brand-deep)); }
 .node.open:active { box-shadow: 0 1px 0 var(--u-deep, var(--brand-deep)); }
+@supports (background: color-mix(in srgb, red 50%, blue)) {
+  .node.open { background: color-mix(in srgb, var(--u, var(--brand)) 80%, var(--bg)); box-shadow: 0 7px 0 color-mix(in srgb, var(--u-deep, var(--brand-deep)) 80%, var(--bg)); }
+  .node.open:active { box-shadow: 0 1px 0 color-mix(in srgb, var(--u-deep, var(--brand-deep)) 80%, var(--bg)); }
+}
 .node.open svg { width: 26px; height: 26px; }
 .node.current::before {
   content: ''; position: absolute; inset: -9px; border-radius: 50%;
