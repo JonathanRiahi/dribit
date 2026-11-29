@@ -997,6 +997,10 @@
     return isDone(l.id) || (cur && cur.id === l.id);
   }
   function doneCount() { return LESSONS.filter(function (l) { return isDone(l.id); }).length; }
+  // 0.45 (the plan of 26.11): on the first day the goal is config.firstDayGoal.lessons lessons, not points. Everything
+  // finished so far was finished today, so the count is the finished lessons.
+  var FDG = CFG.firstDayGoal || {};
+  function firstDayGoal() { return FDG.enabled && FDG.lessons > 0 && S.firstDay === dayKey() ? +FDG.lessons : 0; }
   function missionState(id) { return S.missions[id] || { steps: [], done: false }; }
   function openMissions() { return MISSIONS_ON ? LESSONS.filter(function (l) { return isDone(l.id) && !S.lessons[l.id].skipped && !missionState(l.id).done; }) : []; }
   function maxLessonPoints(l) {
@@ -1699,6 +1703,10 @@
       html += '<p class="nudge warn">' + ICON.flame + '<span>הרצף של ' + plural(st, 'יום אחד', 'ימים') +
         (noLesson ? (enPracticeReady() ? ' מחכה לך. הסוללה ריקה, אבל תרגול קצר שומר עליו ומחזיר פס' : ' מחכה לך. הסוללה ריקה, אבל כמה דקות תרגול שומרות עליו') : ' מחכה לשיעור של היום') +
         (tx > 1 ? ', ששווה ' + timesText(tx) + ' נקודות.' : '.') + '</span></p>';
+    } else if (cur && firstDayGoal() && doneCount() > 0) {
+      // 0.45: on the first day the goal is lessons
+      var fg = firstDayGoal(), fl = fg - doneCount();
+      if (fl > 0) html += '<p class="nudge">' + ICON.target + '<span>' + (fl === 1 ? 'עוד שיעור אחד' : 'עוד ' + fl + ' שיעורים') + ' ליעד של היום הראשון (' + fg + ' שיעורים).</span></p>';
     } else if (cur && today > 0 && today < S.goalXp) {
       html += '<p class="nudge">' + ICON.target + '<span>עוד ' + fmt(S.goalXp - today) + ' נקודות ליעד היומי.</span></p>';
     }
@@ -2134,9 +2142,17 @@
     if (teaserSeen[l.id] !== s) { teaserSeen[l.id] = s; track('partner_teaser_viewed', { lesson_id: l.id, place: 'done_teaser', partners: t.ps.length, lessons_done: doneCount() }); }
     var names = t.ps.map(function (p) { return p.name; });
     var who = heAnd(names);
-    return '<div class="card done-teaser"><div class="eyebrow">' + esc(t.C.eyebrow || CFG.partner.doneEyebrow) + '</div>' +
-      '<b>' + esc(t.C.title) + '</b><p>' + fillIn(t.C.text, { partners: who }) + '</p>' +
-      '<button class="btn ghost" data-act="teaser" data-id="' + esc(l.id) + '">' + ICON.coins + '<span>' + esc(t.C.cta) + '</span></button></div>';
+    // 0.45: the highest benefit in big type, three short lines and a full button (11 saw the old card, 2 tapped it)
+    var max = 0;
+    t.ps.forEach(function (p) { var v = +String(p.offer.bonus || '').replace(/[^0-9]/g, ''); if (v > max) max = v; });
+    var big = t.C.big && max ? '<div class="dt-big"><span class="dt-sum">' + fillIn(t.C.big, { max: fmt(max) + ' ₪' }) + '</span>' +
+      (t.C.bigNote ? '<span class="dt-note">' + esc(t.C.bigNote) + '</span>' : '') + '</div>' : '';
+    var pts = (t.C.points || []).length
+      ? '<ul class="dt-points">' + t.C.points.map(function (x) { return '<li>' + ICON.check + '<span>' + fillIn(x, { partners: who }) + '</span></li>'; }).join('') + '</ul>'
+      : '<p>' + fillIn(t.C.text, { partners: who }) + '</p>';
+    return '<div class="card done-teaser' + (big ? ' has-big' : '') + '"><div class="eyebrow">' + esc(t.C.eyebrow || CFG.partner.doneEyebrow) + '</div>' +
+      '<b>' + esc(t.C.title) + '</b>' + big + pts +
+      '<button class="btn' + (big ? '' : ' ghost') + '" data-act="teaser" data-id="' + esc(l.id) + '">' + ICON.coins + '<span>' + esc(t.C.cta) + '</span></button></div>';
   }
   function teaserSheet(id) {
     var l = BY_ID[id], t = teaserInfo(l), P = CFG.partner;
@@ -3481,6 +3497,20 @@
     return html + '</div></div>';
   }
 
+  // 0.45: "lesson 2 of 3" on the first day, three dots that fill up
+  function firstDayCard(s, goal, n) {
+    if (!s.fdgShown) {
+      s.fdgShown = true;
+      track('first_day_goal_shown', { n: n, goal: goal, lesson_id: s.lesson ? s.lesson.id : null });
+      if (n >= goal) track('first_day_goal_reached', { goal: goal, lesson_id: s.lesson ? s.lesson.id : null });
+    }
+    var dots = '';
+    for (var i = 1; i <= goal; i++) dots += '<i class="' + (i <= n ? 'on' : '') + (i === n ? ' now' : '') + '">' + (i <= n ? ICON.check : '') + '</i>';
+    var left = goal - n;
+    return '<div class="card tight fdg' + (left ? '' : ' met') + '"><span class="fdg-dots" aria-hidden="true">' + dots + '</span><span class="fdg-txt">' +
+      '<b>' + (left ? 'היעד של היום הראשון: ' + goal + ' שיעורים' : 'עמדת ביעד של היום הראשון') + '</b>' +
+      '<span>' + (left ? (left === 1 ? 'עוד שיעור אחד קצר, ועמדת ביעד.' : 'עוד ' + left + ' שיעורים קצרים, ועמדת ביעד.') : goal + ' שיעורים ביום אחד. מחר ממשיכים מכאן.') + '</span></span></div>';
+  }
   function renderDone() {
     var s = session, l = s.lesson;
     if (s.mode === 'skip') return renderSkipDone();
@@ -3492,6 +3522,8 @@
     var sub = s.mode === 'repair'
       ? (s.passed ? 'רצף של ' + plural(currentStreak(), 'יום אחד', 'ימים') + '. ממשיכים מחר.' : s.firstTryRight + ' נכונות מתוך ' + stepCount() + '. צריך ' + s.need + '. אפשר לנסות שוב.')
       : s.goalHit ? 'עמדת ביעד היומי.' : s.streakUp ? 'רצף של ' + plural(currentStreak(), 'יום אחד', 'ימים') + '.' : 'עוד צעד בדרך.';
+    var fdg = s.mode === 'lesson' && s.firstTime ? firstDayGoal() : 0, fdgN = fdg ? Math.min(doneCount(), fdg) : 0;
+    if (fdg) sub = fdgN >= fdg ? 'עמדת ביעד של היום הראשון.' : 'שיעור ' + fdgN + ' מתוך ' + fdg + ' של היום הראשון.';
     var art = CFG.images && CFG.images.done;
     var correctPts = s.xp - s.bonus - s.perfectBonus - s.speedBonus - (s.streakBonus || 0);
     var nextAt = r.last ? null : toolsAtLevel(r.n + 1)[0] || null, nextSk = r.last ? null : skinsAtLevel(r.n + 1)[0] || null;
@@ -3520,6 +3552,9 @@
         '<div class="tile acc"><div class="t-label">נכונות</div><div class="t-val">' + s.acc + '%</div></div>' +
         '<div class="tile time"><div class="t-label">זמן</div><div class="t-val">' + ltr(clock(s.time)) + '</div></div>' +
       '</div>' +
+      (fdg ? firstDayCard(s, fdg, fdgN) : '') +
+      // 0.45: the offer card sits right under the tiles (before, it came after five other cards, under the fold)
+      (l ? doneTeaser(s, l) : '') +
       // 0.19 (Daniel: "המסך מבולגן"): the level bar and one line; where the points came from opens on a tap
       '<div class="card tight done-level">' +
         '<div class="progress-row"><span>שלב ' + r.n + '</span><span class="bar gold"><i data-w="' + fillPct(r.pct) + '" style="width:' + fillPct(s.pctBefore) + '%"></i></span><span>' + (r.last ? '' : 'שלב ' + (r.n + 1)) +
@@ -3533,7 +3568,7 @@
     if (s.mode === 'repair' && !s.passed && repairInfo()) html += '<button class="btn gold" data-act="repair">לנסות שוב</button>';
     if (l) {
       html += '<div class="takeaway remember"><div class="eyebrow">משפט לזכור</div><p>' + esc(l.remember) + '</p></div>' +
-        ratingRow(l) + intentCard(l) + amountCard(l) + (MISSIONS_ON ? missionCard(l, true) : '') + offerCard(l) + doneTeaser(s, l);
+        ratingRow(l) + intentCard(l) + amountCard(l) + (MISSIONS_ON ? missionCard(l, true) : '') + offerCard(l);
     }
     // iPhone: the install ask comes right after the first lesson, while the win is fresh (Android keeps the home card)
     if (s.mode === 'lesson' && s.firstTime && INSTALL.showOnDone && IS_IOS && doneCount() === INSTALL.afterLessons) {
@@ -3593,7 +3628,7 @@
     if (!session || session.mode !== 'lesson' || IN_FRAME) return null;
     try { if (localStorage.getItem(DONE_ASK_KEY) === dayKey()) return null; } catch (e) { return null; }
     if (IN_APP_BROWSER && !IS_NATIVE) return 'browser';
-    if (pushBusy || notifRefused()) return null;
+    if (pushBusy || notifRefused() || !remAskReady()) return null;
     var st = pushState();
     if (st === 'off') return notifAskRest() ? null : 'off';
     if (st === 'install' && canInstall() && !S.installHidden && !S.giftPending) return 'install';
@@ -4064,6 +4099,11 @@
   // everyone who has not finished a lesson today. iPhones get notifications only from the installed app.
   var RCFG = CFG.reminders || {};
   function hourLabel() { return (RCFG.hour < 10 ? '0' : '') + RCFG.hour + ':00'; }
+  // ask after config.reminders.askAfterLessons lessons on the first day; on a later day after one
+  function remAskReady() {
+    var n = +RCFG.askAfterLessons || 0, d = doneCount();
+    return d >= Math.max(1, n) || (d > 0 && S.firstDay !== dayKey());
+  }
   function pushSupported() {
     return !!(RCFG.enabled && RCFG.vapidPublicKey && !IN_FRAME && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window);
   }
@@ -4395,6 +4435,7 @@
   function notifAskState() {
     // the App Store app asks after the first lesson, like a browser (a permission question on the first screen gets a "no")
     if (!RCFG.askEveryOpen || !S.onboarded || !S.status || (!doneCount() && (!isStandalone() || IS_NATIVE)) || pushBusy || notifRefused()) return null;
+    if (doneCount() && !remAskReady()) return null; // 0.45: not before lesson 3 on the first day
     var st = pushState();
     if (st === 'off') return notifAskRest() ? null : 'off';
     return st === 'install' && !INSTALL.askEveryOpen ? 'install' : null; // iPhone in Safari: the install popup asks instead
@@ -4685,7 +4726,7 @@
 
   // the home card: after the first finished lesson, until it is turned on or declined twice (a week apart)
   function reminderCardState() {
-    if (!doneCount() || (!S.share && !IS_NATIVE)) return null;
+    if (!doneCount() || !remAskReady() || (!S.share && !IS_NATIVE)) return null;
     var st = pushState();
     if (st !== 'off' && !(st === 'install' && S.installHidden)) return null;
     var no = S.reminderNo;
