@@ -93,6 +93,22 @@ const SINCE = "timestamp >= toDateTime('2026-10-01 00:00:00')";
       AND toDate(${IL}) >= toDate(toTimeZone(now(), 'Asia/Jerusalem')) - 1
     GROUP BY d, h ORDER BY d, h`));
 
+
+  // yesterday in one row per group: new (first open that day) vs returning (first open earlier)
+  print('אתמול (ישראל): חדשים מול חוזרים', ['group', 'people', 'IL', 'iPhone app', 'android web', 'started a lesson that day', 'finished a lesson that day'], await hogql(`
+    SELECT if(toDate(toTimeZone(p.t0, 'Asia/Jerusalem')) = y.d, 'new', 'returning') AS g, count(), countIf(a.c = 'IL'), countIf(a.ia), countIf(a.aw AND NOT a.ia),
+      countIf(a.st), countIf(a.fin)
+    FROM (
+      SELECT person_id, argMin(${CTRY}, timestamp) AS c, max(${IOS_APP}) AS ia, max(${ANDROID_WEB}) AS aw,
+        countIf(event = 'lesson_started') > 0 AS st, countIf(event = 'lesson_completed') > 0 AS fin
+      FROM events WHERE timestamp >= now() - INTERVAL 3 DAY AND ${T}
+        AND toDate(${IL}) = toDate(toTimeZone(now(), 'Asia/Jerusalem')) - 1
+        AND event IN ('app_opened', 'day_started', 'lesson_started', 'lesson_completed')
+      GROUP BY person_id HAVING countIf(${OPEN}) > 0
+    ) a JOIN (${PER}) p ON a.person_id = p.person_id
+    CROSS JOIN (SELECT toDate(toTimeZone(now(), 'Asia/Jerusalem')) - 1 AS d) y
+    GROUP BY g ORDER BY g`));
+
   print('אנשים פעילים בטווח', ['window', 'people', 'IL', 'android app', 'iPhone app'], await hogql(`
     SELECT w, uniq(person_id), uniqIf(person_id, c = 'IL'), uniqIf(person_id, aa), uniqIf(person_id, ia) FROM (
       SELECT person_id, ${CTRY} AS c, ${ANDROID_APP} AS aa, ${IOS_APP} AS ia, timestamp AS ts FROM events
