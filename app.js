@@ -100,6 +100,10 @@
     // 0.31: the friends' colors (a medal, a cut diamond) and friends / groups
     sk_bronze: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 2h4l1.6 4.2L14.2 2h3.8l-3.4 7.2A6.5 6.5 0 1112 8.5c-.5 0-1 .1-1.5.2z" opacity=".75"/><circle cx="12" cy="15.5" r="5"/><path d="M12 12.6l.9 1.9 2 .3-1.5 1.4.4 2-1.8-1-1.8 1 .4-2-1.5-1.4 2-.3z" fill="rgba(0,0,0,.28)"/></svg>',
     sk_diamond: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 4h8l4.5 5L12 20.5 3.5 9z"/><path d="M3.5 9h17M8 4l1.8 5L12 20.5 14.2 9 16 4" fill="none" stroke="rgba(0,0,0,.28)" stroke-width="1.2" stroke-linejoin="round"/><path d="M19.5 1.5l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6z"/></svg>',
+    // 0.46 accounts: a cloud with a tick (progress kept in the account), and the two sign-in marks (their own colors)
+    cloud: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 19.5a5 5 0 01-.9-9.9A6.5 6.5 0 0118.6 9a4.8 4.8 0 01-.6 10.5z"/><path d="M8.6 13.8l2.3 2.3 4.6-4.7" fill="none" stroke="rgba(255,255,255,.95)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    google: '<svg viewBox="0 0 24 24"><path fill="#4285F4" d="M22.6 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h5.9a5 5 0 01-2.2 3.3v2.7h3.6c2.1-1.9 3.3-4.8 3.3-8.1z"/><path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.7c-1 .7-2.2 1.1-3.7 1.1-2.9 0-5.3-1.9-6.2-4.5H2.1v2.8A11 11 0 0012 23z"/><path fill="#FBBC05" d="M5.8 14.2a6.6 6.6 0 010-4.3V7.1H2.1a11 11 0 000 9.9z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.2 1.7l3.2-3.2A11 11 0 0012 1 11 11 0 002.1 7.1l3.7 2.8C6.7 7.3 9.1 5.4 12 5.4z"/></svg>',
+    apple: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.4 12.7c0-2.5 2-3.7 2.1-3.7a4.6 4.6 0 00-3.6-2c-1.5-.2-3 .9-3.8.9-.8 0-2-.9-3.3-.8a4.9 4.9 0 00-4.1 2.5c-1.8 3.1-.5 7.6 1.3 10.1.8 1.2 1.8 2.6 3.1 2.5 1.3-.1 1.7-.8 3.2-.8s1.9.8 3.3.8c1.3 0 2.2-1.2 3-2.5a10.8 10.8 0 001.4-2.8 4.3 4.3 0 01-2.6-4.2zM14 5.3A4.4 4.4 0 0015 2a4.5 4.5 0 00-3 1.5 4.2 4.2 0 00-1 3.2A3.7 3.7 0 0014 5.3z"/></svg>',
     users: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="8" r="3.6"/><path d="M2 20c.6-3.8 3.4-6 7-6s6.4 2.2 7 6z"/><circle cx="17" cy="9" r="2.8" opacity=".7"/><path d="M15.6 14.2c3.3-.4 5.8 1.6 6.4 5.3h-4.4c-.3-2-1-3.8-2-5.3z" opacity=".7"/></svg>',
   };
   var SKIN_ICON = { forest: ICON.sk_forest, sea: ICON.sk_sea, sunset: ICON.sk_sunset, galaxy: ICON.sk_galaxy, raspberry: ICON.sk_raspberry, neon: ICON.sk_neon, gold: ICON.sk_gold, bronze: ICON.sk_bronze, diamond: ICON.sk_diamond };
@@ -385,6 +389,7 @@
   function save() {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch (e) { /* ignore */ }
     carrySoon();
+    if (typeof lgSoon === 'function') lgSoon(); // 0.46: a signed-in phone keeps the account's copy up to date
   }
   var FRESH_LOAD = false;
   var S = load();
@@ -1736,6 +1741,8 @@
     });
     html += '<p class="course-end">' + (cur ? 'עוד ' + (LESSONS.length - doneCount()) + ' שיעורים עד סוף הקורס' : 'סיימת את כל הקורס. כל הכבוד!') + '</p>';
     if (CFG.about) html += '<p class="fine center about-link"><button class="legal-line" data-act="about" data-from="home_bottom">' + ICON.user + esc(CFG.about.link) + '</button></p>';
+    // 0.46: someone on a new phone, before a first lesson here, can bring their progress back (quiet, at the bottom)
+    if (fresh && !lgIn() && lgProviders().length) html += '<p class="fine center lg-home"><button class="legal-line" data-act="lg-open" data-from="home_fresh">' + ICON.cloud + 'כבר יש לך חשבון? להתחבר</button></p>';
     return html;
   }
 
@@ -3953,18 +3960,18 @@
       '</div>' +
       '<div class="card week"><h2>השבוע שלי</h2>' + weekChart() + '<p class="fine">ימי למידה ב-7 הימים האחרונים: ' + learned7() + ' מתוך 7. הקו המקווקו הוא היעד היומי.' +
         (weekHasOff() ? ' עמודה כחולה עם מטרייה: יום חופש לרצף, לא יום למידה.' : '') + '</p></div>' +
-      inviteBar('profile') + pilotBar('profile') + calcCard() + accountCard() +
+      lgCard() + inviteBar('profile') + pilotBar('profile') + calcCard() + accountCard() +
       '<div class="card status-card"><h2>המצב שלי</h2><p class="fine">קובע אילו שיעורים מופיעים במסלול.</p><div class="seg two">' + statusButtons('status', S.status) + '</div></div>' +
       '<div class="card"><h2>יעד יומי</h2><div class="seg">' + goals + '</div><p class="fine">ברירת המחדל: שיעור אחד ביום. אפשר להעלות מתי שרוצים.</p></div>' +
       '<div class="card"><div class="toggle-row"><h2 id="sound-l">צלילים ורטט</h2><button class="switch" role="switch" aria-labelledby="sound-l" aria-checked="' + S.sound + '" data-act="sound"></button></div></div>' +
       (remTop ? '' : reminderRow()) +
       (canInstall() ? '<div class="card"><h2>התקנה בטלפון</h2><p>אייקון במסך הבית, מסך מלא, ועובד גם בלי קליטה.</p>' + playNote() + '<button class="btn ghost" data-act="install" data-placement="profile">איך מתקינים</button></div>' : '') +
-      contactCard() +
+      contactCard() + lgAccountCard() +
       (PILOT || CT.enabled ? '' : '<div class="card"><h2>משוב</h2><p>מה לא היה ברור? מה חסר? כל הערה עוזרת.</p><button class="btn ghost" data-act="feedback" data-ctx="profile">לכתוב משוב</button></div>') +
       '<div class="card"><h2>על ' + esc(CFG.appName) + '</h2><p>' + esc(CFG.disclaimer) + '. לפני החלטה על הכסף שלך כדאי לבדוק מול גורם מוסמך. ' + esc(CFG.examplesNote) + '</p>' +
         (CFG.about ? '<button class="btn ghost" data-act="about" data-from="profile">' + esc(CFG.about.title) + '</button>' : '') +
         '<div class="toggle-row"><span id="share-l">שיתוף נתוני שימוש אנונימיים</span><button class="switch" role="switch" aria-labelledby="share-l" aria-checked="' + S.share + '" data-act="share"></button></div>' +
-        '<p class="fine" data-act="version-tap">ההתקדמות נשמרת רק במכשיר הזה. גרסה ' + esc(CFG.version) + (S.team ? ' · מכשיר צוות' : '') + '.</p>' +
+        '<p class="fine" data-act="version-tap">' + (lgIn() ? 'ההתקדמות נשמרת בטלפון ובחשבון.' : 'ההתקדמות נשמרת רק במכשיר הזה.') + ' גרסה ' + esc(CFG.version) + (S.team ? ' · מכשיר צוות' : '') + '.</p>' +
         '<button class="btn text" data-act="reset">איפוס ההתקדמות</button></div>' +
       '</div>';
     markSkinsSeen(); // the "חדש" chips show on this render only, and the tab badge clears
@@ -5395,6 +5402,406 @@
     }, function (e) { closeSheet(); toast('<b>לא הצלחתי</b><span>' + esc(socErrText(e.code)) + '</span>', 'info', 3000); });
   }
 
+  // ---------- 0.46 Accounts: sign in with Google or Apple, by choice (config.login) ----------
+  // Jonathan (30.11): "שכל אחד יירשם עם כניסה בגוגל". Never a wall: the app works as before without an account. The offer
+  // comes once on leaving the done screen of lesson 2 (and once more after lesson 6), and the profile always has it.
+  // With an account the progress (the app's own transfer code) is kept on the server too, so a new phone gets it back.
+  // Saved on the server: email, first and last name, the "emails are OK" answer, the progress. Never in transfer codes:
+  // the session lives in its own key on this device.
+  // How it signs in, everywhere with our own buttons and no script from Google or Apple in the page:
+  //  - the web (browsers, the Android app): the page goes to Google's or Apple's sign-in page; they post the result to
+  //    the server (/v1/account/return), which sends the page back here with it after # (#signin=...). The page checks
+  //    the state it saved before leaving, then the server checks the token itself.
+  //  - the iPhone app: Apple's own sheet (native Sign in with Apple), and Google through the phone's secure browser
+  //    sheet (the same page as the web, returning to dribit://). Only an app build that has this (DribitNative.features).
+  var LG = CFG.login || { enabled: false };
+  var LG_KEY = 'dribit.account.v1', LG_PEND = 'dribit.signin.v1';
+  var LGS = (function () {
+    var o = null;
+    try { o = JSON.parse(localStorage.getItem(LG_KEY) || 'null'); } catch (e) { o = null; }
+    return lgClean(o);
+  })();
+  function lgClean(o) {
+    o = isRec(o) ? o : {};
+    var a = isRec(o.account) ? o.account : null;
+    var str = function (x, max) { return typeof x === 'string' && x.length > 0 && x.length <= max ? x : null; };
+    return {
+      session: typeof o.session === 'string' && /^[A-Z0-9]{10}\.[a-f0-9]{48}$/.test(o.session) ? o.session : null,
+      account: a ? { id: str(a.id, 16), provider: a.provider === 'apple' ? 'apple' : 'google', email: str(a.email, 254), privateEmail: a.privateEmail === true,
+        first: str(a.first, 40), last: str(a.last, 40), consent: a.consent === true } : null,
+      sent: str(o.sent, 70000), savedAt: num0(o.savedAt),
+      offers: Array.isArray(o.offers) ? o.offers.filter(function (n) { return typeof n === 'number' && n >= 0 && n < 1000; }).slice(-10) : [],
+      skips: Math.floor(num0(o.skips))
+    };
+  }
+  function lgSave() { try { localStorage.setItem(LG_KEY, JSON.stringify(LGS)); } catch (e) { /* ignore */ } }
+  function lgIn() { return !!(LGS && LGS.session && LGS.account); } // LGS is set a little after the first save() can run
+  function nativeHas(f) { try { return !!(NATIVE && Array.isArray(NATIVE.features) && NATIVE.features.indexOf(f) >= 0); } catch (e) { return false; } }
+  // the buttons this phone can show, in the order they show: Apple first on the iPhone app, Google first elsewhere.
+  // None inside Instagram's or TikTok's browser (Google refuses to sign in there; the app already offers the way out).
+  function lgProviders() {
+    if (!LG.enabled || !socOn()) return [];
+    if (IS_NATIVE) {
+      if (!nativeHas('auth')) return [];
+      return ['apple'].concat(LG.google ? ['google'] : []);
+    }
+    if (IN_APP_BROWSER || IN_FRAME) return [];
+    return (LG.google ? ['google'] : []).concat(LG.apple ? ['apple'] : []);
+  }
+  function lgOn() { return lgProviders().length > 0 || lgIn(); }
+  function lgName() { var a = LGS.account; return a ? [a.first, a.last].filter(Boolean).join(' ') : ''; }
+  function lgPlatform() { return IS_NATIVE ? 'ios' : IS_ANDROID ? 'android' : 'web'; }
+
+  function lgCall(path, body, session) {
+    var h = { 'Content-Type': 'application/json' }, s = session || LGS.session;
+    if (s) h.Authorization = 'Account ' + s;
+    // no keepalive: with the JSON header the browser asks the server first (a preflight), which keepalive cannot do
+    return fetch(SOC_API + path, { method: body ? 'POST' : 'GET', headers: h, body: body ? JSON.stringify(body) : undefined }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (r.ok) return j;
+        var e = new Error(j.error || 'http_' + r.status); e.code = j.error || 'http'; e.status = r.status;
+        if (r.status === 401 && s && s === LGS.session && path !== '/v1/account/signin') lgForget('expired'); // signed out elsewhere, or deleted
+        throw e;
+      });
+    }, function () { var e = new Error('offline'); e.code = 'offline'; throw e; });
+  }
+  function lgForget(why) {
+    var had = lgIn();
+    LGS.session = null; LGS.account = null; LGS.sent = null; LGS.savedAt = 0;
+    lgSave();
+    if (had) track('account_signed_out', { why: why, $set: { has_account: false } });
+    if (view === 'profile' && !sheetOpen) render();
+  }
+
+  // ----- the progress, kept in the account -----
+  // every save() asks for an upload a few seconds later; the same progress is never sent twice
+  var lgTimer = null, lgPushing = null;
+  function lgSoon() {
+    if (!lgIn()) return;
+    clearTimeout(lgTimer);
+    lgTimer = setTimeout(function () { lgPush(false); }, 4000);
+  }
+  function lgPush(force) {
+    if (!lgIn() || !S.onboarded || !LESSONS.length) return Promise.resolve(false);
+    if (lgPushing) return lgPushing;
+    var code = exportCode();
+    if (!force && code === LGS.sent) return Promise.resolve(false);
+    lgPushing = lgCall('/v1/account/progress', { code: code, xp: S.xp, lessons: doneCount() }).then(function (j) {
+      lgPushing = null; LGS.sent = code; LGS.savedAt = num0(j.at) || Date.now(); lgSave();
+      return true;
+    }, function () { lgPushing = null; return false; }); // offline: the next save tries again
+    return lgPushing;
+  }
+  // the account's saved progress replaces this phone's only when it is further on (more lessons, or as many and more
+  // points). What belongs to this phone stays: the reminder, the install, the team mark, the battery.
+  function lgAhead(p) {
+    if (!p || !p.code) return false;
+    var dl = doneCount();
+    return p.lessons > dl || (p.lessons === dl && p.xp > S.xp);
+  }
+  function lgRestore(code) {
+    var r = parseCode(code);
+    if (!r.ok) { track('account_restore_failed', { reason: r.reason }); return false; }
+    var keep = { reminder: S.reminder, reminderNo: S.reminderNo, team: S.team, installHidden: S.installHidden, installSeen: S.installSeen, energy: S.energy };
+    var before = doneCount();
+    S = migrate(r.state);
+    for (var k in keep) S[k] = keep[k];
+    S.onboarded = true; S.inProgress = null; S.importedAt = dayKey();
+    // the screen tours are not in the saved code; someone coming back to their account knows the app already
+    if (doneCount() > 0) { Object.keys(S.tour || {}).forEach(function (t) { S.tour[t] = true; }); startTourMark(); }
+    applySkin();
+    checkStreakBreak(); offToast = null;
+    save(); indexContent(); migrateContent();
+    session = null;
+    track('account_restored', { lessons_before: before, lessons_done: doneCount(), xp: S.xp });
+    return true;
+  }
+
+  // ----- signing in -----
+  function lgNonce() { return hex(18); }
+  function lgReturnKey() {
+    if (IS_NATIVE) return 'ios';
+    var h = location.hostname;
+    if (/(^|\.)dribit\.app$/.test(h)) return 'app';
+    if (h === 'jonathanriahi.github.io') return 'gh';
+    return LG.devReturn ? 'dev' : 'gh';
+  }
+  function lgAuthUrl(provider, state, nonce) {
+    var ret = LG.returnUrl || SOC_API + '/v1/account/return';
+    var q = function (o) { return Object.keys(o).map(function (k) { return k + '=' + encodeURIComponent(o[k]); }).join('&'); };
+    if (provider === 'google') {
+      return 'https://accounts.google.com/o/oauth2/v2/auth?' + q({ client_id: LG.google, redirect_uri: ret, response_type: 'id_token', response_mode: 'form_post',
+        scope: 'openid email profile', nonce: nonce, state: state, prompt: 'select_account' });
+    }
+    return 'https://appleid.apple.com/auth/authorize?' + q({ client_id: LG.apple, redirect_uri: ret, response_type: 'code id_token', response_mode: 'form_post',
+      scope: 'name email', nonce: nonce, state: state });
+  }
+  var lgBusy = null, lgThen = null, lgFrom = null;
+  function lgConsentBox() { var c = document.getElementById('lg-consent'); return !!(c && c.checked); }
+  function lgStart(provider, from) {
+    if (lgBusy || lgProviders().indexOf(provider) < 0) return;
+    var consent = lgConsentBox(), nonce = lgNonce();
+    track('account_signin_tapped', { provider: provider, from: from, consent: consent, lessons_done: doneCount() });
+    lgBusy = provider; lgPaint();
+    var done = function (r) { return lgFinish(provider, r, nonce, consent, from); };
+    var fail = function (e) { lgBusy = null; lgFailed(provider, e && (e.code || e.message) || 'failed'); };
+    if (IS_NATIVE && provider === 'apple') {
+      nativeCall('auth.apple', { nonce: nonce }).then(function (r) {
+        if (!r || !r.idToken) throw { code: 'no_token' };
+        return done({ idToken: r.idToken, code: r.code || null, first: r.first || null, last: r.last || null });
+      }).catch(fail);
+      return;
+    }
+    var state = lgReturnKey() + '.' + hex(16);
+    var pend = { state: state, nonce: nonce, provider: provider, consent: consent, from: from, at: Date.now(), next: lgNextAfter() };
+    if (IS_NATIVE) {
+      // the phone's secure browser sheet; it closes by itself when the server sends it to dribit://signin
+      nativeCall('auth.web', { url: lgAuthUrl(provider, state, nonce), scheme: 'dribit' }).then(function (r) {
+        var got = lgParseReturn(String((r && r.url) || '').replace(/^[^#]*#?/, ''));
+        if (!got || got.s !== state) throw { code: 'bad_state' };
+        if (got.e || !got.t) throw { code: got.e === 'access_denied' || got.e === 'user_cancelled_authorize' ? 'cancelled' : got.e || 'no_token' };
+        return done({ idToken: got.t, code: got.c || null, first: got.f || null, last: got.l || null });
+      }).catch(fail);
+      return;
+    }
+    // the web: save what the page needs on its way back, then leave for the sign-in page
+    try { localStorage.setItem(LG_PEND, JSON.stringify(pend)); } catch (e) { fail({ code: 'storage' }); return; }
+    flush();
+    setTimeout(function () { location.assign(lgAuthUrl(provider, state, nonce)); }, 120);
+  }
+  // where to go after a sign-in from the done screen: the next lesson, as the button meant (the chain of 0.33)
+  function lgNextAfter() { return lgFrom === 'done' && lgThenNext ? 'lesson' : null; }
+  var lgThenNext = false;
+  // #signin=<base64url JSON { t: id token, c: Apple's code, f/l: Apple's name (first time only), e: error, s: state }>
+  function lgParseReturn(hash) {
+    var m = /(?:^|&)signin=([A-Za-z0-9_-]+)/.exec(hash || '');
+    if (!m) return null;
+    try { var o = JSON.parse(unb64url(m[1])); return isRec(o) ? o : null; } catch (e) { return null; }
+  }
+  // boot: back from Google's or Apple's page
+  function lgReturn() {
+    var got = lgParseReturn((location.hash || '').replace(/^#/, ''));
+    if (!got) return false;
+    try { history.replaceState(history.state, '', location.pathname + location.search); } catch (e) { /* ignore */ }
+    var pend = null;
+    try { pend = JSON.parse(localStorage.getItem(LG_PEND) || 'null'); localStorage.removeItem(LG_PEND); } catch (e) { pend = null; }
+    if (!isRec(pend) || pend.state !== got.s || Date.now() - num0(pend.at) > 30 * 60000) { track('account_signin_failed', { provider: pend && pend.provider, code: 'bad_state', from: pend && pend.from }); return true; }
+    var provider = pend.provider === 'apple' ? 'apple' : 'google';
+    if (got.e || !got.t) {
+      var cancelled = got.e === 'access_denied' || got.e === 'user_cancelled_authorize';
+      track('account_signin_failed', { provider: provider, code: cancelled ? 'cancelled' : String(got.e || 'no_token').slice(0, 40), from: pend.from });
+      if (!cancelled) setTimeout(function () { toast('<b>לא הצלחנו להתחבר</b><span>אפשר לנסות שוב מהפרופיל.</span>', 'info', 3400); }, 400);
+      return true;
+    }
+    lgBusy = provider;
+    lgFinish(provider, { idToken: got.t, code: got.c || null, first: got.f || null, last: got.l || null }, pend.nonce, pend.consent === true, pend.from || 'return', pend.next)
+      .catch(function (e) { lgBusy = null; lgFailed(provider, e && (e.code || e.message) || 'failed', true); });
+    return true;
+  }
+  function lgFinish(provider, r, nonce, consent, from, next) {
+    return lgCall('/v1/account/signin', {
+      provider: provider, idToken: r.idToken, code: r.code, nonce: nonce, first: r.first, last: r.last, consent: consent === true,
+      platform: lgPlatform(), team: S.team
+    }, null).then(function (j) {
+      lgBusy = null;
+      LGS.session = j.session; LGS.account = lgClean({ account: j.account }).account; LGS.sent = null; lgSave();
+      var restore = lgAhead(j.progress), had = doneCount();
+      if (restore) lgRestore(j.progress.code); else lgPush(true);
+      track('account_signed_in', { provider: provider, from: from, created: !!j.created, restored: restore, consent: !!(j.account && j.account.consent),
+        lessons_done: doneCount(), lessons_before: had, $set: { has_account: true, account_provider: provider, account_platform: lgPlatform() } });
+      var then = lgThen; lgThen = null;
+      if (sheetOpen) closeSheet(true);
+      var name = (LGS.account && LGS.account.first) || '';
+      var msg = restore ? '<b>' + (name ? 'ברוך שובך, ' + esc(name) : 'ההתקדמות חזרה') + '</b><span>' + plural(doneCount(), 'שיעור אחד', 'שיעורים') + ' ו-' + plural(S.xp, 'נקודה אחת', 'נקודות') + ' חזרו לטלפון הזה</span>'
+        : j.created ? '<b>החשבון מוכן' + (name ? ', ' + esc(name) : '') + '</b><span>מעכשיו ההתקדמות שלך שמורה גם בחשבון</span>'
+        : '<b>התחברת' + (name ? ', ' + esc(name) : '') + '</b><span>ההתקדמות שלך שמורה בחשבון</span>';
+      if (restore) { setView('home'); }
+      else if (then) then();
+      else if (next === 'lesson' && chainNextNow()) chainStart('signin_return');
+      else render();
+      setTimeout(function () { toast(ICON.check + msg, 'info', 3600); }, 250);
+      return j;
+    });
+  }
+  // after coming back from the sign-in page: the next lesson, if the first-day chain would have started it
+  function chainNextNow() { var nx = currentLesson(); return CHAIN.upTo > 0 && doneCount() < CHAIN.upTo && !!nx && shown(nx) && enCanStart() && !!S.status; }
+  var LG_ERR = {
+    cancelled: '', offline: 'אין חיבור לאינטרנט. מנסים שוב כשיש קליטה.', too_fast: 'נסו שוב עוד רגע.', slow_down: 'נסו שוב מחר.',
+    expired: 'לקח קצת זמן. מנסים שוב?', provider_off: 'הכניסה הזו עוד לא פתוחה. נסו את האפשרות השנייה.'
+  };
+  function lgFailed(provider, code, afterReturn) {
+    code = String(code || 'failed');
+    var cancelled = /cancel/i.test(code);
+    track('account_signin_failed', { provider: provider, code: cancelled ? 'cancelled' : code.slice(0, 40), from: lgFrom || (afterReturn ? 'return' : null) });
+    var text = cancelled ? '' : LG_ERR[code] != null ? LG_ERR[code] : 'לא הצלחנו להתחבר. אפשר לנסות שוב.';
+    if (sheetOpen && document.querySelector('#sheet .lg-sheet')) { lgPaint(text); return; }
+    if (text) toast('<b>לא הצלחנו להתחבר</b><span>' + esc(text) + '</span>', 'info', 3400);
+  }
+
+  // ----- the offer -----
+  function lgOfferDue() {
+    var n = doneCount(), at = Array.isArray(LG.offerAfter) ? LG.offerAfter : [2];
+    return !lgIn() && lgProviders().length > 0 && !!session && session.mode === 'lesson' && session.firstTime && !IN_FRAME &&
+      at.indexOf(n) >= 0 && LGS.offers.indexOf(n) < 0;
+  }
+  // leaving the done screen: the account offer when it is due, else the reminder ask (never both on one leave)
+  function leaveDone(then, next) {
+    if (lgOfferDue()) {
+      LGS.offers.push(doneCount()); lgSave();
+      lgThenNext = !!next;
+      lgOffer('done', then);
+      return;
+    }
+    doneAsk(then);
+  }
+  function lgButtons() {
+    var cls = { google: 'lg-google', apple: 'lg-apple' }, label = { google: 'המשך עם Google', apple: 'המשך עם Apple' };
+    return lgProviders().map(function (p) {
+      var busy = lgBusy === p, off = !!lgBusy && !busy;
+      return '<button class="lg-btn ' + cls[p] + (busy ? ' busy' : '') + '" data-act="lg-start" data-v="' + p + '"' + (off || busy ? ' disabled' : '') + '>' +
+        '<span class="lg-logo">' + (p === 'google' ? ICON.google : ICON.apple) + '</span><span>' + (busy ? 'מתחברים...' : label[p]) + '</span></button>';
+    }).join('');
+  }
+  function lgOffer(from, then) {
+    if (!lgProviders().length) { if (then) then(); return; }
+    lgFrom = from; lgThen = then || null; lgBusy = null;
+    var fresh = !doneCount(), n = doneCount();
+    var title = fresh ? 'כבר יש לך חשבון?' : 'לשמור את ההתקדמות?';
+    var lead = fresh ? 'מתחברים, וההתקדמות שנשמרה בחשבון חוזרת לטלפון הזה.'
+      : 'עם חשבון, השיעורים, הנקודות והרצף שלך נשמרים גם אם תחליף טלפון או תמחק את האפליקציה.';
+    track('account_offer_shown', { from: from, lessons_done: n, providers: lgProviders().join(','), n: LGS.offers.length });
+    openSheet('<div class="lg-sheet">' +
+      '<div class="lg-hero" aria-hidden="true">' + ICON.cloud + '</div>' +
+      '<h3>' + title + '</h3><p class="lead">' + lead + '</p>' +
+      (fresh ? '' : '<div class="lg-have"><span>' + ICON.book + plural(n, 'שיעור אחד', 'שיעורים') + '</span><span>' + ICON.coin + plural(S.xp, 'נקודה אחת', 'נקודות') + '</span>' +
+        (currentStreak() ? '<span>' + ICON.flame + plural(currentStreak(), 'יום אחד', 'ימים') + ' ברצף</span>' : '') + '</div>') +
+      '<div class="lg-btns">' + lgButtons() + '</div>' +
+      '<p class="fine bad lg-err" role="alert" hidden></p>' +
+      '<label class="lg-consent"><input type="checkbox" id="lg-consent"><span>אשמח לקבל במייל טיפים ועדכונים מ' + esc(CFG.appName) + '. אפשר להפסיק בכל רגע.</span></label>' +
+      '<p class="fine center lg-fine">נשמרים רק השם והמייל, בלי סיסמה. <a class="link" href="landing/privacy.html#account" target="_blank" rel="noopener">מדיניות הפרטיות</a></p>' +
+      '<button class="btn text" data-act="lg-later">' + (fresh ? 'לא עכשיו' : 'אחר כך') + '</button></div>', 'lg');
+  }
+  // the sheet's buttons and error line, redrawn in place (the box the person ticked keeps its tick)
+  function lgPaint(err) {
+    var box = document.querySelector('#sheet .lg-btns');
+    if (box) box.innerHTML = lgButtons();
+    var e = document.querySelector('#sheet .lg-err');
+    if (e) { e.textContent = err || ''; e.hidden = !err; }
+  }
+  function lgLater() {
+    var then = lgThen; lgThen = null;
+    LGS.skips++; lgSave();
+    track('account_offer_skipped', { from: lgFrom, lessons_done: doneCount(), n: LGS.skips });
+    closeSheet(!!then);
+    if (then) then();
+  }
+
+  // ----- the profile -----
+  function lgCard() {
+    if (!lgOn() || !doneCount()) return '';
+    if (!lgIn()) {
+      return '<div class="card lg-card"><div class="lg-card-head"><span class="lg-card-ic">' + ICON.cloud + '</span><div><h2>שמירת ההתקדמות</h2>' +
+        '<p class="fine">כרגע ההתקדמות נשמרת רק בטלפון הזה. עם חשבון היא נשמרת גם אם תחליף טלפון.</p></div></div>' +
+        '<button class="btn gold" data-act="lg-open" data-from="profile">' + ICON.cloud + 'לשמור את ההתקדמות</button></div>';
+    }
+    return '';
+  }
+  function lgSavedLine() {
+    if (!LGS.savedAt) return 'ההתקדמות נשמרת בחשבון';
+    var d = new Date(LGS.savedAt), mins = Math.round((Date.now() - LGS.savedAt) / 60000);
+    var when = mins < 2 ? 'הרגע' : mins < 60 ? 'לפני ' + mins + ' דקות' : dayKey(d) === dayKey() ? 'היום ב-' + ltr(('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2))
+      : d.getDate() + '.' + (d.getMonth() + 1);
+    return 'ההתקדמות נשמרה בחשבון ' + when;
+  }
+  function lgAccountCard() {
+    if (!lgIn()) return '';
+    var a = LGS.account, name = lgName();
+    var initial = (a.first || a.email || '?').trim().charAt(0).toUpperCase();
+    var mail = a.privateEmail ? 'מייל מוסתר של Apple' : a.email || '';
+    return '<div class="card lg-account"><h2>החשבון שלי</h2>' +
+      '<div class="lg-who"><span class="lg-avatar" aria-hidden="true">' + esc(initial) + '</span><div class="lg-who-txt"><b>' + (name ? esc(name) : 'בלי שם') + '</b>' +
+        (mail ? '<span dir="auto">' + esc(mail) + '</span>' : '') + '</div>' +
+        '<span class="lg-prov" title="' + (a.provider === 'apple' ? 'Apple' : 'Google') + '">' + (a.provider === 'apple' ? ICON.apple : ICON.google) + '</span></div>' +
+      '<p class="fine lg-saved">' + ICON.cloud + '<span>' + lgSavedLine() + '</span></p>' +
+      '<div class="toggle-row"><span id="lg-mail-l">טיפים ועדכונים במייל</span><button class="switch" role="switch" aria-labelledby="lg-mail-l" aria-checked="' + !!a.consent + '" data-act="lg-consent"></button></div>' +
+      '<div class="lg-actions"><button class="btn ghost" data-act="lg-name">' + (name ? 'שינוי שם' : 'הוספת שם') + '</button><button class="btn ghost" data-act="lg-signout">התנתקות</button></div>' +
+      '<button class="btn text lg-delete" data-act="lg-delete">מחיקת החשבון</button></div>';
+  }
+  function lgNameSheet() {
+    var a = LGS.account || {};
+    openSheet('<h3>איך קוראים לך?</h3><p class="lead">השם נשמר רק בחשבון. חברים בקבוצות רואים את הכינוי, לא את השם.</p>' +
+      '<label class="field"><span>שם פרטי</span><input id="lg-first" maxlength="40" autocomplete="given-name" enterkeyhint="next" value="' + esc(a.first || '') + '"></label>' +
+      '<label class="field"><span>שם משפחה</span><input id="lg-last" maxlength="40" autocomplete="family-name" enterkeyhint="done" value="' + esc(a.last || '') + '"></label>' +
+      '<p class="fine bad lg-err" role="alert" hidden></p>' +
+      '<button class="btn" data-act="lg-name-save">לשמור</button><button class="btn text" data-act="close-sheet">ביטול</button>', 'lg-name');
+  }
+  function lgNameSave() {
+    var f = (document.getElementById('lg-first') || {}).value || '', l = (document.getElementById('lg-last') || {}).value || '';
+    var btn = document.querySelector('#sheet [data-act="lg-name-save"]'), err = document.querySelector('#sheet .lg-err');
+    if (btn) btn.disabled = true;
+    lgCall('/v1/account/update', { first: f.trim(), last: l.trim() }).then(function (j) {
+      LGS.account = lgClean({ account: j.account }).account; lgSave();
+      track('account_name_set', { first: !!LGS.account.first, last: !!LGS.account.last });
+      closeSheet(); render();
+    }, function (e) {
+      if (btn) btn.disabled = false;
+      if (err) { err.hidden = false; err.textContent = e.code === 'bad_name' ? 'רק אותיות, בלי מספרים או קישורים.' : e.code === 'offline' ? 'אין חיבור לאינטרנט.' : 'לא נשמר. נסו שוב.'; }
+    });
+  }
+  function lgConsentToggle(el) {
+    var on = !(LGS.account && LGS.account.consent);
+    if (el) el.setAttribute('aria-checked', String(on));
+    lgCall('/v1/account/update', { consent: on }).then(function (j) {
+      LGS.account = lgClean({ account: j.account }).account; lgSave();
+      track('account_consent', { on: on, $set: { account_mail_ok: on } });
+    }, function () {
+      if (el) el.setAttribute('aria-checked', String(!on));
+      toast('<b>לא נשמר</b><span>בודקים חיבור ומנסים שוב.</span>', 'info', 2600);
+    });
+  }
+  function lgSignOutSheet() {
+    openSheet('<h3>להתנתק מהחשבון?</h3><p class="lead">ההתקדמות נשארת בטלפון הזה וגם שמורה בחשבון. אפשר להתחבר שוב בכל רגע.</p>' +
+      '<div class="row"><button class="btn ghost" data-act="close-sheet">ביטול</button><button class="btn" data-act="lg-signout-go">להתנתק</button></div>');
+  }
+  function lgSignOut() {
+    var s = LGS.session;
+    closeSheet();
+    // the latest progress first, then the session ends on the server too
+    lgPush(false).then(function () { return lgCall('/v1/account/signout', {}, s); }).catch(function () { /* offline: it expires there */ });
+    lgForget('button');
+    toast('<b>התנתקת</b><span>ההתקדמות נשארת בטלפון הזה</span>', 'info', 2600);
+  }
+  function lgDeleteSheet() {
+    openSheet('<h3>למחוק את החשבון?</h3><p class="lead">נמחקים מהשרת שלנו לצמיתות: השם, המייל וההתקדמות שנשמרה בחשבון, וגם הכינוי, החברים והקבוצות שלך. אי אפשר לבטל את זה.</p>' +
+      '<p class="fine">ההתקדמות בטלפון הזה נשארת. נתוני שימוש אנונימיים נמחקים לפי בקשה במייל (במדיניות הפרטיות).</p>' +
+      '<p class="fine bad lg-err" role="alert" hidden></p>' +
+      '<button class="btn bad" data-act="lg-delete-go">למחוק לצמיתות</button><button class="btn text" data-act="close-sheet">ביטול</button>');
+  }
+  function lgDelete() {
+    var btn = document.querySelector('#sheet [data-act="lg-delete-go"]'), err = document.querySelector('#sheet .lg-err');
+    if (btn) { btn.disabled = true; btn.textContent = 'מוחקים...'; }
+    lgCall('/v1/account/delete', { social: S.social.token }).then(function () {
+      track('account_deleted', { lessons_done: doneCount(), $set: { has_account: false } });
+      LGS.session = null; LGS.account = null; LGS.sent = null; LGS.savedAt = 0; lgSave();
+      // the friends-and-groups identity is gone from the server: this phone starts a new one when it is needed. What it
+      // already earned here (colors, open lessons) stays.
+      S.social.token = null; S.social.ref = null; S.social.nick = null; S.social.groups = []; S.social.names = []; S.social.at = 0;
+      save();
+      closeSheet(); render();
+      toast(ICON.check + '<b>החשבון נמחק</b><span>ההתקדמות נשארה רק בטלפון הזה</span>', 'info', 3200);
+    }, function (e) {
+      if (btn) { btn.disabled = false; btn.textContent = 'למחוק לצמיתות'; }
+      if (err) { err.hidden = false; err.textContent = e.code === 'offline' ? 'אין חיבור לאינטרנט. צריך חיבור כדי למחוק.' : 'לא הצלחנו למחוק. נסו שוב, או כתבו לנו.'; }
+    });
+  }
+  // a signed-in phone checks once an open that the account still exists (deleted on another phone = signed out here)
+  function lgCheck() {
+    if (!lgIn()) return;
+    lgCall('/v1/account').then(function (j) {
+      if (j.account) { LGS.account = lgClean({ account: j.account }).account; lgSave(); }
+    }, function () { /* offline, or signed out by lgCall on 401 */ });
+  }
+
   // ---------- Discharge calculator (config.calculator) ----------
   // An estimate of the personal deposit (pikadon) and the release grant from the service type and the months served.
   // The amounts per month live in config; the app never sends an amount to analytics, only bands.
@@ -6670,17 +7077,28 @@
         setView('home');
         break;
       case 'home': session = null; setView('home'); break;
-      case 'done-home': doneAsk(function () { session = null; setView('home'); }); break;
+      case 'done-home': leaveDone(function () { session = null; setView('home'); }); break;
       case 'done-next': {
         sfx.tap();
         var dnId = session && session.lesson ? session.lesson.id : null;
         track('done_next_tapped', { lesson_id: dnId, lessons_done: doneCount(), status_set: !!S.status });
         // 0.40: right after lesson 1 nothing stands between the button and lesson 2 but the status question;
         // the reminder ask waits for the next time a done screen is left
-        if (doneCount() <= 1) chainGo('done_next'); else doneAsk(function () { chainGo('done_next'); });
+        if (doneCount() <= 1) chainGo('done_next'); else leaveDone(function () { chainGo('done_next'); }, true);
         break;
       }
-      case 'done-lesson': sfx.tap(); doneAsk(function () { session = null; chainStart('practice_refill'); }); break;
+      case 'done-lesson': sfx.tap(); leaveDone(function () { session = null; chainStart('practice_refill'); }); break;
+      // 0.46 accounts
+      case 'lg-start': lgStart(el.getAttribute('data-v'), lgFrom || 'profile'); break;
+      case 'lg-later': lgLater(); break;
+      case 'lg-open': lgOffer(el.getAttribute('data-from') || 'profile', null); break;
+      case 'lg-consent': lgConsentToggle(el); break;
+      case 'lg-name': lgNameSheet(); break;
+      case 'lg-name-save': lgNameSave(); break;
+      case 'lg-signout': lgSignOutSheet(); break;
+      case 'lg-signout-go': lgSignOut(); break;
+      case 'lg-delete': lgDeleteSheet(); break;
+      case 'lg-delete-go': lgDelete(); break;
       case 'done-ask-on': {
         var dBtn = el; dBtn.disabled = true;
         enableReminder('done', true, function () { doneAskGo(); });
@@ -6922,7 +7340,7 @@
         break;
       }
       case 'reset':
-        openSheet('<h3>לאפס את כל ההתקדמות?</h3><p class="lead">הנקודות, הרצף, השיעורים והמשימות יימחקו מהמכשיר הזה.</p>' +
+        openSheet('<h3>לאפס את כל ההתקדמות?</h3><p class="lead">הנקודות, הרצף, השיעורים והמשימות יימחקו מהמכשיר הזה' + (lgIn() ? ', וגם מהחשבון' : '') + '.</p>' +
           '<div class="row"><button class="btn ghost" data-act="close-sheet">ביטול</button><button class="btn bad" data-act="reset-confirm">לאפס</button></div>');
         break;
       case 'reset-confirm': {
@@ -7070,6 +7488,7 @@
     markHidden();
     sessionHidden('hidden');
     startLeft('hidden');
+    if (lgIn()) { clearTimeout(lgTimer); lgPush(false); } // 0.46: the account's copy before the phone puts the app away
     if (view === 'lesson' && session) {
       clockStop();
       snapshot();
@@ -7317,6 +7736,9 @@
     // existing users meet days off once, over home; one sheet per open, so no toast that day (none can apply on update day)
     var showIntro = DO.enabled && !carryCode && !exitCode && S.onboarded && S.status && doneCount() && !S.offIntroSeen;
     if (showIntro) offToast = null;
+    // 0.46: back from Google's or Apple's sign-in page (#signin=): no popup in this open, the sign-in finishes by itself
+    var signinBack = lgReturn();
+    if (signinBack) openAsked = true;
     render();
     if (carryCode) importProgress(carryCode, 'install');
     else if (exitCode) importProgress(exitCode, 'in_app_browser');
@@ -7330,6 +7752,7 @@
     registerSW();
     syncPush();
     socQuiet(false);
+    if (!signinBack) lgCheck();
     flush();
   }
 

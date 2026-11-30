@@ -4,6 +4,7 @@
   var N = window.DribitNative;
   if (!N) return;
   function key(o) { var d = new Date(); d.setDate(d.getDate() + o); var m = d.getMonth() + 1, day = d.getDate(); return d.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (day < 10 ? '0' : '') + day; }
+  // 'account' (0.46): two lessons done, for the "save your progress" sheet
   var mode = window.__seed || 'ask', days = {};
   days[key(-1)] = 60;
   var state = {
@@ -15,6 +16,7 @@
     tools: { seen: [], introSeen: true, check: null, growth: null, fees: null, plan: null }, skins: { id: 'forest', seen: [], introSeen: true },
     checks: { start: null, done: {} }, energy: { n: 5, at: 0, seen: true }
   };
+  if (mode === 'account') { state.lessons['2.1'] = { done: true, best: 100, plays: 1 }; state.xp = 120; state.tour = { home: true, practice: true, tools: true, profile: true }; }
   if (mode === 'reminder') await N.call('debug.log', { text: 'seed provisional = ' + JSON.stringify(await N.call('debug.provisional')) });
   var json = JSON.stringify(state);
   localStorage.setItem('dribit.progress.v1', json);

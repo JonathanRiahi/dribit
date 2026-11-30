@@ -414,6 +414,20 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         case "review.request":
             owner?.requestReview()
             replyHandler(true, nil)
+        // 0.46 accounts: Sign in with Apple (the phone's own sheet), and Google's sign-in page in the phone's secure browser sheet
+        case "auth.apple":
+            let nonce = text("nonce")
+            guard nonce.count >= 16, nonce.count <= 128 else { replyHandler(nil, "bad nonce"); return }
+            Auth.shared.apple(nonce: nonce, from: owner?.view.window) { result, error in replyHandler(result, error) }
+        case "auth.web":
+            // only the two sign-in pages, and back only to our own scheme
+            guard let url = URL(string: text("url")), url.scheme == "https",
+                  ["accounts.google.com", "appleid.apple.com"].contains(url.host?.lowercased() ?? "") else {
+                replyHandler(nil, "not allowed"); return
+            }
+            Auth.shared.web(url: url, scheme: "dribit", from: owner?.view.window) { address, error in
+                replyHandler(address.map { ["url": $0] }, error)
+            }
         #if DEBUG
         case "debug.log": // test builds: the build workflow reads these lines from the simulator
             NSLog("DRIBIT-TEST %@", text("text"))

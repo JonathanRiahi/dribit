@@ -22,7 +22,7 @@
     if (host === 'jonathanriahi.github.io') {
       // this phone's browser already moved to dribit.app: a browser tab here (an old link, a reminder tap) goes on there,
       // so the progress never splits in two
-      if (!installed && localStorage.getItem('dribit.movedTo') && !/^#i=/.test(hash)) go(HOME + location.search);
+      if (!installed && localStorage.getItem('dribit.movedTo') && !/^#(i|signin)=/.test(hash)) go(HOME + location.search);
       return;
     }
     if (!/(^|\.)dribit\.app$/.test(host)) return;
@@ -50,7 +50,8 @@
       }
       return;
     }
-    if (installed || /^#i=/.test(hash) || localStorage.getItem(KEY) || localStorage.getItem(DONE)) return;
+    // 0.46: back from a Google or Apple sign-in (#signin=): stays here, the app finishes the sign-in
+    if (installed || /^#(i|signin)=/.test(hash) || localStorage.getItem(KEY) || localStorage.getItem(DONE)) return;
     if (asked) { localStorage.setItem(DONE, 'noanswer ' + new Date().toISOString()); return; } // back without an answer: no second trip
     sessionStorage.setItem(ASKED, '1');
     go(MOVE + '#back=' + encodeURIComponent(location.href.split('#')[0]));

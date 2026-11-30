@@ -2,7 +2,7 @@
 // database, on Cloudflare's free plan (100,000 requests a day; past that, requests fail until the next day and nothing
 // is billed). The app works without it: lessons, points and progress never depend on this server.
 //
-// No login. On first use the app registers and gets an id and a secret; it sends "Authorization: Bearer <id>.<secret>".
+// No login for friends and groups. On first use the app registers and gets an id and a secret; it sends "Authorization: Bearer <id>.<secret>".
 // The database keeps only the SHA-256 of the secret. Stored per person: a chosen nickname, points, this week's points,
 // streak, lessons done, who invited them (an id) and how many friends they brought. No name, phone, email or IP.
 //
@@ -17,6 +17,22 @@
 //   POST /v1/groups/CODE/join   -> { group }
 //   POST /v1/groups/CODE/leave  -> { ok }
 //   POST /v1/groups/CODE/kick   { user } -> { group }            the creator removes someone
+//
+// 0.46 accounts (Jonathan, 30.11: "שכל אחד יירשם עם כניסה בגוגל"): optional sign-in with Google or Apple, so progress
+// survives a new phone and the people who use the app can be counted. Stored per account: the provider's id for the
+// person, their email, first and last name, whether they agreed to get emails (and when), and the last saved progress
+// (the app's own transfer code). The provider's token is checked here (signature, issuer, audience, expiry, nonce) and
+// never stored. A session is "Authorization: Account <id>.<secret>"; the database keeps only the SHA-256 of the secret.
+//   POST /v1/account/return     Google's and Apple's sign-in pages post their answer here (response_mode=form_post); the
+//                               person's browser is sent back to the app with it after # (#signin=...). Nothing is kept.
+//   POST /v1/account/signin     { provider, idToken, code?, nonce, first?, last?, consent?, platform?, team? }
+//                               -> { session, account, progress: { code, xp, lessons, at } | null, created }
+//   GET  /v1/account            -> { account, saved: { xp, lessons, at } | null }
+//   POST /v1/account/progress   { code, xp, lessons } -> { at }
+//   POST /v1/account/update     { first?, last?, consent? } -> { account }
+//   POST /v1/account/signout    -> { ok }                             this phone only
+//   POST /v1/account/delete     { social? } -> { ok }                 the account, its sessions, its saved progress and
+//                                                                     the friends-and-groups identity (Apple 5.1.1(v))
 // Errors: { error: 'code' } with a 4xx status. The app shows its own Hebrew text per code.
 
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I: codes are read aloud and typed
@@ -28,6 +44,11 @@ const LIMITS = {
   maxXp: 10000000, maxWeekXp: 50000, maxStreak: 3650, maxLessons: 1000
 };
 const DAY = 86400000;
+
+// 0.46: who may sign in. The client ids are public (they sit in the app's config.js too); wrangler.toml [vars] holds them.
+const ISSUERS = { google: ['https://accounts.google.com', 'accounts.google.com'], apple: ['https://appleid.apple.com'] };
+const JWKS_URL = { google: 'https://www.googleapis.com/oauth2/v3/certs', apple: 'https://appleid.apple.com/auth/keys' };
+const ACCOUNT = { sessionsKept: 10, newPerDay: 40, maxCode: 60000, maxBody: 64000 };
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -214,11 +235,20 @@ async function board(env, code, viewer) {
   return out;
 }
 
-async function readBody(req) {
+// the last one out closes the group; a creator who leaves hands it to the longest member
+async function leaveGroup(env, code, uid, owner) {
+  await env.DB.prepare('DELETE FROM members WHERE code = ? AND user = ?').bind(code, uid).run();
+  const left = await env.DB.prepare('SELECT user FROM members WHERE code = ? ORDER BY joined LIMIT 1').bind(code).first();
+  if (!left) await env.DB.prepare('DELETE FROM groups WHERE code = ?').bind(code).run();
+  else if (owner === uid) await env.DB.prepare('UPDATE groups SET owner = ? WHERE code = ?').bind(left.user, code).run();
+}
+
+async function readBody(req, max) {
   if (req.method !== 'POST') return {};
-  if (Number(req.headers.get('Content-Length') || 0) > 4000) throw new Fail(413, 'too_big'); // before reading it
+  max = max || 4000; // 0.46: the account's saved progress is bigger (up to ACCOUNT.maxBody)
+  if (Number(req.headers.get('Content-Length') || 0) > max) throw new Fail(413, 'too_big'); // before reading it
   const t = await req.text();
-  if (t.length > 4000) throw new Fail(413, 'too_big');
+  if (t.length > max) throw new Fail(413, 'too_big');
   if (!t) return {};
   try { const b = JSON.parse(t); return b && typeof b === 'object' && !Array.isArray(b) ? b : {}; } catch (e) { throw new Fail(400, 'bad_json'); }
 }
@@ -243,12 +273,19 @@ async function route(req, env) {
       'SELECT (SELECT COUNT(*) FROM users WHERE team = 0) AS people, (SELECT COUNT(*) FROM users WHERE team = 0 AND nick IS NOT NULL) AS with_nick, ' +
       '(SELECT COUNT(*) FROM users WHERE team = 0 AND invited_by IS NOT NULL) AS came_from_link, ' +
       '(SELECT COUNT(*) FROM users WHERE team = 0 AND counted = 1) AS friends_counted, (SELECT COUNT(*) FROM groups) AS groups, ' +
-      '(SELECT COUNT(*) FROM members) AS memberships, (SELECT COUNT(*) FROM users WHERE team = 0 AND seen > ?) AS active_7d'
-    ).bind(now - 7 * DAY).first();
+      '(SELECT COUNT(*) FROM members) AS memberships, (SELECT COUNT(*) FROM users WHERE team = 0 AND seen > ?) AS active_7d, ' +
+      // 0.46: signed-up people (counts only, never a name or an email here: this address is public)
+      '(SELECT COUNT(*) FROM accounts WHERE team = 0) AS accounts, (SELECT COUNT(*) FROM accounts WHERE team = 0 AND consent = 1) AS accounts_mail_ok, ' +
+      '(SELECT COUNT(*) FROM accounts WHERE team = 0 AND seen > ?) AS accounts_active_7d'
+    ).bind(now - 7 * DAY, now - 7 * DAY).first();
     return json(r);
   }
 
-  const body = await readBody(req);
+  if (path === '/v1/account/return') return signinReturn(req, env);
+
+  const body = await readBody(req, path.indexOf('/v1/account') === 0 ? ACCOUNT.maxBody : 4000);
+
+  if (path.indexOf('/v1/account') === 0) return accountRoute(req, env, path, body, now);
 
   if (path === '/v1/register' && req.method === 'POST') {
     if (!(await hit(env, await netKey(req, env, 'reg'), LIMITS.registerPerDay, DAY))) throw new Fail(429, 'slow_down');
@@ -324,11 +361,7 @@ async function route(req, env) {
       return json({ group: await board(env, code, u), joined: !already });
     }
     if (action === 'leave') {
-      await env.DB.prepare('DELETE FROM members WHERE code = ? AND user = ?').bind(code, u.id).run();
-      const left = await env.DB.prepare('SELECT user FROM members WHERE code = ? ORDER BY joined LIMIT 1').bind(code).first();
-      // the last one out closes the group; a creator who leaves hands it to the longest member
-      if (!left) await env.DB.prepare('DELETE FROM groups WHERE code = ?').bind(code).run();
-      else if (g.owner === u.id) await env.DB.prepare('UPDATE groups SET owner = ? WHERE code = ?').bind(left.user, code).run();
+      await leaveGroup(env, code, u.id, g.owner);
       return json({ ok: true });
     }
     if (action === 'kick') {
@@ -373,5 +406,310 @@ export default {
   }
 };
 
+// ===================================================================================================================
+// 0.46 accounts
+// ===================================================================================================================
+
+function b64uBytes(s) {
+  s = String(s).replace(/-/g, '+').replace(/_/g, '/');
+  while (s.length % 4) s += '=';
+  const bin = atob(s), out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function b64uJson(s) { return JSON.parse(new TextDecoder().decode(b64uBytes(s))); }
+function allowed(env, provider) {
+  const raw = provider === 'google' ? env.GOOGLE_CLIENT_IDS : env.APPLE_CLIENT_IDS;
+  return String(raw || '').split(',').map((x) => x.trim()).filter(Boolean);
+}
+
+// the providers' public keys, kept in memory for an hour (fetched again at once for a key id not seen yet, at most
+// once a minute). TEST_ONLY_JWKS (a JSON string { google: {keys}, apple: {keys} }) replaces them in the local tests.
+const keyCache = {};
+async function providerKey(env, provider, kid) {
+  const now = Date.now();
+  let c = keyCache[provider];
+  const fresh = c && now - c.at < 3600000;
+  if (!fresh || (!c.keys[kid] && now - c.at > 60000)) {
+    let set;
+    if (env.TEST_ONLY_JWKS) set = JSON.parse(env.TEST_ONLY_JWKS)[provider];
+    else {
+      const r = await fetch(JWKS_URL[provider], { cf: { cacheTtl: 3600 } });
+      if (!r.ok) throw new Fail(503, 'provider_down');
+      set = await r.json();
+    }
+    const keys = {};
+    for (const k of (set && set.keys) || []) {
+      if (k.kty !== 'RSA' || !k.kid) continue;
+      try {
+        keys[k.kid] = await crypto.subtle.importKey('jwk', { kty: 'RSA', n: k.n, e: k.e, alg: 'RS256', ext: true },
+          { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+      } catch (e) { /* a key we cannot use */ }
+    }
+    c = keyCache[provider] = { at: now, keys: keys };
+  }
+  return c.keys[kid] || null;
+}
+
+// the provider's ID token (a signed JWT): who the person is. Everything is checked before anything is believed.
+async function verifyIdToken(env, provider, token, nonce) {
+  const aud = allowed(env, provider);
+  if (!aud.length) throw new Fail(400, 'provider_off');
+  if (typeof token !== 'string' || token.length > 6000) throw new Fail(400, 'bad_token');
+  const parts = token.split('.');
+  if (parts.length !== 3) throw new Fail(400, 'bad_token');
+  let head, pay;
+  try { head = b64uJson(parts[0]); pay = b64uJson(parts[1]); } catch (e) { throw new Fail(400, 'bad_token'); }
+  if (!head || head.alg !== 'RS256' || typeof head.kid !== 'string') throw new Fail(400, 'bad_token');
+  const key = await providerKey(env, provider, head.kid);
+  if (!key) throw new Fail(401, 'bad_token');
+  const good = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64uBytes(parts[2]), new TextEncoder().encode(parts[0] + '.' + parts[1]));
+  if (!good) throw new Fail(401, 'bad_token');
+  const sec = Math.floor(Date.now() / 1000);
+  if (ISSUERS[provider].indexOf(pay.iss) < 0) throw new Fail(401, 'bad_token');
+  const auds = Array.isArray(pay.aud) ? pay.aud : [pay.aud];
+  if (!auds.some((a) => aud.indexOf(a) >= 0)) throw new Fail(401, 'bad_token');
+  if (!(pay.exp > sec - 30) || (pay.iat && pay.iat > sec + 300)) throw new Fail(401, 'expired');
+  if (typeof pay.sub !== 'string' || !pay.sub || pay.sub.length > 255) throw new Fail(401, 'bad_token');
+  // the nonce the app made for this one sign-in: Google and Apple on the web put it in the token as it is, the iPhone's
+  // Sign in with Apple puts its SHA-256
+  if (typeof nonce !== 'string' || !/^[A-Za-z0-9_-]{16,128}$/.test(nonce)) throw new Fail(400, 'bad_nonce');
+  if (pay.nonce !== nonce && pay.nonce !== (await sha256(nonce))) throw new Fail(401, 'bad_nonce');
+  const verified = pay.email_verified === true || pay.email_verified === 'true';
+  const email = typeof pay.email === 'string' && pay.email.length <= 254 && /^[^\s@]+@[^\s@]+$/.test(pay.email) ? pay.email.toLowerCase() : null;
+  return {
+    sub: pay.sub, email: verified ? email : null, aud: auds.find((x) => aud.indexOf(x) >= 0),
+    privateEmail: pay.is_private_email === true || pay.is_private_email === 'true',
+    first: typeof pay.given_name === 'string' ? pay.given_name : null,
+    last: typeof pay.family_name === 'string' ? pay.family_name : null
+  };
+}
+
+// a person's name: letters (any language), spaces, ' and -. No digits, links or marks.
+function cleanPersonName(x) {
+  if (typeof x !== 'string') return null;
+  const s = x.normalize('NFC').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
+  if (!s || s.length > 40) return null;
+  if (!/^[\p{L}\p{M} '׳"״.\-]+$/u.test(s)) return null;
+  return s;
+}
+
+// where the browser goes back to after Google's or Apple's page. The state the app sent starts with one of these keys;
+// the rest of the state (random) is checked by the app against what it saved before leaving.
+const RETURN_TO = { app: 'https://dribit.app/app/', gh: 'https://jonathanriahi.github.io/dribit/', ios: 'dribit://signin' };
+async function signinReturn(req, env) {
+  let f = {};
+  if (req.method === 'POST') {
+    if (Number(req.headers.get('Content-Length') || 0) > 20000) throw new Fail(413, 'too_big');
+    try { const fd = await req.formData(); for (const [k, v] of fd.entries()) if (typeof v === 'string') f[k] = v; } catch (e) { f = {}; }
+  } else {
+    const u = new URL(req.url);
+    for (const [k, v] of u.searchParams.entries()) f[k] = v;
+  }
+  const m = /^(app|gh|ios|dev)\.([A-Za-z0-9_-]{16,64})$/.exec(String(f.state || ''));
+  // a test address only when the server was started with one (local checks)
+  const to = m && (m[1] === 'dev' ? env.TEST_ONLY_RETURN : RETURN_TO[m[1]]);
+  if (!to) return new Response('Bad request', { status: 400, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
+  const out = { s: f.state };
+  if (typeof f.id_token === 'string' && f.id_token.length < 6000) out.t = f.id_token;
+  if (typeof f.code === 'string' && f.code.length < 1000) out.c = f.code;
+  if (typeof f.error === 'string') out.e = f.error.slice(0, 60);
+  // Apple sends the name (and email) as JSON in "user", only the first time this person signs in to the app
+  if (typeof f.user === 'string' && f.user.length < 2000) {
+    try {
+      const uj = JSON.parse(f.user), n = (uj && uj.name) || {};
+      if (typeof n.firstName === 'string') out.f = n.firstName.slice(0, 40);
+      if (typeof n.lastName === 'string') out.l = n.lastName.slice(0, 40);
+    } catch (e) { /* no name */ }
+  }
+  const frag = btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(out)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return new Response(null, { status: 303, headers: { Location: to + '#signin=' + frag, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
+}
+
+// ----- Sign in with Apple: tokens are revoked when an account is deleted (Apple's rule for account deletion) -----
+// Needs three secrets on the Worker (Cloudflare > dribit-social > Settings > Variables and Secrets): APPLE_TEAM_ID,
+// APPLE_KEY_ID and APPLE_KEY_P8 (a "Sign in with Apple" key from the Apple developer site, the .p8 file's text).
+// Without them, sign-in still works; only the revoke at deletion is skipped.
+function appleReady(env) { return !!(env.APPLE_TEAM_ID && env.APPLE_KEY_ID && env.APPLE_KEY_P8); }
+async function appleClientSecret(env, clientId) {
+  const pem = String(env.APPLE_KEY_P8).replace(/-----[^-]+-----/g, '').replace(/\s+/g, '');
+  const der = Uint8Array.from(atob(pem), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey('pkcs8', der, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const enc = (o) => btoa(JSON.stringify(o)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const sec = Math.floor(Date.now() / 1000);
+  const data = enc({ alg: 'ES256', kid: env.APPLE_KEY_ID }) + '.' + enc({ iss: env.APPLE_TEAM_ID, iat: sec, exp: sec + 600, aud: 'https://appleid.apple.com', sub: clientId });
+  const sig = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, new TextEncoder().encode(data)));
+  return data + '.' + btoa(String.fromCharCode(...sig)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+// the one-time code from the sign-in becomes a refresh token, kept only to revoke it later
+async function appleRefreshToken(env, clientId, code) {
+  if (!appleReady(env) || typeof code !== 'string' || !code || code.length > 1000) return null;
+  try {
+    const r = await fetch('https://appleid.apple.com/auth/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ client_id: clientId, client_secret: await appleClientSecret(env, clientId), code: code, grant_type: 'authorization_code' }) });
+    const j = await r.json().catch(() => ({}));
+    return r.ok && typeof j.refresh_token === 'string' ? j.refresh_token : null;
+  } catch (e) { return null; }
+}
+async function appleRevoke(env, clientId, token) {
+  if (!appleReady(env) || !token || !clientId) return false;
+  try {
+    const r = await fetch('https://appleid.apple.com/auth/revoke', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ client_id: clientId, client_secret: await appleClientSecret(env, clientId), token: token, token_type_hint: 'refresh_token' }) });
+    return r.ok;
+  } catch (e) { return false; }
+}
+
+function pubAccount(a) {
+  return {
+    id: a.id, provider: a.provider, email: a.email, privateEmail: !!a.email_private, first: a.first_name, last: a.last_name,
+    consent: !!a.consent, created: a.created
+  };
+}
+
+async function accountAuth(req, env) {
+  const h = req.headers.get('Authorization') || '';
+  const m = /^Account ([A-Z0-9]{10})\.([a-f0-9]{48})$/.exec(h);
+  if (!m) throw new Fail(401, 'auth');
+  const s = await env.DB.prepare('SELECT * FROM sessions WHERE id = ?').bind(m[1]).first();
+  if (!s || !same(s.secret, await sha256(m[2]))) throw new Fail(401, 'auth');
+  const a = await env.DB.prepare('SELECT * FROM accounts WHERE id = ?').bind(s.account).first();
+  if (!a) throw new Fail(401, 'auth');
+  const now = Date.now();
+  // "seen" is written at most once an hour per phone: the free plan has 100,000 writes a day
+  if (now - s.seen > 3600000) {
+    await env.DB.batch([
+      env.DB.prepare('UPDATE sessions SET seen = ? WHERE id = ?').bind(now, s.id),
+      env.DB.prepare('UPDATE accounts SET seen = ? WHERE id = ?').bind(now, a.id)
+    ]);
+  }
+  return { account: a, session: s };
+}
+
+async function newAccountId(env, table) {
+  for (let i = 0; i < 6; i++) {
+    const id = randomCode(10);
+    if (!(await env.DB.prepare('SELECT 1 FROM ' + table + ' WHERE id = ?').bind(id).first())) return id;
+  }
+  throw new Fail(500, 'busy');
+}
+
+// the friends-and-groups identity of a token (checked against its stored hash), or null
+async function socialUserOf(env, token) {
+  const m = /^([A-Z0-9]{10})\.([a-f0-9]{48})$/.exec(String(token || ''));
+  if (!m) return null;
+  const u = await env.DB.prepare('SELECT id, secret FROM users WHERE id = ?').bind(m[1]).first();
+  return u && same(u.secret, await sha256(m[2])) ? u.id : null;
+}
+// the social token inside a saved transfer code (the app's progress carries it, so a new phone keeps its friends)
+function socialTokenInCode(code) {
+  try {
+    const m = /^D1\.([A-Za-z0-9_-]+)\.[0-9a-f]{4}$/.exec(String(code || ''));
+    if (!m) return null;
+    const o = b64uJson(m[1]);
+    return o && o.social && typeof o.social.token === 'string' ? o.social.token : null;
+  } catch (e) { return null; }
+}
+async function deleteSocialUser(env, uid) {
+  const groups = (await env.DB.prepare('SELECT m.code, g.owner FROM members m JOIN groups g ON g.code = m.code WHERE m.user = ?').bind(uid).all()).results;
+  for (const g of groups) await leaveGroup(env, g.code, uid, g.owner);
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM weeks WHERE user = ?').bind(uid),
+    env.DB.prepare('UPDATE users SET invited_by = NULL WHERE invited_by = ?').bind(uid),
+    env.DB.prepare('DELETE FROM users WHERE id = ?').bind(uid)
+  ]);
+}
+
+async function accountRoute(req, env, path, body, now) {
+  if (path === '/v1/account/signin' && req.method === 'POST') {
+    const provider = body.provider === 'google' || body.provider === 'apple' ? body.provider : '';
+    if (!provider) throw new Fail(400, 'bad_provider');
+    const who = await verifyIdToken(env, provider, body.idToken, body.nonce);
+    // Apple sends the name only the first time, from the phone (not in the token): the app passes it on
+    const first = cleanPersonName(body.first) || cleanPersonName(who.first);
+    const last = cleanPersonName(body.last) || cleanPersonName(who.last);
+    const platform = ['ios', 'android', 'web'].indexOf(body.platform) >= 0 ? body.platform : 'web';
+    let a = await env.DB.prepare('SELECT * FROM accounts WHERE provider = ? AND sub = ?').bind(provider, who.sub).first();
+    let created = false;
+    if (!a) {
+      if (!(await hit(env, await netKey(req, env, 'acct'), ACCOUNT.newPerDay, DAY))) throw new Fail(429, 'slow_down');
+      const id = await newAccountId(env, 'accounts');
+      const consent = body.consent === true ? 1 : 0;
+      await env.DB.prepare('INSERT INTO accounts (id, provider, sub, email, email_private, first_name, last_name, consent, consent_at, platform, team, created, seen) ' +
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind(id, provider, who.sub, who.email, who.privateEmail ? 1 : 0, first, last, consent, consent ? now : null, platform, body.team ? 1 : 0, now, now).run();
+      a = await env.DB.prepare('SELECT * FROM accounts WHERE id = ?').bind(id).first();
+      created = true;
+    } else {
+      // a returning person: a new email or name from the provider is kept; agreeing to emails here only adds (taking it
+      // back is the switch in the app). An empty name never wipes a saved one.
+      const sets = ['seen = ?'], vals = [now];
+      if (who.email && who.email !== a.email) { sets.push('email = ?', 'email_private = ?'); vals.push(who.email, who.privateEmail ? 1 : 0); }
+      if (first && !a.first_name) { sets.push('first_name = ?'); vals.push(first); }
+      if (last && !a.last_name) { sets.push('last_name = ?'); vals.push(last); }
+      if (body.consent === true && !a.consent) { sets.push('consent = 1', 'consent_at = ?'); vals.push(now); }
+      if (body.team) sets.push('team = 1');
+      await env.DB.prepare('UPDATE accounts SET ' + sets.join(', ') + ' WHERE id = ?').bind(...vals, a.id).run();
+      a = await env.DB.prepare('SELECT * FROM accounts WHERE id = ?').bind(a.id).first();
+    }
+    if (provider === 'apple' && body.code) {
+      const rt = await appleRefreshToken(env, who.aud, body.code);
+      if (rt) await env.DB.prepare('UPDATE accounts SET apple_refresh = ?, apple_client = ? WHERE id = ?').bind(rt, who.aud, a.id).run();
+    }
+    const sid = await newAccountId(env, 'sessions'), secret = randomHex(24);
+    await env.DB.prepare('INSERT INTO sessions (id, account, secret, created, seen) VALUES (?, ?, ?, ?, ?)').bind(sid, a.id, await sha256(secret), now, now).run();
+    // a person signed in on many phones keeps the newest sessions; older ones sign out
+    await env.DB.prepare('DELETE FROM sessions WHERE account = ? AND id NOT IN (SELECT id FROM sessions WHERE account = ? ORDER BY created DESC LIMIT ?)')
+      .bind(a.id, a.id, ACCOUNT.sessionsKept).run();
+    return json({
+      session: sid + '.' + secret, account: pubAccount(a), created: created,
+      progress: a.progress ? { code: a.progress, xp: a.xp, lessons: a.lessons, at: a.progress_at } : null
+    });
+  }
+
+  const { account: a, session: s } = await accountAuth(req, env);
+
+  if (path === '/v1/account' && req.method === 'GET') {
+    return json({ account: pubAccount(a), saved: a.progress ? { xp: a.xp, lessons: a.lessons, at: a.progress_at } : null });
+  }
+
+  if (path === '/v1/account/progress' && req.method === 'POST') {
+    const code = typeof body.code === 'string' && body.code.length <= ACCOUNT.maxCode && /^D1\.[A-Za-z0-9_-]+\.[0-9a-f]{4}$/.test(body.code) ? body.code : null;
+    if (!code) throw new Fail(400, 'bad_code');
+    await env.DB.prepare('UPDATE accounts SET progress = ?, progress_at = ?, xp = ?, lessons = ?, seen = ? WHERE id = ?')
+      .bind(code, now, int(body.xp, LIMITS.maxXp), int(body.lessons, LIMITS.maxLessons), now, a.id).run();
+    return json({ at: now });
+  }
+
+  if (path === '/v1/account/update' && req.method === 'POST') {
+    const sets = [], vals = [];
+    if ('first' in body) { const f = body.first === '' || body.first == null ? null : cleanPersonName(body.first); if (body.first && !f) throw new Fail(400, 'bad_name'); sets.push('first_name = ?'); vals.push(f); }
+    if ('last' in body) { const l = body.last === '' || body.last == null ? null : cleanPersonName(body.last); if (body.last && !l) throw new Fail(400, 'bad_name'); sets.push('last_name = ?'); vals.push(l); }
+    if (typeof body.consent === 'boolean') { sets.push('consent = ?', 'consent_at = ?'); vals.push(body.consent ? 1 : 0, now); }
+    if (sets.length) await env.DB.prepare('UPDATE accounts SET ' + sets.join(', ') + ' WHERE id = ?').bind(...vals, a.id).run();
+    return json({ account: pubAccount(await env.DB.prepare('SELECT * FROM accounts WHERE id = ?').bind(a.id).first()) });
+  }
+
+  if (path === '/v1/account/signout' && req.method === 'POST') {
+    await env.DB.prepare('DELETE FROM sessions WHERE id = ?').bind(s.id).run();
+    return json({ ok: true });
+  }
+
+  if (path === '/v1/account/delete' && req.method === 'POST') {
+    // everything this person left on the server goes: the friends-and-groups identity of this phone and the one in the
+    // saved progress (if their tokens are real), the account, every session
+    const ids = [await socialUserOf(env, body.social), await socialUserOf(env, socialTokenInCode(a.progress))].filter(Boolean);
+    for (const uid of ids.filter((x, i, l) => l.indexOf(x) === i)) await deleteSocialUser(env, uid);
+    if (a.provider === 'apple' && a.apple_refresh) await appleRevoke(env, a.apple_client, a.apple_refresh);
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM sessions WHERE account = ?').bind(a.id),
+      env.DB.prepare('DELETE FROM accounts WHERE id = ?').bind(a.id)
+    ]);
+    return json({ ok: true, social: ids.length });
+  }
+
+  throw new Fail(404, 'not_found');
+}
+
 // for the tests (node): the pure helpers
-export { weekKey, cleanName, cleanCode, scores };
+export { weekKey, cleanName, cleanCode, scores, cleanPersonName };

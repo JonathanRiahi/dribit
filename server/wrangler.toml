@@ -21,3 +21,11 @@ simple = { limit = 300, period = 60 }
 name = "RL_USER"
 namespace_id = "3902"
 simple = { limit = 30, period = 60 }
+
+# 0.46 accounts: who may sign in (public client ids, comma separated; the app's config.js `login` holds the same ones).
+# GOOGLE_CLIENT_IDS: the Web client id and the iOS client id from Google Cloud > APIs & Services > Credentials.
+# APPLE_CLIENT_IDS: the iPhone app's bundle id (Sign in with Apple in the app) and, for the web, the Services ID.
+# Empty = that provider is off (the app hides its button anyway).
+[vars]
+GOOGLE_CLIENT_IDS = ""
+APPLE_CLIENT_IDS = "com.dribit.app"

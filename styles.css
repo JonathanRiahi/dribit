@@ -2012,3 +2012,66 @@ details.faq p { padding: 0 14px 12px; color: var(--ink-2); font-size: 15px; line
 .lives i.lost { animation: heart-lost .6s ease; }
 @keyframes heart-lost { 0% { color: var(--bad); transform: none; } 30% { color: var(--bad); transform: scale(1.35); } 100% { transform: none; } }
 .node-wrap.just-open .node { position: relative; }
+
+/* ---------- 0.46 Accounts: the "save your progress" sheet, the profile cards ---------- */
+.sheet.lg { gap: 12px; }
+.lg-sheet { display: flex; flex-direction: column; gap: 14px; text-align: center; }
+.lg-sheet h3 { margin-top: 2px; }
+.lg-sheet .lead { margin: -4px 0 0; }
+.lg-hero { width: 76px; height: 76px; margin: 0 auto; border-radius: 50%; display: grid; place-items: center; background: var(--brand-soft); color: var(--brand); }
+.lg-hero svg { width: 44px; height: 44px; }
+.lg-have { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
+.lg-have span { display: inline-flex; align-items: center; gap: 5px; background: var(--surface-2); color: var(--ink-2); border-radius: 999px; padding: 5px 12px; font-size: 14px; font-weight: 700; }
+.lg-have svg { width: 16px; height: 16px; }
+.lg-have span:nth-child(1) svg { color: var(--brand); }
+.lg-have span:nth-child(2) svg { color: var(--gold); }
+.lg-have span:nth-child(3) svg { color: var(--flame); }
+.lg-btns { display: flex; flex-direction: column; gap: 12px; margin-top: 2px; }
+.lg-btn {
+  --lb: #000; --lb-ink: #fff; --lb-deep: #3a3a3a; --lb-line: transparent;
+  display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 54px;
+  border: 2px solid var(--lb-line); border-radius: var(--r-md); background: var(--lb); color: var(--lb-ink);
+  font-family: var(--font-display); font-weight: 600; font-size: 18px; padding: 12px 18px; cursor: pointer;
+  box-shadow: 0 4px 0 var(--lb-deep); transition: transform .06s ease, box-shadow .06s ease;
+}
+.lg-btn:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 0 0 var(--lb-deep); }
+.lg-btn:disabled { cursor: default; }
+.lg-btn:disabled:not(.busy) { opacity: .45; }
+.lg-btn.busy { opacity: .85; }
+.lg-btn.busy .lg-logo { animation: lg-pulse 1s ease-in-out infinite; }
+.lg-logo { display: grid; place-items: center; width: 22px; height: 22px; flex: none; }
+.lg-logo svg { width: 22px; height: 22px; }
+.lg-apple .lg-logo svg { width: 21px; height: 21px; margin-top: -3px; }
+.lg-google { --lb: #fff; --lb-ink: #1F1F1F; --lb-deep: #C9CED6; --lb-line: #DADCE0; }
+@keyframes lg-pulse { 50% { transform: scale(.82); opacity: .6; } }
+.lg-consent { display: flex; align-items: flex-start; gap: 10px; text-align: right; font-size: 15px; line-height: 1.45; color: var(--ink-2); cursor: pointer;
+  background: var(--surface-2); border-radius: var(--r-md); padding: 12px 14px; }
+.lg-consent input { width: 22px; height: 22px; flex: none; margin: 0; accent-color: var(--brand); cursor: pointer; }
+.lg-fine { margin-top: -4px; }
+.lg-sheet .btn.text { margin-top: -6px; }
+.lg-err:empty { display: none; }
+.lg-home .legal-line svg { width: 16px; height: 16px; color: var(--brand); }
+.lg-card-head { display: flex; gap: 12px; align-items: flex-start; }
+.lg-card-ic { width: 44px; height: 44px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--brand-soft); color: var(--brand); }
+.lg-card-ic svg { width: 26px; height: 26px; }
+.lg-card-head h2 { margin-bottom: 2px; }
+.lg-card .btn svg { width: 22px; height: 22px; }
+.lg-who { display: flex; align-items: center; gap: 12px; }
+.lg-avatar { width: 46px; height: 46px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--brand); color: var(--on-brand);
+  font-family: var(--font-display); font-weight: 700; font-size: 21px; }
+.lg-who-txt { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.lg-who-txt b { font-size: 17px; }
+.lg-who-txt span { color: var(--ink-3); font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+.lg-prov { width: 34px; height: 34px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--ink); }
+.lg-prov svg { width: 18px; height: 18px; }
+.lg-saved { display: flex; align-items: center; gap: 6px; margin: 0; }
+.lg-saved svg { width: 18px; height: 18px; flex: none; color: var(--brand); }
+.lg-actions { display: flex; gap: 10px; }
+.lg-actions .btn { flex: 1; font-size: 16px; padding: 11px 10px; }
+.lg-account .lg-delete { color: var(--bad); font-size: 15px; padding: 4px; margin-top: -4px; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .lg-btn.lg-apple { --lb: #fff; --lb-ink: #000; --lb-deep: #9aa3a0; }
+  :root:not([data-theme="light"]) .lg-google { --lb: #131314; --lb-ink: #E3E3E3; --lb-deep: #000; --lb-line: #8E918F; }
+}
+:root[data-theme="dark"] .lg-btn.lg-apple { --lb: #fff; --lb-ink: #000; --lb-deep: #9aa3a0; }
+:root[data-theme="dark"] .lg-google { --lb: #131314; --lb-ink: #E3E3E3; --lb-deep: #000; --lb-line: #8E918F; }

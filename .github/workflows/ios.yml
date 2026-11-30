@@ -179,6 +179,15 @@ jobs:
           logged run7 "DRIBIT-TEST seed ask = saved" 10; xcrun simctl io "$DEVICE" screenshot shots/08-reminder-offer.png
           curl -s -o /dev/null -w "The local copy of the site, asked from this machine: %{http_code} in %{time_total}s\n" http://localhost:8765/config.js || true
 
+          # 6b. 0.46: two lessons done, the profile, and "save your progress": the sign-in sheet as the iPhone app shows it
+          #     (Apple's button always; Google's once config.js has its client id)
+          xcrun simctl terminate "$DEVICE" com.dribit.app
+          xcrun simctl launch --stderr="$PWD/logs/run7b.log" "$DEVICE" com.dribit.app -dribitJS "window.__seed='account'; $(cat ios/tests/seed.js)"
+          logged run7b "DRIBIT-TEST seed account = saved" 6
+          xcrun simctl terminate "$DEVICE" com.dribit.app
+          xcrun simctl launch --stderr="$PWD/logs/run7c.log" "$DEVICE" com.dribit.app -dribitJS "window.__taps=['#sheet [data-act=\"close-sheet\"], #sheet [data-act=\"popup-later\"]', 'nav [data-to=\"profile\"]', '[data-act=\"lg-open\"]']; $(cat ios/tests/after.js)"
+          logged run7c "DRIBIT-TEST app done = true" 2; xcrun simctl io "$DEVICE" screenshot shots/08b-account-sheet.png
+
           # 7. the next open: the same offer, and a tap on its button brings the phone's own question.
           #    Last, because the phone's question stays on the simulator's screen after the app is closed.
           xcrun simctl terminate "$DEVICE" com.dribit.app
@@ -187,7 +196,7 @@ jobs:
           xcrun simctl terminate "$DEVICE" com.dribit.app
 
           set +x
-          for n in 3 4 5 6 7 8; do
+          for n in 3 4 5 6 7 7c 8; do
             echo "===== run $n ====="
             grep -a "DRIBIT-" logs/run$n.log | sed 's/.*DRIBIT-[A-Z]* //' || echo "(nothing logged)"
           done
@@ -204,6 +213,8 @@ jobs:
           fi
           grep -a -q "DRIBIT-APP no connection screen" logs/run6.log || { echo "::error::The no connection screen did not come up"; tail -n 30 logs/run6.log; exit 1; }
           grep -a -q "DRIBIT-TEST app done = true" logs/run8.log || { echo "::error::The reminder offer check did not finish"; tail -n 30 logs/run8.log; exit 1; }
+          grep -a -q 'DRIBIT-TEST app features = \["auth"\]' logs/run7c.log || { echo "::error::This build does not tell the page it can sign in (DribitNative.features)"; exit 1; }
+          grep -a -q "DRIBIT-TEST app account-sheet = .*Apple" logs/run7c.log || { echo "::error::The save-your-progress sheet did not show the Apple button"; grep -a "DRIBIT-" logs/run7c.log | tail -n 20; exit 1; }
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -274,6 +285,16 @@ jobs:
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGNING_ALLOWED=NO archive > archive.log 2>&1 \
             || { grep -n -E "error:|fatal" archive.log | head -60; tail -n 40 archive.log; exit 1; }
           echo "Archived build ${{ github.run_number }}"
+
+      # 0.46: the archive is built without signing, so its entitlements (Sign in with Apple) are put on it here; the
+      # signing at upload keeps what the app carries. Without this the app would upload, and Apple's sign-in would fail.
+      - name: Sign in with Apple in the archive
+        working-directory: ios
+        run: |
+          APP="$RUNNER_TEMP/Dribit.xcarchive/Products/Applications/Dribit.app"
+          codesign --force --sign - --entitlements Dribit/Dribit.entitlements --timestamp=none "$APP"
+          codesign -d --entitlements :- "$APP" 2>/dev/null | tee "$RUNNER_TEMP/entitlements.plist"
+          grep -q "com.apple.developer.applesignin" "$RUNNER_TEMP/entitlements.plist" || { echo "::error::Sign in with Apple is missing from the app"; exit 1; }
 
       - name: Sign and upload
         working-directory: ios

@@ -27,6 +27,19 @@
       await log('tap ' + window.__tap, !!el);
       if (el) el.click();
     }
+    // 0.46: more taps, one after another (a tab, then a button on it)
+    for (var i = 0; i < (window.__taps || []).length; i++) {
+      await new Promise(function (r) { setTimeout(r, 1500); });
+      var t = document.querySelector(window.__taps[i]);
+      await log('tap ' + window.__taps[i], !!t);
+      if (t) { t.scrollIntoView({ block: 'center' }); t.click(); }
+    }
+    if (window.__taps) {
+      await new Promise(function (r) { setTimeout(r, 1200); });
+      await log('features', N.features || null);
+      var sh = document.querySelector('#sheet .lg-sheet');
+      await log('account-sheet', sh ? sh.innerText.replace(/\n+/g, ' | ').slice(0, 300) : '(none)');
+    }
     await log('done', true);
   } catch (e) { await log('ERROR', String(e && e.stack || e)); }
 })();

@@ -1,6 +1,7 @@
 -- Dribit social server (0.31): groups, leaderboards and refer-a-friend. Cloudflare D1 (SQLite).
 -- Safe to run again: every statement is IF NOT EXISTS. The deploy action runs it before each deploy.
--- Only a nickname the person chose, points, streak and lesson count. No name, phone, email or exact IP.
+-- Friends and groups: only a nickname the person chose, points, streak and lesson count. 0.46: the accounts table (at
+-- the end) holds the email and name of people who chose to sign up. Never a phone number or an exact IP.
 
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,              -- random public id (10 letters), shown to nobody
@@ -51,3 +52,39 @@ CREATE TABLE IF NOT EXISTS limits (
   n INTEGER NOT NULL,
   until INTEGER NOT NULL
 );
+
+-- 0.46 accounts (Jonathan, 30.11): optional sign-in with Google or Apple. One row per person and provider.
+-- The only personal details on this server: email, first and last name, and whether they agreed to emails.
+CREATE TABLE IF NOT EXISTS accounts (
+  id TEXT PRIMARY KEY,              -- random (10 letters)
+  provider TEXT NOT NULL,           -- 'google' or 'apple'
+  sub TEXT NOT NULL,                -- the provider's id for this person (never shown)
+  email TEXT,                       -- only a verified one; Apple may give a private relay address
+  email_private INTEGER NOT NULL DEFAULT 0, -- 1 = Apple's "hide my email" relay address
+  first_name TEXT,
+  last_name TEXT,
+  consent INTEGER NOT NULL DEFAULT 0, -- 1 = agreed to get emails (the box in the app, never ticked for them)
+  consent_at INTEGER,               -- when that answer was given (ms)
+  progress TEXT,                    -- the last saved progress: the app's own transfer code (D1.xxx.cccc)
+  progress_at INTEGER,
+  xp INTEGER NOT NULL DEFAULT 0,    -- from the saved progress, for counting without opening it
+  lessons INTEGER NOT NULL DEFAULT 0,
+  platform TEXT,                    -- where they first signed up: 'ios', 'android' or 'web'
+  apple_refresh TEXT,               -- Sign in with Apple only: kept to revoke it when the account is deleted (Apple's rule)
+  apple_client TEXT,                -- the Apple client id it belongs to (the app's bundle id, or the web Services ID)
+  team INTEGER NOT NULL DEFAULT 0,  -- a team device signed up (left out of /v1/stats)
+  created INTEGER NOT NULL,
+  seen INTEGER NOT NULL,
+  UNIQUE (provider, sub)
+);
+CREATE INDEX IF NOT EXISTS accounts_created ON accounts(created);
+
+-- a signed-in phone: the app keeps "<id>.<secret>", this keeps the SHA-256 of the secret
+CREATE TABLE IF NOT EXISTS sessions (
+  id TEXT PRIMARY KEY,
+  account TEXT NOT NULL,
+  secret TEXT NOT NULL,
+  created INTEGER NOT NULL,
+  seen INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS sessions_account ON sessions(account);

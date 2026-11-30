@@ -17,6 +17,8 @@
     appVersion: '%VERSION%',
     build: '%BUILD%',
     os: '%OS%',
+    // what this build can do beyond the first version, so the page shows only what works here (0.46: sign-in)
+    features: ['auth'],
     call: call,
     // the app tells the page something happened (a reminder was tapped): window event 'dribitnative'
     _emit: function (type, data) {
