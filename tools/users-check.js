@@ -118,3 +118,4 @@ const SINCE = "timestamp >= toDateTime('2026-10-01 00:00:00')";
     ) ARRAY JOIN arrayFilter(x -> x != '', ['30 days', if(ts >= now() - INTERVAL 7 DAY, '7 days', '')]) AS w
     GROUP BY w ORDER BY w`));
 })().catch((e) => { console.error(e.message); process.exit(1); });
+// run 1.12.2026 14:52 IL
