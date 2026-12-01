@@ -69,14 +69,18 @@ const API_KEY = (process.env.POSTHOG_API_KEY || '').trim();
 // this run's id on its daily reminder_sent and reminder_index events, to wait until PostHog shows them
 const RUN = crypto.randomUUID();
 const POLL_MS = +(process.env.POLL_MS || 10000);
-const POLL_TRIES = 48; // about 8 minutes; timeout-minutes in the workflow leaves room for it
+const POLL_TRIES = 48; // about 8 minutes; timeout-minutes in the workflow leaves room for it and for slow PostHog requests
 // people per reminder_index event, so no single event grows large
 const INDEX_CHUNK = 200;
 // one copy of the list per id: PostHog can be late with one id and on time with the others
 const INDEX_IDS = ['dribit-reminders', 'dribit-reminders-2', 'dribit-reminders-3'];
-// how long one PostHog request may take before it counts as failed (a hung request must not use up the job's time)
+// how long one PostHog request may take before it counts as failed (a hung request must not use up the job's time).
+// The personal records get longer: if PostHog stores them but answers too late, those people get no reminder today
 const QUERY_TIMEOUT_MS = 60000;
+const RECORDS_TIMEOUT_MS = 120000;
 const CAPTURE_TIMEOUT_MS = 20000;
+// how long one push may stay silent before it counts as failed
+const PUSH_TIMEOUT_MS = 30000;
 const VAPID_PRIVATE = (process.env.VAPID_PRIVATE_KEY || '').trim();
 
 // the same lines as config.reminders.messages (0.44), one per date so two days in a row never repeat
@@ -157,12 +161,12 @@ async function capture(list, must) {
   for (let i = 0; i < 3; i++) {
     if (i) await new Promise((r) => setTimeout(r, 2000 * i));
     try {
-      const r = await fetch(`${PH_INGEST}/batch/`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ api_key: PH_KEY, batch }), signal: AbortSignal.timeout(CAPTURE_TIMEOUT_MS) });
+      const r = await fetch(`${PH_INGEST}/batch/`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ api_key: PH_KEY, batch }), signal: AbortSignal.timeout(must ? RECORDS_TIMEOUT_MS : CAPTURE_TIMEOUT_MS) });
       if (r.ok) return true;
       why = `HTTP ${r.status}`;
     } catch (e) { why = String((e && e.message) || e).slice(0, 100); }
   }
-  if (must) throw new Error(`PostHog did not take the reminder records (${why}), so nothing was sent. The next run tries again.`);
+  if (must) throw new Error(`PostHog did not confirm the reminder records (${why}), so nothing was sent. The next run tries again; if PostHog stored the records anyway, it skips these people today.`);
   console.log(`PostHog did not accept the run's events (${why})`);
   return false;
 }
@@ -242,7 +246,7 @@ async function main() {
   }));
   const send = async (s, body, onSent) => {
     try {
-      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, body, { TTL: 6 * 3600, urgency: 'normal' });
+      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, body, { TTL: 6 * 3600, urgency: 'normal', timeout: PUSH_TIMEOUT_MS });
       onSent();
     } catch (e) {
       const code = e && e.statusCode;
@@ -269,8 +273,8 @@ async function main() {
   events.push({ event: 'reminder_run', distinct_id: 'dribit-reminders', properties: Object.assign({ dry_run: DRY, weekday: t.weekday, run: RUN, $process_person_profile: false }, counts) });
   if (!DRY) await capture(events);
   // hold the concurrency group until PostHog shows this run's reminder_sent records, or one full copy of its
-  // reminder_index list, so the next run skips these people. The wait ends after POLL_TRIES checks, and also after a fixed
-  // time, so slow or retried checks cannot run past the job's time limit
+  // reminder_index list, so the next run skips these people. The wait ends after POLL_TRIES checks, or at a fixed time
+  // when checks are slow or retried (at most one more check runs past it)
   if (!DRY && targets.length) {
     let why = '';
     const started = Date.now();
@@ -429,7 +433,7 @@ async function sendNow(list, kind, t) {
     const ttl = kind === 'test' ? 3600 : 12 * 3600;
     const one = async (s) => {
       try {
-        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: ttl, urgency: 'high' });
+        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: ttl, urgency: 'high', timeout: PUSH_TIMEOUT_MS });
         counts.sent++;
         events.push({ event: 'reminder_sent', distinct_id: s.uid, properties: { [kind === 'test' ? 'test' : 'everyone']: true, custom_text: !!CUSTOM_MESSAGE, weekday: t.weekday, push_service: host(s.endpoint) } });
       } catch (e) {
