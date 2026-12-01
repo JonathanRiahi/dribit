@@ -72,6 +72,10 @@
     addHome: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></svg>',
     phone: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 1.5h8A2.5 2.5 0 0118.5 4v16a2.5 2.5 0 01-2.5 2.5H8A2.5 2.5 0 015.5 20V4A2.5 2.5 0 018 1.5zm0 3V18h8V4.5zm4 15a1.1 1.1 0 100 2.2 1.1 1.1 0 000-2.2z"/></svg>',
     play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>',
+    // 0.42: the skip test (fast forward; in RTL forward points left) and its lives
+    swipe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M3 12h18"/></svg>',
+    ff: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12.5 5.2v13.6L2.8 12zM21.5 5.2v13.6L11.8 12z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
+    heart: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.2l-1.4-1.3C5.4 15.3 2 12.2 2 8.4 2 5.3 4.4 3 7.5 3c1.7 0 3.4.8 4.5 2.1C13.1 3.8 14.8 3 16.5 3 19.6 3 22 5.3 22 8.4c0 3.8-3.4 6.9-8.6 11.5z"/></svg>',
     rescue: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M5.6 5.6l3.6 3.6M14.8 14.8l3.6 3.6M18.4 5.6l-3.6 3.6M9.2 14.8l-3.6 3.6"/></svg>',
     bell: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a1.5 1.5 0 011.5 1.5v.9A6 6 0 0118 10v4.2l1.7 2.3a1 1 0 01-.8 1.6H5.1a1 1 0 01-.8-1.6L6 14.2V10a6 6 0 014.5-5.6v-.9A1.5 1.5 0 0112 2zm-2.5 17.5h5a2.5 2.5 0 01-5 0z"/></svg>',
     dots: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>',
@@ -188,7 +192,7 @@
       xp: 0, streak: 0, bestStreak: 0, lastDay: null,
       lostStreak: null,  // { value, lastDay } when a long streak broke and can still be rescued
       days: {},          // 'YYYY-MM-DD' -> points that day
-      lessons: {},       // lessonId -> { done, best, plays, fastest }
+      lessons: {},       // lessonId -> { done, best, plays, fastest, skipped (0.42: opened by a skip test) }
       missions: {},      // lessonId -> { steps: [bool], done: bool }
       mistakes: {},      // questionId -> times answered wrong (goes down when answered right)
       answered: 0, correct: 0,
@@ -302,6 +306,11 @@
     if (typeof s.sound !== 'boolean') s.sound = true;
     if (typeof s.share !== 'boolean') s.share = true;
     if (typeof s.team !== 'boolean') s.team = false;
+    // 0.41 usage-data counters (visits, days the app was open, lessons today)
+    ['opens', 'seenDays', 'lessonsDayN'].forEach(function (k) { s[k] = Math.floor(num0(s[k])); });
+    if (!isDayKey(s.seenLast)) s.seenLast = null;
+    if (!isDayKey(s.lessonsDay)) s.lessonsDay = null;
+    s.lessonStartedOnce = s.lessonStartedOnce === true;
     if (!isDayKey(s.firstDay)) s.firstDay = dayKey();
     if (s.lastDay != null && !isDayKey(s.lastDay)) { s.lastDay = null; s.streak = 0; }
     s.lostStreak = isRec(s.lostStreak) && isDayKey(s.lostStreak.lastDay) && num0(s.lostStreak.value) > 0
@@ -312,7 +321,10 @@
       trainingEdited: s.calc.trainingEdited === true, lone: s.calc.lone === true, at: num0(s.calc.at) } : null;
     s.days = cleanMap(s.days, function (v) { return num0(v); }, isDayKey);
     s.lessons = cleanMap(s.lessons, function (r) {
-      return isRec(r) ? { done: r.done === true, best: num0(r.best), plays: num0(r.plays), fastest: num0(r.fastest) || null } : null;
+      if (!isRec(r)) return null;
+      var c = { done: r.done === true, best: num0(r.best), plays: num0(r.plays), fastest: num0(r.fastest) || null };
+      if (r.skipped === true && c.done) c.skipped = true; // 0.42: opened by a skip test, not learned here
+      return c;
     });
     s.missions = cleanMap(s.missions, function (m) {
       return isRec(m) ? { steps: Array.isArray(m.steps) ? m.steps.slice(0, 20).map(function (x) { return x === true; }) : [], done: m.done === true } : null;
@@ -367,12 +379,14 @@
       var raw = localStorage.getItem(STORE_KEY);
       if (raw) return migrate(JSON.parse(raw));
     } catch (e) { /* storage blocked: progress lives only for this visit */ }
+    FRESH_LOAD = true; // nothing was saved in this browser before this open
     return freshState();
   }
   function save() {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch (e) { /* ignore */ }
     carrySoon();
   }
+  var FRESH_LOAD = false;
   var S = load();
   applySkin(); // before the first render, so the page never flashes green
 
@@ -420,6 +434,13 @@
     return { value: L.value, daysLeft: CFG.streakRepair.withinDays - missed };
   }
   function todayXp() { return Number(S.days[dayKey()]) || 0; }
+  // 0.41: lessons finished today (counted on the device; the first one also sets S.lessonsDay)
+  function lessonsToday() {
+    var t = dayKey();
+    if (S.lessonsDay !== t) { S.lessonsDay = t; S.lessonsDayN = 0; }
+    S.lessonsDayN = (S.lessonsDayN || 0) + 1; save();
+    return S.lessonsDayN;
+  }
   function awardXp(n) {
     checkStreakBreak();
     var today = dayKey();
@@ -513,7 +534,7 @@
   function enRefillMs() { return Math.max(1, EN.refillMinutes || 180) * 60000; }
   // free for now: the first day in the app, or before the first freeLessons lessons are done
   function enFree() {
-    if (!enOn()) return true;
+    if (!enOn() || S.team) return true; // 0.37.1: a team device never waits for the battery
     return (EN.freeFirstDay && S.firstDay === dayKey()) || doneCount() < (EN.freeLessons || 0);
   }
   // the bars now, and the stored state moved up to now (keeps the time already charged toward the next bar)
@@ -549,6 +570,25 @@
     save();
     track('energy_refill', { source: 'share', method: method, before: before });
     return true;
+  }
+  // 0.39 (Jonathan 21.11: "אי אפשר להוסיף כסף כדי לקנות עוד סוללה, או אפילו לצפות בפרסומת... תשפר בכל מה שאתה יכול"):
+  // with nothing to buy, an empty battery was a dead end once the daily share was used. Now a finished practice gives a
+  // bar back (config.energy.practiceRefill bars, 0 = off), like practising for hearts in Duolingo: the way out is more
+  // learning. Only a real practice counts (enPracticeMin questions), never while lessons are free or the battery is full.
+  function enPracticeOn() { return enOn() && EN.practiceRefill > 0; }
+  function enPracticeMin() { return Math.min(5, CFG.practiceSize || 5); }
+  // worth offering now: the battery counts, is not full, and there is something to practise
+  function enPracticeReady() { return enPracticeOn() && !enFree() && enNow() < enMax() && doneCount() > 0; }
+  // called when a practice ends; returns the bars given (0 = none)
+  function enPracticeRefill(steps) {
+    if (!enPracticeOn() || enFree() || !(steps >= enPracticeMin())) return 0;
+    var n = enSync(), max = enMax();
+    if (n >= max) return 0;
+    var add = Math.max(1, Math.min(max - n, Math.floor(EN.practiceRefill)));
+    S.energy.n = n + add;
+    if (S.energy.n >= max) S.energy.at = Date.now(); // otherwise the time already charged toward the next bar is kept
+    track('energy_refill', { source: 'practice', before: n, added: add });
+    return add;
   }
   // the battery's main button while it is empty or low: send to a friend, get a full battery
   function enShareBtn(from) {
@@ -592,9 +632,13 @@
     return '<svg class="batt" viewBox="0 0 24 24" aria-hidden="true"><rect x="9.5" y="1.6" width="5" height="2.4" rx=".9" fill="currentColor" opacity=".7"/>' +
       '<rect x="5.6" y="4.2" width="12.8" height="18.6" rx="2.6" fill="none" stroke="currentColor" stroke-width="1.9" opacity="' + (n > 0 || inf ? '.6' : '.95') + '"/>' + segs + '</svg>';
   }
+  // 0.39: while lessons are free (the first day, the first freeLessons lessons) the battery says nothing: no ∞ in the
+  // top bar and no chip on the lesson card, so a new person sees one thing less. It shows up when it starts to count,
+  // with the one-time "חדש" note on the done screen. A team device keeps its ∞ (config.energy.hideWhileFree).
+  function enHidden() { return !!EN.hideWhileFree && !S.team && enFree(); }
   // the top bar's battery
   function energyStat() {
-    if (!enOn()) return '';
+    if (!enOn() || enHidden()) return '';
     var free = enFree(), n = enNow(), max = enMax();
     var label = free ? 'סוללה: בלי הגבלה כרגע' : 'סוללה: ' + n + ' מתוך ' + max;
     return '<button class="stat energy ' + (free ? 'free' : enLevel(n)) + '" data-act="explain" data-what="energy" aria-label="' + label + '">' +
@@ -603,7 +647,7 @@
   // what to do while the battery is empty: practice is free (and the daily check, if one is waiting)
   function enMeanwhile(from) {
     var b = enShareBtn(from);
-    if (doneCount()) b += '<button class="btn ' + (b ? 'ghost' : 'gold') + '" data-act="practice" data-from="' + from + '">' + ICON.dumbbell + 'לתרגל בינתיים (בלי סוללה)</button>';
+    if (doneCount()) b += '<button class="btn ' + (b ? 'ghost' : 'gold') + '" data-act="practice" data-from="' + from + '">' + ICON.dumbbell + (enPracticeReady() ? 'לתרגל ולקבל פס' : 'לתרגל בינתיים (בלי סוללה)') + '</button>';
     var t = checkToday();
     if (t && t.state === 'open') b += '<button class="btn ghost" data-act="dcheck" data-id="' + esc(t.check.id) + '" data-from="' + from + '">' + ICON.shieldCheck + 'הבדיקה של היום (' + checkMins(t.check) + ')</button>';
     return b;
@@ -614,7 +658,7 @@
       '<h3>הסוללה ריקה</h3>' +
       '<p class="lead">עבדת יפה. ככה בונים הרגל: קצת כל יום, והידע נשאר בראש יותר מאשר בחרישה של ערב אחד.</p>' +
       '<div class="card tight energy-next"><span>' + ICON.clock + 'פס חדש בעוד</span>' + enTimer('next') + '</div>' +
-      '<p class="fine center">סוללה מלאה בעוד ' + enWords(enFullMs()) + '. שיעור שכבר התחלת תמיד אפשר לסיים.</p>' +
+      '<p class="fine center">' + (enPracticeReady() ? 'לא רוצה לחכות? תרגול של ' + CFG.practiceSize + ' שאלות מחזיר פס עכשיו.' : 'סוללה מלאה בעוד ' + enWords(enFullMs()) + '. שיעור שכבר התחלת תמיד אפשר לסיים.') + '</p>' +
       enMeanwhile('energy_empty') +
       '<button class="btn text" data-act="close-sheet">סגירה</button>', 'energy-sheet');
   }
@@ -627,26 +671,30 @@
       : '<h3>סוללה: ' + n + ' מתוך ' + max + '</h3>' +
         (n < max ? '<div class="card tight energy-next"><span>' + ICON.clock + 'פס חדש בעוד</span>' + enTimer('next') + '</div>' +
           '<p class="fine center">סוללה מלאה בעוד ' + enWords(enFullMs()) + '.</p>' : '<p class="lead">הסוללה מלאה. יאללה לשיעור.</p>');
+    // 0.39: with an empty battery the ways out come first (they were under the rules, below the fold)
+    var empty = !free && n === 0, acts = empty ? enMeanwhile('energy_sheet') : enShareBtn('energy_sheet');
     openSheet('<div class="energy-hero ' + (free ? 'free' : enLevel(n)) + '">' + batteryIcon(n, max, free) + '</div>' + top +
+      (empty ? acts : '') +
       '<ul class="rules">' +
         '<li><span>כל שיעור שמסיימים, חדש או חוזר</span><b>פס אחד</b></li>' +
         '<li><span>פס חוזר לבד</span><b>כל ' + hrs + '</b></li>' +
-        '<li><span>טעויות</span><b>חינם</b></li>' +
-        '<li><span>תרגול, תיקון טעויות' + (MISSIONS_ON ? ', משימות' : '') + ' וכלים</span><b>חינם</b></li>' +
+        (enPracticeOn() ? '<li><span>מסיימים תרגול מהיר</span><b>פס אחד חוזר</b></li>' : '') +
+        '<li><span>טעויות, תיקון טעויות' + (MISSIONS_ON ? ', משימות' : '') + ' וכלים</span><b>חינם</b></li>' +
         (EN.shareRefill ? '<li><span>שולחים את ' + esc(CFG.appName) + ' לחבר</span><b>סוללה מלאה, פעם ביום</b></li>' : '') +
         (SOC.perFriend && SOC.perFriend.battery && socOn() ? '<li><span>חבר שמסיים שיעור ראשון מהקישור שלך</span><b>סוללה מלאה</b></li>' : '') +
       '</ul>' +
       '<p class="fine">למה סוללה? כי כסף לומדים כמו כושר: קצת כל יום עדיף על הכל ביום אחד. שיעור שכבר התחלת תמיד אפשר לסיים.</p>' +
-      (!free && n === 0 ? enMeanwhile('energy_sheet') : enShareBtn('energy_sheet')) +
-      '<button class="btn' + (!free && enShareReady() ? ' text' : '') + '" data-act="close-sheet">הבנתי</button>', 'energy-sheet');
+      (empty ? '' : acts) +
+      '<button class="btn' + (acts ? ' text' : '') + '" data-act="close-sheet">הבנתי</button>', 'energy-sheet');
   }
   // the home card while the battery is empty (only when a new lesson is waiting, never over a lesson to resume)
   function energyHomeCard() {
     if (!enOn() || enCanStart() || !currentLesson() && !doneCount()) return '';
     return '<div class="card energy-card"><div class="rc-head"><span class="rc-ic">' + batteryIcon(0, enMax()) + '</span><div>' +
-      '<b>הסוללה ריקה</b><span>' + (enShareReady() ? 'שולחים לחבר ומקבלים סוללה מלאה עכשיו, או מחכים: השיעור הבא בעוד ' + enTimer('next') + '.'
+      '<b>הסוללה ריקה</b><span>' + (enShareReady() ? 'שליחה לחבר ממלאת אותה עכשיו' + (enPracticeReady() ? ', ותרגול קצר מחזיר פס' : '') + '. או מחכים: השיעור הבא בעוד ' + enTimer('next') + '.'
+        : enPracticeReady() ? 'תרגול קצר מחזיר פס עכשיו. או מחכים: השיעור הבא בעוד ' + enTimer('next') + '.'
         : 'השיעור הבא בעוד ' + enTimer('next') + '. תרגול לא צורך סוללה.') + '</span></div></div>' + enShareBtn('energy_home') +
-      (doneCount() ? '<div class="row"><button class="btn ' + (enShareReady() ? 'ghost' : 'gold') + '" data-act="practice" data-from="energy_home">לתרגל בינתיים</button>' +
+      (doneCount() ? '<div class="row"><button class="btn ' + (enShareReady() ? 'ghost' : 'gold') + '" data-act="practice" data-from="energy_home">' + (enPracticeReady() ? 'לתרגל ולקבל פס' : 'לתרגל בינתיים') + '</button>' +
         '<button class="btn text" data-act="explain" data-what="energy">איך זה עובד</button></div>' : '') + '</div>';
   }
   // the done screen's battery line, and a one-time "new" note the first time the battery counts
@@ -665,10 +713,18 @@
     }
     if (!s.enIntro && n > 1) return ''; // 0.19: the top bar shows the bars; the card only when they run low
     return '<div class="card tight energy-done ' + enLevel(n) + '"><span class="ed-ic">' + batteryIcon(n, max) + '</span><span>' +
-      (s.enIntro ? '<b><i class="chip-new">חדש</i>סוללה: ' + n + ' מתוך ' + max + '</b><span>מעכשיו כל שיעור צורך פס אחד, ופס חוזר לבד כל ' + enWords(enRefillMs()) + '. תרגול וטעויות חינם.</span>'
-        : n === 0 ? '<b>הסוללה התרוקנה</b><span>פס חדש בעוד ' + enTimer('next') + '. בינתיים אפשר לתרגל בלי סוללה.</span>'
+      (s.enIntro ? '<b><i class="chip-new">חדש</i>סוללה: ' + n + ' מתוך ' + max + '</b><span>מעכשיו כל שיעור צורך פס אחד. פס חוזר לבד כל ' + enWords(enRefillMs()) + (enPracticeOn() ? ', או מיד אחרי תרגול' : '') + '. טעויות חינם.</span>'
+        : n === 0 ? '<b>הסוללה התרוקנה</b><span>' + (enPracticeReady() ? 'תרגול קצר מחזיר פס עכשיו. פס חוזר גם לבד בעוד ' + enTimer('next') + '.' : 'פס חדש בעוד ' + enTimer('next') + '. בינתיים אפשר לתרגל בלי סוללה.') + '</span>'
         : '<b>סוללה: ' + n + ' מתוך ' + max + '</b><span>' + (n < max ? 'פס חדש בעוד ' + enTimer('next') + '.' : 'מלאה.') + '</span>') +
-      '</span></div>' + (n <= 1 ? enShareBtn('energy_done') : '');
+      '</span></div>' + (n <= 1 ? enShareBtn('energy_done') : '') +
+      (n === 0 && enPracticeReady() ? '<button class="btn ghost" data-act="practice" data-from="energy_done">' + ICON.dumbbell + 'לתרגל ולקבל פס</button>' : '');
+  }
+  // 0.39: the done screen of a practice that gave a bar back
+  function energyGainCard(s) {
+    if (!s.enGain) return '';
+    var n = enNow(), max = enMax();
+    return '<div class="card tight energy-done ok gain"><span class="ed-ic">' + batteryIcon(n, max) + '</span><span>' +
+      '<b><i class="chip-new" dir="ltr">+' + s.enGain + '</i>התרגול החזיר לך פס</b><span>סוללה: ' + n + ' מתוך ' + max + '.' + (s.enBefore === 0 ? ' השיעור הבא פתוח.' : '') + '</span></span></div>';
   }
   // one ticker for every countdown on screen; when a bar comes back, the screen redraws (never inside a lesson)
   var enLast = null;
@@ -941,8 +997,12 @@
     return isDone(l.id) || (cur && cur.id === l.id);
   }
   function doneCount() { return LESSONS.filter(function (l) { return isDone(l.id); }).length; }
+  // 0.45 (the plan of 26.11): on the first day the goal is config.firstDayGoal.lessons lessons, not points. Everything
+  // finished so far was finished today, so the count is the finished lessons.
+  var FDG = CFG.firstDayGoal || {};
+  function firstDayGoal() { return FDG.enabled && FDG.lessons > 0 && S.firstDay === dayKey() ? +FDG.lessons : 0; }
   function missionState(id) { return S.missions[id] || { steps: [], done: false }; }
-  function openMissions() { return MISSIONS_ON ? LESSONS.filter(function (l) { return isDone(l.id) && !missionState(l.id).done; }) : []; }
+  function openMissions() { return MISSIONS_ON ? LESSONS.filter(function (l) { return isDone(l.id) && !S.lessons[l.id].skipped && !missionState(l.id).done; }) : []; }
   function maxLessonPoints(l) {
     return l.vQuestions.filter(scored).length * P.correct + (hasReviewQuestion(l) ? P.review : 0) + P.lessonDone + P.perfect + P.speed;
   }
@@ -993,6 +1053,7 @@
     };
     if (IS_NATIVE) { p.native = NATIVE.platform; p.native_version = NATIVE.appVersion; }
     if (S.team) p.team = true;
+    try { superProps(p); } catch (e) { /* the extra context never stops an event */ }
     for (var k in props || {}) p[k] = props[k];
     EQ.push({ uuid: uuid(), event: event, properties: p, timestamp: new Date().toISOString() });
     if (EQ.length > 600) EQ = EQ.slice(-600);
@@ -1021,6 +1082,158 @@
     } catch (e) { flushing = false; }
   }
 
+  // ---------- More context on every event (0.41, Jonathan 24.11: "תוסיף לי עוד נתונים בפוסט הוג... כמה שאתה יכול") ----------
+  // Every event now says where the app runs (surface), which visit it belongs to (session), how old the person is in
+  // days (day_n), on how many different days they opened the app (active_days), how far they got, and the local hour.
+  // Also PostHog's own $os / $browser / $device_type / $screen_width, which its built-in breakdowns use. No texts,
+  // no names, no address with codes in it: only counts, ids of our own content and buckets.
+  var BOOT_AT = Date.now();
+  var REFERRER = (function () { try { return String(document.referrer || ''); } catch (e) { return ''; } })();
+  function refDomain(u) {
+    var m = /^[a-z-]+:\/\/([^\/?#:]+)/i.exec(u || '');
+    return m ? m[1].toLowerCase().replace(/^www\./, '') : null;
+  }
+  // the Android app from Google Play (a TWA) opens /dribit/?source=android, and Chrome gives it an android-app:// referrer
+  var IS_TWA = (function () {
+    var yes = /[?&]source=android(?=&|$)/.test(location.search || '') || /^android-app:\/\/com\.dribit\.app/i.test(REFERRER);
+    try { if (yes) sessionStorage.setItem('dribit.twa', '1'); else yes = sessionStorage.getItem('dribit.twa') === '1'; } catch (e) { /* ignore */ }
+    return yes;
+  })();
+  function surface() {
+    if (IS_NATIVE) return NATIVE.platform === 'ios' ? 'ios_app' : 'native_app';
+    if (IS_TWA) return 'android_app';
+    if (isStandalone()) return 'home_screen';
+    if (IN_APP !== 'none') return 'in_app_browser';
+    return 'browser';
+  }
+  var UA = (function (ua) {
+    var os = /iphone|ipad|ipod/i.test(ua) || IS_IOS ? 'iOS' : /android/i.test(ua) ? 'Android' : /windows/i.test(ua) ? 'Windows'
+      : /mac os x|macintosh/i.test(ua) ? 'Mac OS X' : /cros/i.test(ua) ? 'Chrome OS' : /linux/i.test(ua) ? 'Linux' : 'Other';
+    var ov = os === 'iOS' ? /OS (\d+)[_.](\d+)/.exec(ua) : os === 'Android' ? /Android (\d+)(?:\.(\d+))?/.exec(ua) : null;
+    var br = IN_APP !== 'none' ? IN_APP.charAt(0).toUpperCase() + IN_APP.slice(1) + ' in-app'
+      : /SamsungBrowser/i.test(ua) ? 'Samsung Internet' : /EdgA?\//i.test(ua) ? 'Microsoft Edge' : /OPR\/|Opera/i.test(ua) ? 'Opera'
+      : /Firefox|FxiOS/i.test(ua) ? 'Firefox' : /CriOS|Chrome/i.test(ua) ? (os === 'iOS' ? 'Chrome iOS' : 'Chrome')
+      : /Safari/i.test(ua) ? (os === 'iOS' ? 'Mobile Safari' : 'Safari') : IS_NATIVE ? 'Dribit app' : 'Other';
+    var tablet = /ipad|tablet/i.test(ua) || (os === 'iOS' && !/iphone|ipod/i.test(ua)) || (os === 'Android' && !/mobile/i.test(ua));
+    return { os: os, osv: ov ? ov[1] + (ov[2] ? '.' + ov[2] : '') : null, browser: br,
+      device: tablet ? 'Tablet' : os === 'iOS' || os === 'Android' || /mobile/i.test(ua) ? 'Mobile' : 'Desktop' };
+  })(navigator.userAgent || '');
+  // a session = one visit: a fresh load, or coming back after OPEN_AWAY_MS in the background. Its id is a UUIDv7, so
+  // PostHog also builds its own sessions from it ($session_id: session length and pages per session in its web analytics)
+  function uuid7() {
+    var t = Date.now().toString(16); while (t.length < 12) t = '0' + t;
+    var h = hex(10);
+    return t.slice(0, 8) + '-' + t.slice(8, 12) + '-7' + h.slice(0, 3) + '-' + ((parseInt(h[3], 16) & 3) | 8).toString(16) + h.slice(4, 7) + '-' + h.slice(7, 19);
+  }
+  var SESS = null;
+  function sessionNew(why) {
+    S.opens = (S.opens || 0) + 1;
+    SESS = { id: uuid7(), n: S.opens, at: Date.now(), why: why, visibleMs: 0, shownAt: Date.now(), screens: 0, lessons: 0, done: 0, answers: 0, wrong: 0, practice: 0 };
+    try { sessionStorage.setItem('dribit.sess', JSON.stringify({ id: SESS.id, n: SESS.n, at: SESS.at, last: Date.now() })); } catch (e) { /* ignore */ }
+    save();
+  }
+  // a reload in the same tab within 10 minutes (pull to refresh, the app updating itself) keeps the session
+  function sessionStart() {
+    try {
+      var o = JSON.parse(sessionStorage.getItem('dribit.sess') || 'null');
+      if (o && o.id && Date.now() - (o.last || 0) < OPEN_AWAY_MS) {
+        SESS = { id: o.id, n: o.n, at: o.at, why: 'reload', visibleMs: 0, shownAt: Date.now(), screens: 0, lessons: 0, done: 0, answers: 0, wrong: 0, practice: 0 };
+        return;
+      }
+    } catch (e) { /* ignore */ }
+    sessionNew('load');
+  }
+  function sessionTouch() {
+    if (!SESS) return;
+    try { sessionStorage.setItem('dribit.sess', JSON.stringify({ id: SESS.id, n: SESS.n, at: SESS.at, last: Date.now() })); } catch (e) { /* ignore */ }
+  }
+  function sessionSec() { return SESS ? Math.round((SESS.visibleMs + (SESS.shownAt ? Date.now() - SESS.shownAt : 0)) / 1000) : 0; }
+  function screenName() {
+    if (!HOME_FIRST && (!S.onboarded || !(DATA && doneCount()))) return 'start';
+    if (view === 'lesson' && session) return session.mode; // lesson, practice or repair
+    if (view === 'done' && session) return 'done_' + session.mode;
+    if (DATA && doneCount() && !S.status) return 'status_pick';
+    return view;
+  }
+  function bucketW(w) { return w < 360 ? '<360' : w < 400 ? '360-399' : w < 440 ? '400-439' : w < 768 ? '440-767' : w < 1200 ? '768-1199' : '1200+'; }
+  function superProps(p) {
+    var today = dayKey();
+    p.surface = surface();
+    if (SESS) { p.session_id = SESS.id; p.$session_id = SESS.id; p.session_n = SESS.n; p.session_sec = sessionSec(); }
+    p.day_n = isDayKey(S.firstDay) ? daysBetween(S.firstDay, today) : null; // 0 = the first day, 1 = the next day (D1)...
+    p.active_days = S.seenDays || 0;
+    if (DATA) { p.lessons_done = doneCount(); p.user_level = levelIndex(S.xp) + 1; }
+    p.xp_total = S.xp; p.streak = currentStreak();
+    var d = new Date(); p.local_hour = d.getHours(); p.weekday = d.getDay(); // 0 = Sunday
+    if (root) p.view = screenName();
+    p.$os = UA.os; if (UA.osv) p.$os_version = UA.osv; p.$browser = UA.browser; p.$device_type = UA.device;
+    p.$screen_width = screen.width; p.$screen_height = screen.height; p.$viewport_width = window.innerWidth;
+    p.$lib = 'dribit-web'; p.$lib_version = CFG.version;
+    // the address without ?query and #hash (those can carry a progress code or a friend's code)
+    p.$current_url = location.origin + location.pathname; p.$host = location.host; p.$pathname = location.pathname;
+  }
+  // a new calendar day with the app open: the plainest return signal (day_n 1 = came back the next day)
+  function markActiveDay(source) {
+    var today = dayKey();
+    if (S.seenLast === today) return;
+    var gap = isDayKey(S.seenLast) ? daysBetween(S.seenLast, today) : null, seeded = false;
+    // someone from before 0.41: start from the days they earned points on (a floor; days they only looked are unknown)
+    if (!S.seenDays && isDayKey(S.firstDay) && S.firstDay !== today) {
+      S.seenDays = Math.max(1, Object.keys(S.days || {}).filter(function (k) { return k !== today; }).length); seeded = true;
+    }
+    S.seenDays = (S.seenDays || 0) + 1; S.seenLast = today; save();
+    var dn = isDayKey(S.firstDay) ? daysBetween(S.firstDay, today) : null;
+    track('day_started', { source: source, gap_days: gap, returned: S.seenDays > 1, seeded: seeded, lessons_done_before: DATA ? doneCount() : null,
+      streak_alive: currentStreak() > 0, reminders: !!(S.reminder && S.reminder.on), has_lesson_in_progress: !!S.inProgress,
+      $set: { active_days: S.seenDays, last_active_day: today, last_day_n: dn } });
+  }
+  // since the address was opened (performance.now counts from the start of the page load)
+  function loadMs() { try { return Math.round(performance.now()); } catch (e) { return Date.now() - BOOT_AT; } }
+  function notifPermission() { try { return IS_NATIVE ? null : 'Notification' in window ? Notification.permission : 'unsupported'; } catch (e) { return null; } }
+  function darkMode() { try { return window.matchMedia('(prefers-color-scheme: dark)').matches; } catch (e) { return null; } }
+  function timeZone() { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch (e) { return null; } }
+  // what PostHog keeps on the person: where they are now (for cohorts like "finished 3+ lessons", "home screen users")
+  function personNow() {
+    var o = { lessons_done: DATA ? doneCount() : null, xp: S.xp, user_level: levelIndex(S.xp) + 1, streak: currentStreak(), best_streak: S.bestStreak || 0,
+      active_days: S.seenDays || 0, sessions: S.opens || 0, surface: surface(), app_version: CFG.version, push_permission: notifPermission(),
+      reminders: !!(S.reminder && S.reminder.on), days_off: S.daysOff || 0, mistakes_open: Object.keys(S.mistakes || {}).filter(function (k) { return S.mistakes[k] > 0; }).length,
+      answered_total: S.answered || 0, accuracy_total: S.answered ? Math.round(100 * (S.correct || 0) / S.answered) : null, sound: !!S.sound };
+    return o;
+  }
+  function openSet() {
+    var o = personNow();
+    o.status = S.status; o.goal_xp = S.goalXp; o.standalone = isStandalone(); o.start_unit_id = S.startUnit;
+    if (skinList().length) { o.skin = activeSkin(); o.skins_open = skinsOpenCount(); }
+    o.dark_mode = darkMode(); o.time_zone = timeZone();
+    return o;
+  }
+  // screens people move between: PostHog's Paths and "screen views" read $screen and $screen_name
+  var lastScreen = null, lastScreenAt = 0;
+  function trackScreen() {
+    var name = screenName();
+    if (name === lastScreen) return;
+    var now = Date.now(), prev = lastScreen;
+    lastScreen = name;
+    if (SESS) SESS.screens++;
+    track('$screen', { $screen_name: name, prev_screen: prev, prev_sec: prev ? Math.round((now - lastScreenAt) / 1000) : null,
+      lesson_id: session && session.lesson && (view === 'lesson' || view === 'done') ? session.lesson.id : null });
+    lastScreenAt = now;
+  }
+  // popups: which one (the button that opened it, or 'auto' for one the app opened by itself) and how long it stayed
+  var lastAct = null, lastActAt = 0, sheetInfo = null;
+  function sheetOpened(inner) {
+    var m = /class="([\w-]+)/.exec(inner || ''), kind = m ? m[1] : null;
+    if (kind === 'eyebrow') { var m2 = /class="eyebrow ([\w-]+)/.exec(inner || ''); kind = m2 ? m2[1] : (/<h3>/.test(inner) ? 'card' : kind); }
+    var by = Date.now() - lastActAt < 1200 ? lastAct : 'auto';
+    sheetInfo = { by: by, kind: kind, at: Date.now() };
+    track('sheet_opened', { sheet: by, kind: kind });
+  }
+  function sheetClosed() {
+    if (!sheetInfo) return;
+    var si = sheetInfo; sheetInfo = null;
+    track('sheet_closed', { sheet: si.by, kind: si.kind, sec: Math.round((Date.now() - si.at) / 1000), closed_by: Date.now() - lastActAt < 1200 ? lastAct : 'other' });
+  }
+
   // ---------- Team devices (0.28.1) ----------
   // Jonathan and Nehorai use the app too. A device they mark sends team_device { on }, and tools/team.js leaves every
   // person whose last team_device is on (and the dribit.app visits that opened the app there) out of the reports.
@@ -1040,7 +1253,7 @@
     verTaps = [];
     setTeam(!S.team, 'version_taps');
     render();
-    toast(S.team ? ICON.check + '<b>מכשיר צוות</b><span>לא נספר בנתונים, וכל השיעורים פתוחים</span>' : '<b>הסימון בוטל</b><span>המכשיר נספר שוב בנתונים</span>', 'info', 3500);
+    toast(S.team ? ICON.check + '<b>מכשיר צוות</b><span>לא נספר בנתונים, והכול פתוח: שיעורים, כלים, צבעים, תיק מסחר וסוללה</span>' : '<b>הסימון בוטל</b><span>המכשיר נספר שוב בנתונים</span>', 'info', 3500);
   }
 
   // ---------- Sound and effects ----------
@@ -1210,8 +1423,12 @@
     if (!session) return;
     if (session.mode === 'lesson') {
       snapshot();
-      track('lesson_exited', { lesson_id: session.lesson.id, step_index: session.idx, step_count: stepCount(), step_kind: step().kind === 'screen' ? 'screen' : 'question', reason: reason });
-    } else track(session.mode + '_exited', { step_index: session.idx, step_count: stepCount(), reason: reason });
+      track('lesson_exited', { lesson_id: session.lesson.id, step_index: session.idx, step_count: stepCount(), step_kind: step().kind === 'screen' ? 'screen' : 'question', reason: reason,
+        question_id: step().q ? step().q.id : null, screen_id: step().kind === 'screen' && step().s ? (step().s.id || null) : null, lesson_sec: Math.round(elapsed() / 1000),
+        step_sec: session.stepAt != null ? Math.round((elapsed() - session.stepAt) / 1000) : null, wrong_so_far: session.wrong || 0,
+        pct: stepCount() ? Math.round(100 * session.idx / stepCount()) : null, first_time: !isDone(session.lesson.id) });
+    } else track(session.mode === 'skip' ? 'skip_test_exited' : session.mode + '_exited', { step_index: session.idx, step_count: stepCount(), reason: reason, sec: Math.round(elapsed() / 1000), wrong_so_far: session.wrong || 0,
+      unit_id: session.unit ? session.unit.id : undefined });
     clockStop();
     session = null;
   }
@@ -1233,6 +1450,7 @@
     if (v === view) return; // only a sheet was closed
     if (view === 'lesson' && session) leaveSession('back');
     if (view === 'done') session = null;
+    viewIn = true;
     view = v;
     if (pendingReload && !pushBusy && v !== 'lesson' && v !== 'done') { reloadForUpdate(); return; }
     render();
@@ -1240,6 +1458,7 @@
   }
 
   function setView(v) {
+    if (v !== view) viewIn = true;
     view = v;
     closeSheet(true);
     if (v === 'home') { topIsSheet = false; histBack(histDepth); } else histEnter({ view: v });
@@ -1248,7 +1467,20 @@
     if (v !== 'home') window.scrollTo(0, 0); else maybeAsk();
   }
 
+  // 0.42: a new screen fades in (styles.css #app.view-in); set by setView and the back button, not by taps inside a screen
+  var viewIn = false, viewInT = null;
   function render() {
+    var vin = viewIn;
+    viewIn = false;
+    renderInner();
+    if (vin && root && !reducedMotion()) {
+      root.classList.remove('view-in'); void root.offsetWidth; root.classList.add('view-in');
+      clearTimeout(viewInT);
+      viewInT = setTimeout(function () { root.classList.remove('view-in'); }, 1500);
+    }
+    try { trackScreen(); } catch (e) { /* ignore */ }
+  }
+  function renderInner() {
     if (tour && TOUR_IDS.indexOf(view) < 0) tourEnd('left');
     if (S.onboarded && view === 'lesson' && session) { root.innerHTML = renderPlayer(); afterPlayerRender(); return; }
     if (S.onboarded && view === 'done' && session) { root.innerHTML = renderDone(); return; }
@@ -1263,10 +1495,41 @@
       : view === 'friends' && socTab() ? renderFriends() : view === 'group' && socTab() && socGroup ? renderGroup() : renderPath();
     root.innerHTML = renderTopbar() + '<main class="screen gutter">' + body + '</main>' + renderLegalBar() + renderNav();
     if (view === 'home') revealCurrent();
+    homeAnims();
     if (view === 'home' && offToast && !sheetOpen) showOffToast();
     tourAfterRender();
     if (socReward && !sheetOpen) socShowSoon(); // a friend's reward that arrived during a lesson
     if (fresh) startShown(); // the first screen of a new person: how long until a lesson starts
+  }
+  // 0.42: after a lesson or a passed skip test, the path plays what changed (styles.css .just-done / .just-open), and
+  // the points in the top bar count up to the new total
+  var mapAnimUntil = 0;
+  function homeAnims() {
+    if (justMap && view === 'home') {
+      var n = justMap.done.length;
+      justMap = null;
+      var open = root.querySelector('.node-wrap.just-open .node');
+      if (root.querySelector('.node-wrap.just-done, .node-wrap.just-open') && !reducedMotion()) {
+        var at = 380 + Math.min(n, 9) * 130; // matches the delays in styles.css
+        mapAnimUntil = Date.now() + at + 700;
+        if (open) setTimeout(function () { if (view === 'home' && open.isConnected) { burst(open); sfx.pair(); } }, at + 260);
+      }
+    }
+    var xs = xpFrom != null && root.querySelector('.topbar .stat.xp');
+    if (xs) countStat(xs, xpFrom, S.xp);
+    if (xs || view === 'home') xpFrom = null;
+  }
+  function countStat(el, from, to) {
+    if (reducedMotion() || from >= to) return;
+    var t0 = performance.now() + 250, dur = Math.min(1100, 450 + (to - from) * 4);
+    el.innerHTML = ICON.coin + fmt(from);
+    (function frame(t) {
+      if (!el.isConnected) return;
+      var p = Math.max(0, Math.min(1, (t - t0) / dur));
+      el.innerHTML = ICON.coin + fmt(Math.round(from + (to - from) * (1 - Math.pow(1 - p, 3))));
+      if (p < 1) requestAnimationFrame(frame);
+      else { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+    })(performance.now());
   }
   function showOffToast() {
     var o = offToast;
@@ -1342,7 +1605,16 @@
 
   function unitImg(u) { return CFG.images && CFG.images.units && CFG.images.units[u.id]; }
 
-  function canInstall() { return !isStandalone() && !IN_FRAME; }
+  // 0.38 (Jonathan, 21.11: "להוסיף למסך הבית... רק לאנדרואיד ולא לאייפון"): iPhones get the App Store app
+  // (dribit.app sends them there), so on iPhone no card, popup or profile row asks to add the site to the home screen
+  function canInstall() { return !isStandalone() && !IN_FRAME && !IS_IOS; }
+  // 0.38 (Jonathan, 21.11: "שזה רק לבינתיים עד שבאמת נהיה בגוגל פליי. כי אנשים מנפנפים את זה"): on Android every install
+  // ask says the home-screen icon is only until the app is on Google Play. Then (Jonathan, same day: "אנשים מספימים לא
+  // עכשיו, אנשים יתעלמו מזה"): its own gold box right above the buttons, not a sentence at the end of the grey text
+  function playNote() {
+    return IS_ANDROID ? '<p class="play-note"><b>עוד אין אותנו בגוגל פליי.</b> עד שנעלה לשם, זו הדרך היחידה להתקין את ' +
+      esc(CFG.appName) + ' בטלפון.</p>' : '';
+  }
   var INSTALL = CFG.install || { afterLessons: 1, showOnDone: true };
   // the install card: outside the installed app, after the first finished lesson, until "not now"
   function installCard(placement) {
@@ -1353,7 +1625,7 @@
     // iPhone: Safari keeps a site's data separate from the home-screen app, and can clear it after days without a visit
     if (IS_IOS) text += ' באייפון ההתקדמות נשמרת בבטחה רק במסך הבית, ומה שעשית בספארי עובר לשם לבד.';
     return '<div class="card install-card"><div class="rc-head"><span class="rc-ic">' + ICON.phone + '</span><div>' +
-      '<b>להתקין את ' + esc(CFG.appName) + ' בטלפון</b><span>' + text + '</span></div></div>' +
+      '<b>להתקין את ' + esc(CFG.appName) + ' בטלפון</b><span>' + text + '</span></div></div>' + playNote() +
       '<div class="row"><button class="btn" data-act="install" data-placement="' + placement + '">להתקנה</button>' +
       '<button class="btn text" data-act="install-hide" data-placement="' + placement + '">לא עכשיו</button></div></div>';
   }
@@ -1382,7 +1654,7 @@
       var rs = reminderCardState();
       if (rs) {
         html += '<div class="card reminder-card"><div class="rc-head"><span class="rc-ic">' + ICON.bell + '</span><div>' +
-          '<b>תזכורת יומית בערב</b><span>' + (rs === 'install'
+          '<b>' + (IS_NATIVE ? 'תזכורת בבוקר ואחר הצהריים' : 'תזכורת יומית בערב') + '</b><span>' + (rs === 'install'
             ? 'באייפון תזכורות עובדות רק מהאפליקציה המותקנת במסך הבית.'
             : 'הודעה קצרה רק בימים שעוד לא עשית שיעור. אפשר לכבות בפרופיל.') + '</span></div></div>' +
           '<div class="row"><button class="btn" data-act="' + (rs === 'install' ? 'install' : 'reminder-on') + '" data-from="home" data-placement="home">' +
@@ -1429,8 +1701,12 @@
       // 0.23: with an empty battery a lesson can't start today, but practice keeps the streak too, so say that
       var noLesson = enOn() && !enCanStart() && !(S.inProgress && BY_ID[S.inProgress.lessonId]) && doneCount();
       html += '<p class="nudge warn">' + ICON.flame + '<span>הרצף של ' + plural(st, 'יום אחד', 'ימים') +
-        (noLesson ? ' מחכה לך. הסוללה ריקה, אבל כמה דקות תרגול שומרות עליו' : ' מחכה לשיעור של היום') +
+        (noLesson ? (enPracticeReady() ? ' מחכה לך. הסוללה ריקה, אבל תרגול קצר שומר עליו ומחזיר פס' : ' מחכה לך. הסוללה ריקה, אבל כמה דקות תרגול שומרות עליו') : ' מחכה לשיעור של היום') +
         (tx > 1 ? ', ששווה ' + timesText(tx) + ' נקודות.' : '.') + '</span></p>';
+    } else if (cur && firstDayGoal() && doneCount() > 0) {
+      // 0.45: on the first day the goal is lessons
+      var fg = firstDayGoal(), fl = fg - doneCount();
+      if (fl > 0) html += '<p class="nudge">' + ICON.target + '<span>' + (fl === 1 ? 'עוד שיעור אחד' : 'עוד ' + fl + ' שיעורים') + ' ליעד של היום הראשון (' + fg + ' שיעורים).</span></p>';
     } else if (cur && today > 0 && today < S.goalXp) {
       html += '<p class="nudge">' + ICON.target + '<span>עוד ' + fmt(S.goalXp - today) + ' נקודות ליעד היומי.</span></p>';
     }
@@ -1442,13 +1718,14 @@
         '<h2>' + esc(u.title) + '</h2><span class="meta">' + done + ' מתוך ' + u.vis.length + ' שיעורים</span>' +
         '<span class="ubar"><i style="width:' + (done || (cur && cur.unit === u) ? fillPct(done / u.vis.length) : 0) + '%"></i></span></span>' +
         '<span class="art' + (img ? ' pic' : '') + '">' + (img ? '<img src="' + esc(img) + '" alt="">' : u.n) + '</span></button>' +
-        '<div class="path">';
+        skipChip(u) + '<div class="path">';
       u.vis.forEach(function (l, i) {
         var state = isDone(l.id) ? 'done' : (cur && cur.id === l.id ? 'current' : allOpen() || JUMP === l.id ? 'open' : 'locked');
         var dx = Math.round(Math.sin(i * 1.1) * 70);
         var icon = state === 'done' ? ICON.check : state === 'current' ? ICON.star : state === 'open' ? ICON.play : ICON.lock;
         var tip = S.inProgress && S.inProgress.lessonId === l.id ? 'להמשיך' : !enCanStart() ? batteryIcon(0, enMax()) + enTimer('next') : doneCount() ? 'המשך כאן' : 'מתחילים';
-        html += '<div class="node-wrap ' + state + (state === 'current' && fresh ? ' first' : '') + '" style="--dx:' + dx + 'px">' +
+        var jm = mapAnim(l, state);
+        html += '<div class="node-wrap ' + state + (state === 'current' && fresh ? ' first' : '') + (jm ? ' ' + jm.cls : '') + '" style="--dx:' + dx + 'px' + (jm ? ';--k:' + jm.k : '') + '">' +
           (state === 'current' ? '<div class="start-tip' + (tip.indexOf('etimer') >= 0 ? ' wait' : '') + '">' + tip + '</div>' : '') +
           '<button class="node ' + state + '" data-act="preview" data-id="' + esc(l.id) + '" aria-label="' + esc(l.title) + '">' + icon + '</button>' +
           '<div class="node-label">' + esc(l.title) + '</div></div>';
@@ -1463,16 +1740,56 @@
   }
 
   // ---------- Sheets ----------
+  // 0.44 (Jonathan, 28.11: "יש מלא מסכים שגוללים והמסך מאחורה נגלל"): while a sheet is open the page behind it never
+  // scrolls. The page itself is locked (html.sheet-lock), and on iPhone, where a drag that reaches the sheet's top or
+  // bottom (or starts on the dimmed part) still moves the page, that drag is stopped here. Inside the sheet it scrolls.
+  function sheetLock(on) { document.documentElement.classList.toggle('sheet-lock', !!on); }
+  var shTouch = null;
+  function sheetTouchStart(e) { shTouch = sheetOpen && e.touches && e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }
+  function sheetTouchMove(e) {
+    if (!sheetOpen || !shTouch || !e.cancelable || !e.touches || e.touches.length !== 1) return;
+    var t = e.target, x = e.touches[0].clientX, y = e.touches[0].clientY, dx = x - shTouch.x, dy = y - shTouch.y;
+    shTouch.x = x; shTouch.y = y;
+    var box = t && t.closest ? t.closest('#sheet .sheet') : null;
+    if (!box) { e.preventDefault(); return; } // the dimmed part: nothing behind it moves
+    if (Math.abs(dx) > Math.abs(dy) || t.closest('textarea, input[type="range"]')) return; // sideways chips, a text box
+    // the nearest box that scrolls up or down, up to the sheet itself: it may move only while it has room in that direction
+    for (var el = t; el && el.nodeType === 1; el = el.parentNode) {
+      var oy = getComputedStyle(el).overflowY;
+      if ((oy === 'auto' || oy === 'scroll') && el.scrollHeight > el.clientHeight + 1) {
+        if (dy > 0 && el.scrollTop > 0) return;
+        if (dy < 0 && el.scrollTop + el.clientHeight < el.scrollHeight - 1) return;
+      }
+      if (el === box) break;
+    }
+    e.preventDefault();
+  }
+  // back from another app with a sheet open: an iPhone can come back with the sheet's scrolling asleep, so the first drags
+  // went to the page behind (Jonathan, in the pikadon tool). The lock is set again and the sheet's scrolling restarted.
+  function sheetWake() {
+    if (!sheetOpen) return;
+    sheetLock(true);
+    var sh = document.querySelector('#sheet .sheet');
+    if (!sh) return;
+    var y = sh.scrollTop;
+    sh.style.overflowY = 'hidden';
+    void sh.offsetHeight;
+    sh.style.overflowY = '';
+    sh.scrollTop = y;
+  }
   // skin: a color id draws the whole sheet in that color (a new or locked color, 0.12)
   function openSheet(inner, cls, skin) {
     if (tour) tourEnd('sheet');
     closeSheet(true);
+    toolOther = {}; toolFocus = null; // every tool opens with only the boxes its numbers need
     var wrap = document.createElement('div');
     wrap.id = 'sheet';
     wrap.innerHTML = '<div class="scrim" data-act="close-sheet"></div><div class="sheet gutter' + (cls ? ' ' + cls : '') + '"' +
       (SKIN_IDS.indexOf(skin) >= 0 ? ' data-skin="' + skin + '"' : '') + ' role="dialog" aria-modal="true">' + inner + '</div>';
     document.body.appendChild(wrap);
     sheetOpen = true;
+    sheetLock(true);
+    sheetOpened(inner);
     if (topIsSheet) histReplace({ view: view, sheet: true }); else histEnter({ view: view, sheet: true });
     // not the color preview's look-alike button, and never a partner's link
     var btn = Array.prototype.filter.call(wrap.querySelectorAll('button.btn, a.btn'), function (b) { return !b.closest('.offer'); })[0];
@@ -1484,6 +1801,8 @@
     if (s) s.remove();
     var was = sheetOpen;
     sheetOpen = false;
+    sheetLock(false);
+    if (was) sheetClosed();
     if (was && !keepEntry && topIsSheet) { topIsSheet = false; histBack(1); }
     // 0.28: a screen whose walkthrough waited for this popup gets it now
     if (was && !tour) tourAfterRender();
@@ -1507,7 +1826,8 @@
         '<h3>' + esc(l.title) + '</h3>' +
         '<p class="lead">' + esc(l.what) + '</p>' +
         '<p class="lock-note">' + ICON.lock + '<span>נפתח אחרי "' + esc(cur ? cur.title : '') + '".</span></p>' +
-        '<button class="btn ghost" data-act="close-sheet">הבנתי</button>');
+        (skipReady(l.unit) ? '<button class="btn gold skip-btn" data-act="skip-unit" data-id="' + esc(l.unit.id) + '" data-from="locked_lesson">' + ICON.ff + 'כבר יודעים? מבחן קפיצה ליחידה ' + l.unit.n + '</button>' +
+          '<button class="btn text" data-act="close-sheet">הבנתי</button>' : '<button class="btn ghost" data-act="close-sheet">הבנתי</button>'));
       return;
     }
     var replay = isDone(l.id), rec = S.lessons[l.id], bx = streakTimes(streakIfLearnToday());
@@ -1517,8 +1837,8 @@
         '<button class="btn ghost" data-act="restart" data-id="' + esc(l.id) + '">להתחיל מההתחלה</button>'
       : !enCanStart()
         ? '<div class="card tight energy-next">' + batteryIcon(0, enMax()) + '<span>הסוללה ריקה. השיעור נפתח בעוד</span>' + enTimer('next') + '</div>' + enMeanwhile('preview')
-        : '<button class="btn' + (replay ? ' gold' : '') + '" data-act="start" data-id="' + esc(l.id) + '">' + (replay ? 'לעשות שוב' : 'התחל שיעור') + '</button>';
-    var enChip = !enOn() ? '' : enFree() ? '<span class="chip">' + batteryIcon(1, 1, true) + 'בלי סוללה ' + (EN.freeFirstDay && S.firstDay === dayKey() ? 'היום' : 'בינתיים') + '</span>'
+        : '<button class="btn' + (replay ? ' gold' : '') + '" data-act="start" data-id="' + esc(l.id) + '">' + (replay ? (rec && rec.skipped ? 'ללמוד את השיעור' : 'לעשות שוב') : 'התחל שיעור') + '</button>';
+    var enChip = !enOn() || enHidden() ? '' : enFree() ? '<span class="chip">' + batteryIcon(1, 1, true) + 'בלי סוללה ' + (EN.freeFirstDay && S.firstDay === dayKey() ? 'היום' : 'בינתיים') + '</span>'
       : ip || !enNow() ? '' : '<span class="chip">' + batteryIcon(1, 1) + 'צורך פס אחד (יש לך ' + enNow() + ')</span>';
     openSheet('<div class="eyebrow">יחידה ' + l.unit.n + ' · שיעור ' + l.n + '</div>' +
       '<h3>' + esc(l.title) + '</h3>' +
@@ -1527,7 +1847,7 @@
       '<span class="chip">' + l.vQuestions.filter(scored).length + ' שאלות</span>' +
       // 0.29: before the first finished lesson the card speaks only of the lesson; points and the battery are met inside it
       (doneCount() ? '<span class="chip pts">' + ICON.coin + 'עד ' + Math.round(maxLessonPoints(l) * bx) + ' נקודות</span>' : '') +
-      (rec && rec.done ? '<span class="chip ok">' + ICON.check + 'השיא שלך: ' + (Number(rec.best) || 0) + '% נכונות</span>' : '') + (doneCount() ? enChip : '') + '</div>' +
+      (rec && rec.done ? '<span class="chip ok">' + ICON.check + (rec.skipped ? 'נפתח במבחן קפיצה' : 'השיא שלך: ' + (Number(rec.best) || 0) + '% נכונות') + '</span>' : '') + (doneCount() ? enChip : '') + '</div>' +
       main +
       (replay ? '<button class="btn text" data-act="notes" data-id="' + esc(l.id) + '">לקרוא שוב את ההסברים</button>' : ''), 'tall');
   }
@@ -1542,7 +1862,8 @@
         '<span class="dot">' + (st === 'done' ? ICON.check : st === 'current' ? ICON.star : st === 'open' ? ICON.play : ICON.lock) + '</span>' +
         '<span class="t"><b>' + esc(l.title) + '</b><span>' + esc(l.what) + '</span></span>' + ICON.chevron + '</button></li>';
     }).join('');
-    openSheet('<div class="eyebrow">יחידה ' + u.n + '</div><h3>' + esc(u.title) + '</h3><ul class="lesson-list">' + rows + '</ul>' + compareCard(u), 'tall');
+    var sk = skipReady(u) ? '<button class="btn ghost skip-btn" data-act="skip-unit" data-id="' + esc(u.id) + '" data-from="unit_sheet">' + ICON.ff + 'כבר יודעים את היחידה? מבחן קפיצה</button>' : '';
+    openSheet('<div class="eyebrow">יחידה ' + u.n + '</div><h3>' + esc(u.title) + '</h3><ul class="lesson-list">' + rows + '</ul>' + sk + compareCard(u), 'tall');
   }
 
   function explainSheet(what) {
@@ -1772,7 +2093,8 @@
     var C = CFG.partner && CFG.partner.profile;
     if (!C) return null;
     var ls = (C.orLessons || []).map(function (id) { return BY_ID[id]; }).filter(shown);
-    var open = S.xp >= (C.minXp || 0) || ls.some(function (l) { return isDone(l.id); });
+    // 0.37.1: a team device (Jonathan 19.11: "לחשבון אדמין הכל פתוח") sees the offers without the points
+    var open = S.team || S.xp >= (C.minXp || 0) || ls.some(function (l) { return isDone(l.id); });
     return { open: open, lessons: ls, toGo: Math.max(0, (C.minXp || 0) - S.xp), level: levelIndex(C.minXp || 0) + 1 };
   }
   function accountCard() {
@@ -1819,10 +2141,18 @@
     if (!t) return '';
     if (teaserSeen[l.id] !== s) { teaserSeen[l.id] = s; track('partner_teaser_viewed', { lesson_id: l.id, place: 'done_teaser', partners: t.ps.length, lessons_done: doneCount() }); }
     var names = t.ps.map(function (p) { return p.name; });
-    var who = names.length > 1 ? names.slice(0, -1).join(', ') + ' ו' + names[names.length - 1] : names[0];
-    return '<div class="card done-teaser"><div class="eyebrow">' + esc(t.C.eyebrow || CFG.partner.doneEyebrow) + '</div>' +
-      '<b>' + esc(t.C.title) + '</b><p>' + fillIn(t.C.text, { partners: who }) + '</p>' +
-      '<button class="btn ghost" data-act="teaser" data-id="' + esc(l.id) + '">' + ICON.coins + '<span>' + esc(t.C.cta) + '</span></button></div>';
+    var who = heAnd(names);
+    // 0.45: the highest benefit in big type, three short lines and a full button (11 saw the old card, 2 tapped it)
+    var max = 0;
+    t.ps.forEach(function (p) { var v = +String(p.offer.bonus || '').replace(/[^0-9]/g, ''); if (v > max) max = v; });
+    var big = t.C.big && max ? '<div class="dt-big"><span class="dt-sum">' + fillIn(t.C.big, { max: fmt(max) + ' ₪' }) + '</span>' +
+      (t.C.bigNote ? '<span class="dt-note">' + esc(t.C.bigNote) + '</span>' : '') + '</div>' : '';
+    var pts = (t.C.points || []).length
+      ? '<ul class="dt-points">' + t.C.points.map(function (x) { return '<li>' + ICON.check + '<span>' + fillIn(x, { partners: who }) + '</span></li>'; }).join('') + '</ul>'
+      : '<p>' + fillIn(t.C.text, { partners: who }) + '</p>';
+    return '<div class="card done-teaser' + (big ? ' has-big' : '') + '"><div class="eyebrow">' + esc(t.C.eyebrow || CFG.partner.doneEyebrow) + '</div>' +
+      '<b>' + esc(t.C.title) + '</b>' + big + pts +
+      '<button class="btn' + (big ? '' : ' ghost') + '" data-act="teaser" data-id="' + esc(l.id) + '">' + ICON.coins + '<span>' + esc(t.C.cta) + '</span></button></div>';
   }
   function teaserSheet(id) {
     var l = BY_ID[id], t = teaserInfo(l), P = CFG.partner;
@@ -1849,6 +2179,12 @@
   }
 
   // "who we are and how we earn" (config.about): from the bottom of the path, the profile and "important to know"
+  // "א, ב וג": Hebrew "and" sticks to the word, with a hyphen before a Latin name or a number ("ו-IBI")
+  function heAnd(names) {
+    if (names.length < 2) return names.join('');
+    var last = String(names[names.length - 1]);
+    return names.slice(0, -1).join(', ') + (/^[^\u0590-\u05FF]/.test(last) ? ' ו-\u2060' : ' ו') + last;
+  }
   function fillIn(tpl, vars) { return esc(tpl || '').replace(/\{(\w+)\}/g, function (m, k) { return k in vars ? esc(vars[k]) : m; }); }
   function aboutSheet(from) {
     var a = CFG.about;
@@ -1864,7 +2200,7 @@
     var earn = !live.length ? esc(a.earnNow)
       : live.length === 1 ? fillIn(live[0].about || a.earnPartner, { partner: names[0] })
       : a.earnReferrals && live.every(function (p) { return p.friendReferral && !p.contractSigned; })
-        ? fillIn(a.earnReferrals, { partners: names.slice(0, -1).join(', ') + ' ו' + names[names.length - 1] })
+        ? fillIn(a.earnReferrals, { partners: heAnd(names) })
       : fillIn(a.earnPartners || a.earnPartner, { partners: names.join(', '), partner: names.join(', ') });
     var wa = waNumber();
     openSheet('<h3>' + esc(a.title) + '</h3>' +
@@ -1926,8 +2262,12 @@
   // there progress is lost once the app closes, and neither the home-screen icon nor reminders work. A line on home and
   // the ask after a lesson open the same address in the phone's browser, with the progress (#x= / ?x=, taken in by boot).
   var IAB_NAME = { instagram: 'אינסטגרם', facebook: 'פייסבוק', tiktok: 'טיקטוק' }[IN_APP] || 'אפליקציה אחרת';
-  var inAppBarSeen = false, hiddenAt = 0, META_IAB = IN_APP === 'instagram' || IN_APP === 'facebook';
-  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') hiddenAt = Date.now(); });
+  // 0.40: wentOutAt is this part's own mark. It used to share the name hiddenAt with the app's away clock (further
+  // down), which is cleared when the page shows again, so someone who did move to Safari and later came back to
+  // Instagram was recorded as "stayed" (and, after a tap on the line, got the steps by hand).
+  var inAppBarSeen = false, wentOutAt = 0, META_IAB = IN_APP === 'instagram' || IN_APP === 'facebook';
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') wentOutAt = Date.now(); });
+  window.addEventListener('pagehide', function () { wentOutAt = Date.now(); });
   function inAppBar() {
     if (!IN_APP_BROWSER || IS_NATIVE || IN_FRAME) return '';
     if (!inAppBarSeen) { inAppBarSeen = true; track('inapp_prompt_shown', { placement: 'home', in_app: IN_APP, lessons_done: doneCount() }); }
@@ -1941,6 +2281,9 @@
     u.hash = ''; u.searchParams.delete('x'); u.searchParams.set('source', 'inapp_exit');
     var code = S.onboarded && hasProgress() ? exportCode() : '';
     if (code) { if (inQuery) u.searchParams.set('x', code); else u.hash = 'x=' + code; }
+    // 0.40 (the fault check of 21.11: 3 of 28 new people were counted twice, once inside Instagram and once in the
+    // browser): the anonymous id goes along, so the browser continues as the same person (see adoptUid)
+    if (S.share && /^[0-9a-f]{24}$/.test(S.uid)) u.searchParams.set('pu', S.uid);
     return u.href;
   }
   function openInBrowser(from) {
@@ -1959,7 +2302,7 @@
     // still here a moment later (the app blocked it, or an older phone): the steps by hand. The address already carries
     // the progress (carryProgress), so "open in the browser" from the app's menu brings it along too.
     setTimeout(function () {
-      var stayed = hiddenAt < t0 && document.visibilityState === 'visible';
+      var stayed = wentOutAt < t0 && document.visibilityState === 'visible';
       if (from === 'auto') { if (stayed) track('inapp_auto_stayed', { in_app: IN_APP }); return; } // the line on home stays
       if (stayed && !sheetOpen) { track('inapp_open_steps', { from: from, in_app: IN_APP }); pointerSheet(); }
     }, (IS_ANDROID && META_IAB) || IS_IOS ? 1500 : 0);
@@ -2338,6 +2681,16 @@
   function step() { return session.steps[session.idx]; }
 
   var startFrom = null; // where a lesson was started from, when it was not the path (0.10: 'tool_locked')
+  // 0.42: what the path animates the next time it is drawn: the lessons just finished (or opened by a skip test) turn
+  // gold one after the other, then the lesson that opened unlocks. xpFrom: the points before, for the top bar count-up.
+  var justMap = null, xpFrom = null;
+  function mapAnim(l, state) {
+    if (!justMap || view !== 'home') return null;
+    var k = justMap.done.indexOf(l.id);
+    if (k >= 0 && state === 'done') return { cls: 'just-done' + (justMap.fromLock ? ' from-lock' : ''), k: Math.min(k, 8) };
+    if (l.id === justMap.next && state === 'current') return { cls: 'just-open', k: Math.min(justMap.done.length, 9) };
+    return null;
+  }
   function startLesson(id, restart) {
     var l = BY_ID[id];
     if (!shown(l)) return;
@@ -2356,6 +2709,7 @@
     // 0.14: a new lesson needs a bar in the battery (the lesson in progress never does, restarted or not)
     if (!(S.inProgress && S.inProgress.lessonId === id) && !enCanStart()) { energyEmptySheet(startFrom || 'lesson', id); return; }
     var steps = lessonSteps(l);
+    justMap = null;
     // one review question from an earlier finished lesson, for spaced repetition
     var pool = [];
     LESSONS.forEach(function (x) {
@@ -2367,11 +2721,15 @@
     }
     session = newSession('lesson', l, steps);
     cameIn(l);
-    track('lesson_started', { lesson_id: l.id, unit_id: l.unit.id, lesson_title: l.title, replay: isDone(l.id), restart: !!restart, from: startFrom });
+    if (SESS) SESS.lessons++;
+    track('lesson_started', { lesson_id: l.id, unit_id: l.unit.id, lesson_title: l.title, replay: isDone(l.id), restart: !!restart, from: startFrom,
+      lesson_order: LESSONS.indexOf(l) + 1, steps: steps.length, questions: steps.filter(function (x) { return x.kind !== 'screen'; }).length,
+      first_ever: !doneCount() && !S.lessonStartedOnce, $set_once: { first_lesson_started_day: dayKey(), first_lesson_started_id: l.id } });
+    if (!S.lessonStartedOnce) { S.lessonStartedOnce = true; save(); }
     setView('lesson');
   }
 
-  function startPractice(onlyMistakes) {
+  function startPractice(onlyMistakes, from) {
     var pool = [];
     LESSONS.forEach(function (l) {
       if (isDone(l.id)) l.vQuestions.forEach(function (q) { if (scored(q) && (!onlyMistakes || S.mistakes[q.id] > 0)) pool.push(q); });
@@ -2380,7 +2738,9 @@
     pool = shuffle(pool).sort(function (a, b) { return (S.mistakes[b.id] || 0) - (S.mistakes[a.id] || 0); });
     var steps = shuffle(pool.slice(0, CFG.practiceSize)).map(function (q) { return buildQuestionStep(q, { review: true }); });
     session = newSession('practice', null, steps);
-    track('practice_started', { mistakes_only: !!onlyMistakes, questions: steps.length });
+    // 0.39: from = where it was started (energy_home / energy_empty / energy_sheet / energy_done / preview), bar_ready = this practice can give a bar back
+    if (SESS) SESS.practice++;
+    track('practice_started', { mistakes_only: !!onlyMistakes, questions: steps.length, from: from || null, bar_ready: enPracticeReady() && steps.length >= enPracticeMin() });
     setView('lesson');
   }
 
@@ -2398,6 +2758,81 @@
     setView('lesson');
   }
 
+  // ---------- 0.42: the skip test ("אני כבר יודע את זה") ----------
+  // Jonathan's playtest (24.11): "אם מישהו יודע חלק מהנושאים ואין לו כוח לטפס את כל השלבים". Like Duolingo's jump test:
+  // 6 real questions from the unit's lessons (one lesson after another, so the whole unit is asked about); 5 right
+  // marks every lesson of the unit as done (skipped: true), so the path goes on after it. A second mistake ends the
+  // test there. Failing costs nothing (no battery bar, no lost points) and the test can be taken again.
+  var SKIP = { questions: 6, need: 5 };
+  function unitById(uid) { return UNITS.filter(function (x) { return String(x.id) === String(uid); })[0] || null; }
+  function unitLeft(u) { return u ? u.vis.filter(function (l) { return !isDone(l.id); }) : []; }
+  function skipPool(u) {
+    // multiple choice before true/false (a coin toss passes too many of those), each lesson's questions shuffled
+    var per = u.vis.map(function (l) {
+      var qs = shuffle(l.vQuestions.filter(reviewable));
+      return qs.filter(function (q) { return q.type !== 'trueFalse'; }).concat(qs.filter(function (q) { return q.type === 'trueFalse'; }));
+    });
+    // undone lessons first, so the questions are about what the test opens
+    var order = u.vis.map(function (l, i) { return i; }).sort(function (a, b) { return (isDone(u.vis[a].id) ? 1 : 0) - (isDone(u.vis[b].id) ? 1 : 0); });
+    var out = [];
+    for (var round = 0; out.length < SKIP.questions && round < 8; round++) {
+      order.forEach(function (i) { if (out.length < SKIP.questions && per[i][round]) out.push(per[i][round]); });
+    }
+    return out;
+  }
+  function skipReady(u) { return !!u && unitLeft(u).length > 0 && skipPool(u).length >= 4; }
+  // the small button under a unit's banner. Not on the unit of a new person's first lesson: that first screen keeps one
+  // button (0.29), and someone who already knows it finds the test on the locked lessons' cards
+  function skipChip(u) {
+    if (!skipReady(u)) return '';
+    var cur = currentLesson();
+    if (!doneCount() && cur && cur.unit === u) return '';
+    return '<button class="unit-skip" data-act="skip-unit" data-id="' + esc(u.id) + '" data-from="path">' + ICON.ff + '<span>כבר יודעים את זה? מבחן קפיצה</span></button>';
+  }
+  function skipSheet(uid, from) {
+    var u = unitById(uid);
+    if (!skipReady(u)) return;
+    var left = unitLeft(u), n = skipPool(u).length, need = Math.min(SKIP.need, n - 1);
+    track('skip_test_offered', { unit_id: u.id, unit_n: u.n, from: from || null, lessons_left: left.length, lessons_done: doneCount() });
+    openSheet('<div class="skip-hero">' + ICON.ff + '</div>' +
+      '<div class="eyebrow center">יחידה ' + u.n + ' · ' + esc(u.title) + '</div>' +
+      '<h3 class="center">כבר יודעים את זה?</h3>' +
+      '<p class="lead center">' + n + ' שאלות מכל היחידה. ' + need + ' נכונות פותחות את ' +
+        (left.length === 1 ? 'השיעור שנשאר' : 'כל ' + left.length + ' השיעורים') + ' בבת אחת, בלי לטפס שלב אחרי שלב.</p>' +
+      '<div class="chips center"><span class="chip">' + ICON.clock + 'כ-2 דקות</span><span class="chip">' + ICON.heart + 'מותרת טעות ' + (n - need === 1 ? 'אחת' : n - need) + '</span>' +
+        (enOn() && !enHidden() ? '<span class="chip">' + batteryIcon(1, 1, true) + 'בלי סוללה</span>' : '') + '</div>' +
+      '<p class="fine center">לא עברתם? אין עונש. ממשיכים רגיל, ואפשר לנסות שוב.</p>' +
+      '<button class="btn gold" data-act="skip-start" data-id="' + esc(u.id) + '" data-from="' + esc(from || '') + '">' + ICON.play + 'להתחיל מבחן</button>' +
+      '<button class="btn text" data-act="close-sheet">לא עכשיו</button>', 'skip-sheet');
+  }
+  function startSkip(uid, from) {
+    var u = unitById(uid);
+    if (!skipReady(u)) return;
+    var qs = skipPool(u);
+    var steps = shuffle(qs).map(function (q) { return buildQuestionStep(q); });
+    session = newSession('skip', null, steps);
+    session.unit = u;
+    session.need = Math.min(SKIP.need, steps.length - 1);
+    session.allowed = steps.length - session.need; // mistakes allowed; one more ends the test
+    session.from = from || null;
+    justMap = null;
+    if (onStartScreen()) { startEnded = true; track('start_screen_tapped', { seconds: startSecs(), taps: startTaps, from: 'skip_test', screen: startScreenName() }); }
+    if (!S.onboarded) { // a new person whose first step is the test (the lesson player needs onboarded, like cameIn)
+      S.onboarded = true; save();
+      track('onboarding_done', { flow: HOME_FIRST ? 'home_first' : 'lesson_first', from: 'skip_test', go: GO, goal_xp: S.goalXp, goal_default: true, start_unit_id: S.startUnit, first_lesson_id: null, $set: { goal_xp: S.goalXp } });
+    }
+    if (SESS) SESS.practice++;
+    track('skip_test_started', { unit_id: u.id, unit_n: u.n, from: session.from, questions: steps.length, need: session.need,
+      lessons_left: unitLeft(u).length, lessons_done: doneCount(), first_ever: !doneCount() });
+    setView('lesson');
+  }
+  // the lives left in a skip test, drawn where the combo is in a lesson
+  function skipLives() {
+    var left = Math.max(0, session.allowed + 1 - (session.wrong || 0)), out = '', st = step(), lost = st && st.justChecked && !st.right ? left : -1;
+    for (var i = 0; i < session.allowed + 1; i++) out += '<i class="' + (i < left ? 'on' : i === lost ? 'lost' : '') + '">' + ICON.heart + '</i>';
+    return '<span class="lives" aria-label="' + left + ' ניסיונות נשארו">' + out + '</span>';
+  }
+
   // a resumed lesson says where it picks up, so answers from an earlier visit are not a surprise
   function resumeToast(answered, ago, savedAt) {
     var d = new Date(savedAt), when = ago === 1 ? ' מאתמול' : ago > 1 ? ' ב-' + d.getDate() + '.' + (d.getMonth() + 1) : '';
@@ -2410,6 +2845,7 @@
   function clockStart() { if (session && !session.tick) session.tick = Date.now(); }
   function clockStop() { if (session && session.tick) { session.activeMs += Date.now() - session.tick; session.tick = null; } }
   function elapsed() { return session ? session.activeMs + (session.tick ? Date.now() - session.tick : 0) : 0; }
+  function answerSec() { return session && session.stepAt != null ? Math.round((elapsed() - session.stepAt) / 10) / 100 : null; }
 
   // the open lesson is saved after every step, so the app reopens exactly there
   function snapshot() {
@@ -2482,8 +2918,9 @@
     return '<div class="player-top gutter">' +
       '<button class="icon-btn" data-act="quit" aria-label="יציאה">' + ICON.x + '</button>' +
       '<button class="icon-btn" data-act="back" aria-label="אחורה"' + (session.idx === 0 ? ' disabled' : '') + '>' + ICON.back + '</button>' +
-      '<div class="progress' + (session.combo >= 3 ? ' hot' : '') + '" role="progressbar" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + fillPct(session.idx / stepCount()) + '%"></i></div>' +
-      '<div class="combo">' + (session.combo >= 3 ? ICON.flame + session.combo : '') + '</div></div>';
+      '<div class="progress' + (session.combo >= 3 ? ' hot' : '') + '" role="progressbar" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100"><i data-w="' + fillPct(session.idx / stepCount()) + '" style="width:' +
+        (session.barW != null ? session.barW : fillPct(session.idx / stepCount())) + '%"></i></div>' +
+      (session.mode === 'skip' ? skipLives() : '<div class="combo">' + (session.combo >= 3 ? ICON.flame + session.combo : '') + '</div>') + '</div>';
   }
 
   function unitOfStep(st) {
@@ -2508,38 +2945,64 @@
     return s.example ? '<div class="example"><span class="eyebrow">' + esc(s.exampleLabel || 'דוגמה') + '</span><p>' + gl(s.example, seen) + '</p></div>' : '';
   }
 
+  // 0.42: a new step slides in from the side the last one left to (a tap on "המשך" = forward, from the left in RTL; "אחורה"
+  // = from the right; a swipe = against the swipe). Only when the step changes, not on every tap inside it.
+  function stepEnter() {
+    if (session.shownIdx === session.idx) return '';
+    var back = session.shownIdx != null && session.idx < session.shownIdx;
+    return ' in-' + (session.swipeSide || (back ? 'r' : 'l'));
+  }
   function renderPlayer() {
     var st = step();
-    var cls = 'player u' + unitOfStep(st);
-    var seen = glossSeen();
+    var cls = 'player u' + unitOfStep(st) + (st.justChecked ? ' just' + (st.right ? ' got' : ' miss') : '') + (session.mode === 'skip' ? ' skip-mode' : '');
+    var seen = glossSeen(), enter = stepEnter();
     if (st.kind === 'screen') {
       var dots = '';
       for (var i = 0; i < st.of; i++) dots += '<i class="' + (i === st.n ? 'on' : '') + '"></i>';
       return '<div class="' + cls + '">' + playerTop() +
-        '<div class="stage gutter">' +
+        '<div class="stage gutter' + enter + '">' +
           '<div class="kicker">' + esc(session.lesson.title) + ' · הסבר ' + (st.n + 1) + ' מתוך ' + st.of + '</div>' +
           '<article class="explain-card' + (st.s.type === 'calculator' ? ' calc-screen' : '') + (st.s.pic ? ' has-pic' : '') + '">' + picHtml(st.s) + '<h2>' + esc(st.s.title) + '</h2>' + screenText(st.s, seen) +
             (st.s.type === 'calculator' ? calcWidget('lesson') : screenBox(st.s, seen)) +
           '</article>' +
-          '<div class="dots" aria-hidden="true">' + dots + '</div>' +
+          '<div class="dots" aria-hidden="true">' + dots + '</div>' + swipeHint() +
           legalLine(false) +
         '</div>' +
         '<div class="player-foot gutter"><button class="btn" data-act="next">' + (st.n + 1 === st.of && !session.lesson.flow ? 'לשאלות' : 'המשך') + '</button></div></div>';
     }
     return '<div class="' + cls + ' qt' + (session.idx % 4) + '">' + playerTop() +
-      '<div class="stage gutter">' + questionHead(st, seen) + questionBody(st) + legalLine(true) + '</div>' + questionFoot(st) + '</div>';
+      '<div class="stage gutter' + enter + '">' + questionHead(st, seen) + questionBody(st) + legalLine(true) + '</div>' + questionFoot(st) + '</div>';
   }
 
   function afterPlayerRender() {
     snapshot();
+    // 0.42: the bar moves from its last width (a new element each render, so the CSS transition needs this nudge)
+    var bar = root.querySelector('.player-top .progress > i');
+    if (bar) {
+      var w = bar.getAttribute('data-w');
+      if (String(session.barW) !== w) { void bar.offsetWidth; bar.style.width = w + '%'; }
+      session.barW = +w;
+    }
+    session.shownIdx = session.idx;
+    session.swipeSide = null;
+    var stj = step();
+    if (stj && stj.justChecked) stj.justChecked = false;
     if (session.trackedIdx !== session.idx) {
       session.trackedIdx = session.idx;
       var st = step();
+      // 0.41: prev_sec = the time on the step before this one (a card's reading time; a question's thinking time)
+      var stepNow = elapsed(), prevSec = session.stepAt != null ? Math.round((stepNow - session.stepAt) / 1000) : null;
+      session.stepAt = stepNow;
       track('step_viewed', {
         mode: session.mode, lesson_id: session.lesson ? session.lesson.id : null,
         step_index: session.idx, step_count: stepCount(), step_kind: st.kind === 'screen' ? 'screen' : 'question',
-        question_id: st.q ? st.q.id : null
+        question_id: st.q ? st.q.id : null,
+        screen_id: st.kind === 'screen' && st.s ? (st.s.id || null) : null, screen_type: st.kind === 'screen' && st.s ? (st.s.type || 'card') : null,
+        retry: !!st.retry, review: !!st.review, prev_sec: prevSec, lesson_sec: Math.round(stepNow / 1000),
+        via: session.idx > 0 ? (session.via || 'button') : null, // 0.42: how this step was reached (button / swipe / key / back)
+        pct: stepCount() ? Math.round(100 * session.idx / stepCount()) : null
       });
+      session.via = null;
       if (st.kind === 'screen' && st.s.type === 'calculator') track('calculator_opened', { from: 'lesson', lesson_id: session.lesson ? session.lesson.id : null, has_estimate: !!(S.calc && S.calc.type) });
     }
     clockStart();
@@ -2549,6 +3012,7 @@
   function questionHead(st, seen) {
     var q = st.q;
     var label = session.mode === 'repair' ? 'הצלת רצף · ' + (session.idx + 1) + ' מתוך ' + stepCount()
+      : session.mode === 'skip' ? 'מבחן קפיצה · ' + (session.idx + 1) + ' מתוך ' + stepCount()
       : q.guess ? 'ניחוש · אין כאן טעויות'
       : st.retry ? 'עוד ניסיון'
       : q.label && !st.review ? esc(q.label)
@@ -2610,7 +3074,7 @@
         if (oi === q.correctIndex) c += ' right';
         else if (oi === st.sel) c += q.guess ? ' sel' : ' wrong'; // a guess is never marked wrong
       } else if (oi === st.sel) c += ' sel';
-      return '<button class="' + c + '" data-act="pick" data-i="' + oi + '"' + (st.checked ? ' disabled' : '') + '>' +
+      return '<button class="' + c + '" data-act="pick" data-i="' + oi + '" style="--i:' + pos + '"' + (st.checked ? ' disabled' : '') + '>' +
         (tf ? '' : '<span class="key">' + HEB_LETTERS[pos] + '</span>') + '<span>' + esc(q.options[oi]) + '</span></button>';
     }).join('');
     return '<div class="options' + (tf ? ' tf' : '') + '">' + opts + '</div>';
@@ -2690,16 +3154,20 @@
   function resolve(st, right) {
     st.checked = true;
     st.right = right;
+    st.justChecked = true; // 0.42: the next render plays the answer's bounce or shake once
     if (st.q.guess) { // no points, no mistake, no combo change, not part of the lesson's accuracy
       st.gain = 0;
       track('question_answered', { mode: session.mode, lesson_id: session.lesson ? session.lesson.id : st.q.lessonId, question_id: st.q.id,
         question_type: st.q.type, correct: right, retry: false, review: false, guess: true, is_first_try: !(session.lesson && isDone(session.lesson.id)),
-        option_index: st.sel, option_pos: st.order ? st.order.indexOf(st.sel) : st.sel, option_count: st.q.options.length });
+        option_index: st.sel, option_pos: st.order ? st.order.indexOf(st.sel) : st.sel, option_count: st.q.options.length,
+        time_sec: answerSec(), step_index: session.idx });
       sfx.pair();
       save();
       return;
     }
     S.answered++;
+    if (SESS) { SESS.answers++; if (!right) SESS.wrong++; }
+    if (!right) session.wrong = (session.wrong || 0) + 1;
     if (!st.retry) {
       session.firstTry++;
       if (right) session.firstTryRight++;
@@ -2720,14 +3188,17 @@
       st.oops = oops();
       S.mistakes[st.q.id] = (S.mistakes[st.q.id] || 0) + 1;
       // a wrong answer comes back once at the end (not matching, and not in the streak rescue test)
-      if (!st.retry && st.q.type !== 'match' && session.mode !== 'repair') session.steps.push(buildQuestionStep(st.q, { retry: true }));
+      if (!st.retry && st.q.type !== 'match' && session.mode !== 'repair' && session.mode !== 'skip') session.steps.push(buildQuestionStep(st.q, { retry: true }));
       sfx.wrong();
     }
     // what was picked, so a popular wrong answer shows up in the data (positions and indexes only, no texts)
     var props = {
       mode: session.mode, lesson_id: session.lesson ? session.lesson.id : st.q.lessonId, question_id: st.q.id,
       question_type: st.q.type, correct: right, retry: st.retry, review: st.review,
-      is_first_try: !st.retry && !st.review && !(session.lesson && isDone(session.lesson.id))
+      is_first_try: !st.retry && !st.review && !(session.lesson && isDone(session.lesson.id)),
+      // 0.41: how long the answer took (active time on this question), where in the lesson, and the combo so far
+      time_sec: answerSec(), step_index: session.idx, step_count: stepCount(), combo: session.combo,
+      mistakes_before: Math.max(0, (S.mistakes[st.q.id] || 0) - (right ? 0 : 1))
     };
     if (st.q.type === 'order') {
       var fw = -1;
@@ -2796,13 +3267,15 @@
   }
 
   function next() {
+    // a skip test ends at the mistake that makes passing impossible
+    if (session.mode === 'skip' && (session.wrong || 0) > session.allowed) { session.endedEarly = session.idx + 1 < stepCount(); return finish(); }
     session.idx++;
     if (session.idx >= stepCount()) return finish();
     render();
     window.scrollTo(0, 0);
   }
   function back() {
-    if (session.idx > 0) { session.idx--; render(); window.scrollTo(0, 0); }
+    if (session.idx > 0) { session.idx--; session.via = 'back'; render(); window.scrollTo(0, 0); }
   }
 
   function finish() {
@@ -2824,11 +3297,12 @@
       s.energy = enSpend();
       var rec = S.lessons[l.id] || { done: false, best: 0, plays: 0 };
       s.firstTime = !rec.done;
-      rec.done = true; rec.plays++;
+      rec.done = true; rec.plays++; delete rec.skipped; // 0.42: learned for real after a skip test
       rec.best = Math.max(rec.best, acc);
       rec.fastest = rec.fastest ? Math.min(rec.fastest, s.time) : s.time;
       S.lessons[l.id] = rec;
       S.inProgress = null;
+      if (s.firstTime) { var nxl = currentLesson(); justMap = { done: [l.id], next: nxl ? nxl.id : null }; } // 0.42: the path shows it
       if (checksOn() && !S.checks.start && doneCount() === 1 && !Object.keys(S.checks.done).length) S.checks.start = dayKey();
       // a friend's gift: the first lesson of someone who opened the app from an invite link (before the points, so a
       // level-up on lesson 1 reports the right count)
@@ -2839,6 +3313,25 @@
         S.giftPending = false; S.giftGot = true;
         track('friend_gift_given', { held: S.daysOff, lesson_id: l.id });
         track('day_off_earned', { source: 'friend_gift', added: s.giftGiven, held: S.daysOff, at_cap: s.giftGiven < DO.friendGift });
+      }
+    }
+    if (s.mode === 'practice') { s.enBefore = enOn() && !enFree() ? enNow() : null; s.enGain = enPracticeRefill(stepCount()); }
+    if (s.mode === 'skip') {
+      s.passed = (s.wrong || 0) <= s.allowed && s.firstTryRight >= s.need;
+      s.skippedIds = [];
+      if (s.passed) {
+        unitLeft(s.unit).forEach(function (x) {
+          var r0 = S.lessons[x.id] || { done: false, best: 0, plays: 0, fastest: null };
+          r0.done = true; r0.skipped = true;
+          S.lessons[x.id] = r0;
+          s.skippedIds.push(x.id);
+        });
+        if (S.inProgress && s.skippedIds.indexOf(S.inProgress.lessonId) >= 0) S.inProgress = null;
+        s.bonus = P.lessonDone * s.skippedIds.length;
+        s.xp += s.bonus;
+        // the path shows the unit filling in, then the lesson that opened (renderPath, mapAnim)
+        var nx = currentLesson();
+        justMap = { done: s.skippedIds.slice(), next: nx ? nx.id : null, fromLock: true };
       }
     }
     if (s.mode === 'repair') {
@@ -2860,6 +3353,7 @@
       s.streakTimes = streakTimes(s.streakDays);
       if (s.streakTimes > 1) { s.streakBonus = Math.round(s.xp * (s.streakTimes - 1)); s.xp += s.streakBonus; }
     }
+    xpFrom = S.xp; // 0.42: the points in the top bar count up to the new total on the next main screen
     s.levelGrant = awardXp(s.xp);
     s.perfect = perfect;
     s.levelUp = levelIndex(S.xp) > before.i;
@@ -2871,7 +3365,11 @@
     s.goalHit = !goalBefore && todayXp() >= S.goalXp;
     s.streakUp = currentStreak() > streakBefore;
     save();
-    var props = { mode: s.mode, duration_sec: Math.round(s.time / 1000), accuracy: acc, points: s.xp, max_combo: s.maxCombo };
+    // 0.41: the streak grew today, and the daily goal was reached (both once a day at most)
+    if (s.streakUp) track('streak_extended', { streak: currentStreak(), best_streak: S.bestStreak, from_mode: s.mode, first_day: currentStreak() === 1, $set: { streak: currentStreak(), best_streak: S.bestStreak } });
+    if (s.goalHit) track('daily_goal_reached', { goal_xp: S.goalXp, today_xp: todayXp(), from_mode: s.mode });
+    var props = { mode: s.mode, duration_sec: Math.round(s.time / 1000), accuracy: acc, points: s.xp, max_combo: s.maxCombo,
+      wrong_answers: session.wrong || 0, steps: stepCount(), today_xp: todayXp() };
     if (s.mode !== 'repair' && sbTiers().length) { props.streak_times = s.streakTimes; props.streak_bonus = s.streakBonus; }
     if (s.mode === 'lesson') {
       props.lesson_id = l.id; props.unit_id = l.unit.id; props.perfect = perfect;
@@ -2880,6 +3378,11 @@
       var ntl = nextTool();
       if (toolList().length) { props.next_tool = ntl ? ntl.id : null; props.to_next_band = ntl ? pointsBand(toolPointsTo(ntl)) : null; }
       if (skinList().length) { var nsl = nextSkin(); props.next_skin = nsl ? nsl.id : null; }
+      if (SESS) SESS.done++;
+      props.lesson_order = LESSONS.indexOf(l) + 1; props.lessons_done_after = doneCount(); props.plays = (S.lessons[l.id] || {}).plays || 1;
+      props.lessons_today = lessonsToday(); props.lessons_in_session = SESS ? SESS.done : null;
+      props.$set = personNow();
+      if (s.firstTime && doneCount() === 1) props.$set_once = { first_lesson_done_day: dayKey(), first_lesson_done_id: l.id, first_lesson_done_day_n: daysBetween(S.firstDay, dayKey()) };
       track('lesson_completed', props);
       if (IS_NATIVE && s.firstTime && (doneCount() === 3 || doneCount() === 12)) {
         // the App Store's own "rate this app" question, at a good moment (iOS decides whether to show it, at most 3 a year)
@@ -2889,12 +3392,23 @@
     } else if (s.mode === 'repair') {
       props.passed = s.passed;
       track('repair_completed', props);
-    } else track('practice_completed', props);
+    } else if (s.mode === 'skip') {
+      props.unit_id = s.unit.id; props.unit_n = s.unit.n; props.from = s.from; props.passed = s.passed; props.correct = s.firstTryRight;
+      props.questions = stepCount(); props.answered = s.firstTry; props.need = s.need; props.ended_early = !!s.endedEarly;
+      props.lessons_skipped = (s.skippedIds || []).length; props.lessons_done_after = doneCount();
+      props.question_ids = s.steps.slice(0, s.firstTry).map(function (x) { return x.q.id; }).join(',');
+      if (s.passed) props.$set = personNow();
+      track(s.passed ? 'skip_test_passed' : 'skip_test_failed', props);
+    } else {
+      if (enPracticeOn()) { props.energy_gain = s.enGain || 0; props.energy_left = enFree() ? null : enNow(); }
+      track('practice_completed', props);
+    }
     nativeReminderPlan();
     socQuiet(true); // 0.31: the group boards and refer-a-friend see the new points (the first lesson registers)
-    sfx.done();
+    var lost = s.mode === 'skip' && !s.passed;
+    if (!lost) sfx.done();
     setView('done');
-    confetti(s.perfect || s.levelUp);
+    if (!lost) confetti(s.perfect || s.levelUp || s.mode === 'skip');
     countUp();
     if (s.streakUp) setTimeout(sfx.streak, 900);
     if (s.levelUp) setTimeout(function () { if (view === 'done' && !sheetOpen) levelUpSheet(s.levelGrant, s.levelFrom); }, 1500);
@@ -2948,8 +3462,58 @@
       '</div><button class="link skip" data-act="amount" data-v="skip" data-id="' + esc(l.id) + '">מעדיפים לא לענות</button></div>';
   }
 
+  // 0.42: the end of a skip test. Passed: the unit's lessons tick off one by one. Not passed: no penalty, the path as before.
+  function renderSkipDone() {
+    var s = session, u = s.unit, ids = s.skippedIds || [];
+    var html = '<div class="done-wrap gutter skip-done u' + u.id + (s.passed ? ' won' : ' lost') + '">';
+    if (s.passed) {
+      var correctPts = s.xp - s.bonus;
+      html += '<div class="done-hero"><div class="coin" dir="ltr" data-count="' + s.xp + '">+0</div>' +
+        '<h1>קפצת קדימה!</h1><p>' + (ids.length === 1 ? 'השיעור שנשאר ביחידה ' + u.n + ' סומן כגמור.' : 'כל ' + ids.length + ' השיעורים ביחידה ' + u.n + ' סומנו כגמורים.') + '</p></div>' +
+        '<div class="tiles">' +
+          '<div class="tile xp"><div class="t-label">נקודות</div><div class="t-val">' + s.xp + '</div></div>' +
+          '<div class="tile acc"><div class="t-label">נכונות</div><div class="t-val">' + s.firstTryRight + '/' + stepCount() + '</div></div>' +
+          '<div class="tile time"><div class="t-label">זמן</div><div class="t-val">' + ltr(clock(s.time)) + '</div></div>' +
+        '</div>' +
+        '<div class="card tight skip-list"><div class="eyebrow">יחידה ' + u.n + ' · ' + esc(u.title) + '</div><ul>' +
+          u.vis.map(function (l, i) {
+            return '<li style="--k:' + i + '"><span class="dot">' + ICON.check + '</span><span>' + esc(l.title) + '</span>' + (ids.indexOf(l.id) >= 0 ? '' : '<i>כבר עשית</i>') + '</li>';
+          }).join('') + '</ul>' +
+          '<details class="pts-details"><summary>פירוט הנקודות</summary><ul class="rules">' +
+            '<li><span>תשובות נכונות</span><b>' + plus(correctPts) + '</b></li>' +
+            '<li><span>' + plural(ids.length, 'שיעור שנפתח', 'שיעורים שנפתחו') + '</span><b>' + plus(s.bonus) + '</b></li></ul></details>' +
+        '</div>' +
+        '<p class="fine center">השיעורים פתוחים לקריאה בכל זמן, ושאלות מהם יחזרו בתרגול.</p>';
+    } else {
+      html += '<div class="done-hero"><div class="skip-hero big">' + ICON.ff + '</div>' +
+        '<h1>הפעם זה לא הספיק</h1><p>' + s.firstTryRight + ' נכונות מתוך ' + s.firstTry + (s.endedEarly ? '. בטעות השנייה המבחן נעצר.' : '.') + ' צריך ' + s.need + ' מתוך ' + stepCount() + '.</p></div>' +
+        '<div class="card tight skip-fail"><b>אין עונש</b><span>הנקודות והרצף נשארים, וממשיכים מהשיעור הבא במסלול. ' +
+          (s.xp ? 'קיבלת ' + plus(s.xp) + ' נקודות על התשובות הנכונות. ' : '') + 'אפשר לנסות שוב מתי שרוצים.</span></div>';
+    }
+    html += legalLine(false) + '<div class="spacer"></div><div class="done-foot">';
+    if (s.passed) html += '<button class="btn gold" data-act="done-home">' + ICON.play + 'להמשיך במסלול</button>';
+    else html += '<button class="btn" data-act="done-home">חזרה למסלול</button>' +
+      '<button class="btn text" data-act="skip-retry" data-id="' + esc(u.id) + '">לנסות שוב</button>';
+    return html + '</div></div>';
+  }
+
+  // 0.45: "lesson 2 of 3" on the first day, three dots that fill up
+  function firstDayCard(s, goal, n) {
+    if (!s.fdgShown) {
+      s.fdgShown = true;
+      track('first_day_goal_shown', { n: n, goal: goal, lesson_id: s.lesson ? s.lesson.id : null });
+      if (n >= goal) track('first_day_goal_reached', { goal: goal, lesson_id: s.lesson ? s.lesson.id : null });
+    }
+    var dots = '';
+    for (var i = 1; i <= goal; i++) dots += '<i class="' + (i <= n ? 'on' : '') + (i === n ? ' now' : '') + '">' + (i <= n ? ICON.check : '') + '</i>';
+    var left = goal - n;
+    return '<div class="card tight fdg' + (left ? '' : ' met') + '"><span class="fdg-dots" aria-hidden="true">' + dots + '</span><span class="fdg-txt">' +
+      '<b>' + (left ? 'היעד של היום הראשון: ' + goal + ' שיעורים' : 'עמדת ביעד של היום הראשון') + '</b>' +
+      '<span>' + (left ? (left === 1 ? 'עוד שיעור אחד קצר, ועמדת ביעד.' : 'עוד ' + left + ' שיעורים קצרים, ועמדת ביעד.') : goal + ' שיעורים ביום אחד. מחר ממשיכים מכאן.') + '</span></span></div>';
+  }
   function renderDone() {
     var s = session, l = s.lesson;
+    if (s.mode === 'skip') return renderSkipDone();
     var r = levelInfo(S.xp);
     var title = s.levelUp ? 'עלית לשלב ' + r.n + '!'
       : s.mode === 'practice' ? 'התרגול הושלם'
@@ -2958,6 +3522,8 @@
     var sub = s.mode === 'repair'
       ? (s.passed ? 'רצף של ' + plural(currentStreak(), 'יום אחד', 'ימים') + '. ממשיכים מחר.' : s.firstTryRight + ' נכונות מתוך ' + stepCount() + '. צריך ' + s.need + '. אפשר לנסות שוב.')
       : s.goalHit ? 'עמדת ביעד היומי.' : s.streakUp ? 'רצף של ' + plural(currentStreak(), 'יום אחד', 'ימים') + '.' : 'עוד צעד בדרך.';
+    var fdg = s.mode === 'lesson' && s.firstTime ? firstDayGoal() : 0, fdgN = fdg ? Math.min(doneCount(), fdg) : 0;
+    if (fdg) sub = fdgN >= fdg ? 'עמדת ביעד של היום הראשון.' : 'שיעור ' + fdgN + ' מתוך ' + fdg + ' של היום הראשון.';
     var art = CFG.images && CFG.images.done;
     var correctPts = s.xp - s.bonus - s.perfectBonus - s.speedBonus - (s.streakBonus || 0);
     var nextAt = r.last ? null : toolsAtLevel(r.n + 1)[0] || null, nextSk = r.last ? null : skinsAtLevel(r.n + 1)[0] || null;
@@ -2986,6 +3552,9 @@
         '<div class="tile acc"><div class="t-label">נכונות</div><div class="t-val">' + s.acc + '%</div></div>' +
         '<div class="tile time"><div class="t-label">זמן</div><div class="t-val">' + ltr(clock(s.time)) + '</div></div>' +
       '</div>' +
+      (fdg ? firstDayCard(s, fdg, fdgN) : '') +
+      // 0.45: the offer card sits right under the tiles (before, it came after five other cards, under the fold)
+      (l ? doneTeaser(s, l) : '') +
       // 0.19 (Daniel: "המסך מבולגן"): the level bar and one line; where the points came from opens on a tap
       '<div class="card tight done-level">' +
         '<div class="progress-row"><span>שלב ' + r.n + '</span><span class="bar gold"><i data-w="' + fillPct(r.pct) + '" style="width:' + fillPct(s.pctBefore) + '%"></i></span><span>' + (r.last ? '' : 'שלב ' + (r.n + 1)) +
@@ -2995,11 +3564,11 @@
         '<details class="pts-details"><summary>פירוט הנקודות</summary><ul class="rules">' + rows + '</ul>' +
           '<p class="fine">היעד היומי: ' + fmt(todayXp()) + ' מתוך ' + fmt(S.goalXp) + '. <button class="link" data-act="explain" data-what="points">בשביל מה הנקודות?</button></p></details>' +
       '</div>' +
-      (s.mode === 'lesson' ? energyDoneCard(s) : '');
+      (s.mode === 'lesson' ? energyDoneCard(s) : s.mode === 'practice' ? energyGainCard(s) : '');
     if (s.mode === 'repair' && !s.passed && repairInfo()) html += '<button class="btn gold" data-act="repair">לנסות שוב</button>';
     if (l) {
       html += '<div class="takeaway remember"><div class="eyebrow">משפט לזכור</div><p>' + esc(l.remember) + '</p></div>' +
-        ratingRow(l) + intentCard(l) + amountCard(l) + (MISSIONS_ON ? missionCard(l, true) : '') + offerCard(l) + doneTeaser(s, l);
+        ratingRow(l) + intentCard(l) + amountCard(l) + (MISSIONS_ON ? missionCard(l, true) : '') + offerCard(l);
     }
     // iPhone: the install ask comes right after the first lesson, while the win is fresh (Android keeps the home card)
     if (s.mode === 'lesson' && s.firstTime && INSTALL.showOnDone && IS_IOS && doneCount() === INSTALL.afterLessons) {
@@ -3015,12 +3584,19 @@
       html += '<button class="btn text invite-link" data-act="invite" data-from="' + (chal ? 'challenge' : 'done') + '" data-id="' + esc(l ? l.id : '') + '">' + ICON.share + (chal ? 'לאתגר חבר' : 'להזמין חבר') + '</button>';
     }
     // 0.33: up to config.chain.upTo lessons, the main button goes straight on to the next lesson (like Duolingo)
+    // 0.40 (the fault check of 21.11): the buttons sit in a foot that stays at the bottom of the screen. Before, the
+    // button started 885 px down, under the first screen of every iPhone but the largest, and of 9 people who were
+    // shown "לשיעור הבא" after lesson 1 only 4 tapped it.
+    html += '<div class="done-foot">';
     if (chainNext(s)) {
       if (!s.chainShown) { s.chainShown = true; track('done_next_shown', { lesson_id: l.id, lessons_done: doneCount(), status_set: !!S.status }); }
       html += '<button class="btn gold done-next" data-act="done-next">' + ICON.play + 'לשיעור הבא</button>' +
-        '<button class="btn text" data-act="done-home">חזרה למסלול</button></div>';
-    } else html += '<button class="btn" data-act="done-home">המשך</button></div>';
-    return html;
+        '<button class="btn text" data-act="done-home">חזרה למסלול</button>';
+    } else if (s.mode === 'practice' && s.enGain && s.enBefore === 0 && enCanStart() && currentLesson() && shown(currentLesson())) {
+      html += '<button class="btn gold done-next" data-act="done-lesson">' + ICON.play + 'לשיעור הבא</button>' +
+        '<button class="btn text" data-act="done-home">חזרה למסלול</button>';
+    } else html += '<button class="btn" data-act="done-home">המשך</button>';
+    return html + '</div></div>';
   }
   // ---------- 0.33: from the done screen straight to the next lesson ----------
   // The 17.11 data: of those who finished 3+ lessons 4 of 6 came back, of those who finished one, 1 of 9. So the first
@@ -3052,9 +3628,9 @@
     if (!session || session.mode !== 'lesson' || IN_FRAME) return null;
     try { if (localStorage.getItem(DONE_ASK_KEY) === dayKey()) return null; } catch (e) { return null; }
     if (IN_APP_BROWSER && !IS_NATIVE) return 'browser';
-    if (pushBusy || notifRefused()) return null;
+    if (pushBusy || notifRefused() || !remAskReady()) return null;
     var st = pushState();
-    if (st === 'off') return 'off';
+    if (st === 'off') return notifAskRest() ? null : 'off';
     if (st === 'install' && canInstall() && !S.installHidden && !S.giftPending) return 'install';
     return null;
   }
@@ -3069,7 +3645,7 @@
     if (st === 'browser') {
       track('inapp_prompt_shown', { placement: 'done', in_app: IN_APP, lessons_done: doneCount() });
       openSheet('<div class="ask-ic">' + ICON.ext + '</div><h3>לשמור את ההתקדמות</h3>' +
-        '<p class="lead">פתחת את ' + esc(CFG.appName) + ' בתוך ' + IAB_NAME + '. בדפדפן ההתקדמות נשמרת, ומשם אפשר להוסיף את האפליקציה למסך הבית ולקבל תזכורת יומית.</p>' +
+        '<p class="lead">פתחת את ' + esc(CFG.appName) + ' בתוך ' + IAB_NAME + '. בדפדפן ההתקדמות נשמרת' + (IS_IOS ? '.' : ', ומשם אפשר להוסיף את האפליקציה למסך הבית ולקבל תזכורת יומית.') + '</p>' +
         '<button class="btn gold" data-act="open-browser" data-from="done_ask">' + ICON.ext + 'לפתוח בדפדפן</button>' + skip);
       return;
     }
@@ -3077,7 +3653,7 @@
     openSheet('<div class="ask-ic">' + ICON.bell + '</div>' + (st === 'install'
       ? '<h3>תזכורת יומית באייפון</h3><p class="lead">באייפון התראות עובדות רק מהאפליקציה שבמסך הבית. מוסיפים אותה פעם אחת, וההתקדמות עוברת לשם לבד.</p>' +
         '<button class="btn gold" data-act="install" data-placement="done_ask">' + ICON.addHome + 'איך מוסיפים</button>'
-      : '<h3>להדליק תזכורת יומית?</h3><p class="lead">הודעה קצרה אחת בערב, רק בימים שעוד לא עשית שיעור. ככה הרצף לא נשבר.</p>' +
+      : '<h3>להדליק תזכורת יומית?</h3><p class="lead">' + (IS_NATIVE ? 'שתי הודעות קצרות ביום, בבוקר ואחר הצהריים' : 'הודעה קצרה אחת בערב') + ', רק בימים שעוד לא עשית שיעור. ככה הרצף לא נשבר.</p>' +
         (S.share || IS_NATIVE ? '' : '<p class="fine">התזכורת עובדת דרך נתוני השימוש, ולכן הדלקה שלה מדליקה גם את שיתוף נתוני השימוש האנונימיים.</p>') +
         '<button class="btn gold" data-act="done-ask-on">' + ICON.bell + 'להדליק תזכורת</button>') + skip);
   }
@@ -3269,7 +3845,7 @@
   function quitSheet() {
     var lesson = session.mode === 'lesson';
     openSheet('<h3>' + (lesson ? 'לצאת מהשיעור?' : 'לצאת?') + '</h3><p class="lead">' +
-      (lesson ? 'ההתקדמות נשמרת. בפעם הבאה ממשיכים מאותו מסך.' : session.mode === 'repair' ? 'המבחן לא יישמר, ואפשר להתחיל אותו שוב.' : 'התרגול הזה לא יישמר.') + '</p>' +
+      (lesson ? 'ההתקדמות נשמרת. בפעם הבאה ממשיכים מאותו מסך.' : session.mode === 'repair' || session.mode === 'skip' ? 'המבחן לא יישמר, ואפשר להתחיל אותו שוב.' : 'התרגול הזה לא יישמר.') + '</p>' +
       '<div class="row"><button class="btn" data-act="close-sheet">להמשיך ללמוד</button>' +
       '<button class="btn ghost" data-act="quit-confirm">לצאת</button></div>');
   }
@@ -3294,6 +3870,7 @@
       var rep = repairInfo();
       if (rep) html += '<div class="card repair-card"><h2>הצלת הרצף</h2><p>הרצף של ' + fmt(rep.value) + ' ימים נשבר. ' + CFG.streakRepair.questions + ' שאלות, ' + CFG.streakRepair.toPass + ' נכונות לפחות, והוא חוזר.</p><button class="btn gold" data-act="repair">להציל את הרצף</button></div>';
       html += '<div class="card practice-card"><h2>תרגול מהיר</h2><p>' + CFG.practiceSize + ' שאלות מהשיעורים שסיימת. שאלות שטעית בהן מגיעות קודם. ' + P.review + ' נקודות לכל תשובה נכונה.</p>' +
+        (enPracticeReady() ? '<p class="en-note">' + batteryIcon(enNow(), enMax()) + '<span>תרגול שמסיימים מחזיר פס לסוללה (יש לך ' + enNow() + ' מתוך ' + enMax() + ').</span></p>' : '') +
         '<button class="btn gold" data-act="practice">התחל תרגול</button></div>';
       html += '<div class="card"><h2>תיקון טעויות</h2>' + (mistakes.length
         ? '<p>' + plural(mistakes.length, 'שאלה אחת', 'שאלות') + ' שעוד לא תוקנו.</p><ul class="mistake-list">' + mistakes.slice(0, 4).map(function (k) { return '<li>' + esc(QUESTIONS[k].prompt) + '</li>'; }).join('') + '</ul>' +
@@ -3354,6 +3931,7 @@
     var goals = CFG.goals.map(function (g) {
       return '<button data-act="goal" data-xp="' + g.xp + '" aria-pressed="' + (S.goalXp === g.xp) + '">' + g.label + '<small>' + g.xp + ' נק׳ · ' + g.note + '</small></button>';
     }).join('');
+    var remTop = doneCount() > 0 && pushState() === 'off';
     var html = '<div class="page"><div class="page-head"><h1>ההתקדמות שלי</h1>' +
         (CT.enabled ? '<button class="help-btn" data-act="contact" data-from="profile_top" aria-label="צור קשר">' + ICON.help + '<span>עזרה</span></button>' : '') + '</div>' +
       '<button class="card rank-card" data-act="explain" data-what="points">' +
@@ -3361,6 +3939,9 @@
         '<span class="rank-txt"><span class="eyebrow">השלב שלך</span><b>' + esc(levelLabel(r)) + '</b>' +
         '<span class="bar gold"><i style="width:' + fillPct(r.pct) + '%"></i></span>' +
         '<span class="fine">' + nextLevelLine(r) + '</span></span></button>' +
+      // 0.40 (the fault check of 21.11: the reminder switch sat on the fourth screen of the profile): while the
+      // reminder is off, and after a first lesson, its card comes right under the level
+      (remTop ? reminderRow() : '') +
       skinsCard() +
       '<div class="stat-grid">' +
         statBox(ICON.flame, 'var(--flame)', currentStreak(), 'ימים ברצף') +
@@ -3376,8 +3957,8 @@
       '<div class="card status-card"><h2>המצב שלי</h2><p class="fine">קובע אילו שיעורים מופיעים במסלול.</p><div class="seg two">' + statusButtons('status', S.status) + '</div></div>' +
       '<div class="card"><h2>יעד יומי</h2><div class="seg">' + goals + '</div><p class="fine">ברירת המחדל: שיעור אחד ביום. אפשר להעלות מתי שרוצים.</p></div>' +
       '<div class="card"><div class="toggle-row"><h2 id="sound-l">צלילים ורטט</h2><button class="switch" role="switch" aria-labelledby="sound-l" aria-checked="' + S.sound + '" data-act="sound"></button></div></div>' +
-      reminderRow() +
-      (canInstall() ? '<div class="card"><h2>התקנה בטלפון</h2><p>אייקון במסך הבית, מסך מלא, ועובד גם בלי קליטה.</p><button class="btn ghost" data-act="install" data-placement="profile">איך מתקינים</button></div>' : '') +
+      (remTop ? '' : reminderRow()) +
+      (canInstall() ? '<div class="card"><h2>התקנה בטלפון</h2><p>אייקון במסך הבית, מסך מלא, ועובד גם בלי קליטה.</p>' + playNote() + '<button class="btn ghost" data-act="install" data-placement="profile">איך מתקינים</button></div>' : '') +
       contactCard() +
       (PILOT || CT.enabled ? '' : '<div class="card"><h2>משוב</h2><p>מה לא היה ברור? מה חסר? כל הערה עוזרת.</p><button class="btn ghost" data-act="feedback" data-ctx="profile">לכתוב משוב</button></div>') +
       '<div class="card"><h2>על ' + esc(CFG.appName) + '</h2><p>' + esc(CFG.disclaimer) + '. לפני החלטה על הכסף שלך כדאי לבדוק מול גורם מוסמך. ' + esc(CFG.examplesNote) + '</p>' +
@@ -3462,7 +4043,7 @@
   // one tap: the status picks the next lessons (config.startUnit, audience in lessons.json) and the app goes home
   function renderStatusPick() {
     return '<div class="welcome gutter status-pick">' +
-      (doneCount() ? '<div class="eyebrow">' + ICON.check + 'השיעור הראשון מאחוריך</div>' : '') +
+      (doneCount() ? '<div class="eyebrow">' + ICON.check + (LESSONS.some(function (l) { return isDone(l.id) && !S.lessons[l.id].skipped; }) ? 'השיעור הראשון מאחוריך' : 'עברת את מבחן הקפיצה') + '</div>' : '') +
       '<h1 class="q-prompt">מה המצב שלך?</h1>' +
       '<p class="lead">ככה נדע אילו שיעורים להראות לך עכשיו. אפשר לשנות בפרופיל.</p>' +
       '<div class="goal-pick">' + CFG.statuses.map(function (s) {
@@ -3518,15 +4099,21 @@
   // everyone who has not finished a lesson today. iPhones get notifications only from the installed app.
   var RCFG = CFG.reminders || {};
   function hourLabel() { return (RCFG.hour < 10 ? '0' : '') + RCFG.hour + ':00'; }
+  // ask after config.reminders.askAfterLessons lessons on the first day; on a later day after one
+  function remAskReady() {
+    var n = +RCFG.askAfterLessons || 0, d = doneCount();
+    return d >= Math.max(1, n) || (d > 0 && S.firstDay !== dayKey());
+  }
   function pushSupported() {
     return !!(RCFG.enabled && RCFG.vapidPublicKey && !IN_FRAME && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window);
   }
-  // 'on' | 'off' | 'install' (iPhone outside the installed app) | 'denied' (blocked in the browser) | 'unsupported'
+  // 'on' | 'off' | 'denied' (blocked in the browser) | 'unsupported' (also iPhone outside the installed app: 0.38, no
+  // "add to the home screen" on iPhone, so no reminder ask that leads there). 'install' is no longer returned.
   function pushState() {
     if (S.reminder && S.reminder.on) return 'on';
     if (IS_NATIVE) return !RCFG.enabled || !(RCFG.messages || []).length ? 'unsupported' : nativePerm === 'denied' ? 'denied' : 'off';
     if (!RCFG.enabled || !RCFG.vapidPublicKey || IN_FRAME) return 'unsupported';
-    if (IS_IOS && !isStandalone()) return 'install';
+    if (IS_IOS && !isStandalone()) return 'unsupported';
     if (!pushSupported()) return 'unsupported';
     if (Notification.permission === 'denied') return 'denied';
     return 'off';
@@ -3653,30 +4240,101 @@
   // to the front or a lesson ends, the evenings of the next two weeks are handed to the phone, without today once
   // today's lesson is done. Someone who stays away longer than that stops hearing from us. Works with usage sharing off.
   var nativePerm = 'default'; // 'granted' | 'denied' | 'default' (not asked yet), read from the phone at every open
+  // 0.44 (Jonathan, 28.11: "פעמיים ביום, פעם בבוקר, פעם בערב. ורנדומלי, כל פעם שעה אחרת"): two reminders a day, one in
+  // each window of config.reminders.slots (08:00-13:00 and 15:00-20:00), at a minute that changes from day to day. The
+  // minute comes from this device's id and the date, so planning again on the next open keeps the same times.
+  function remRand(key) {
+    var h = 2166136261, x = String(S.uid || '') + '|' + key;
+    for (var j = 0; j < x.length; j++) { h ^= x.charCodeAt(j); h = Math.imul(h, 16777619) >>> 0; }
+    return h / 4294967296;
+  }
   function nativeReminderItems() {
-    var out = [], now = Date.now(), d0 = new Date(), msgs = RCFG.messages || [], doneToday = S.lastDay === dayKey();
-    for (var i = 0; i < 14 && msgs.length; i++) {
-      var d = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() + i, RCFG.hour, 0, 0, 0);
-      if (d.getTime() < now + 60000 || (i === 0 && doneToday)) continue;
-      out.push({ id: 'daily-' + dayKey(d), kind: 'daily', at: d.getTime(), title: CFG.appName, body: msgs[d.getDay() % msgs.length] });
+    var out = [], now = Date.now(), d0 = new Date(), doneToday = S.lastDay === dayKey(), slots = RCFG.slots || [[8, 0, 13, 0], [15, 0, 20, 0]];
+    for (var i = 0; i < 14; i++) {
+      if (i === 0 && doneToday) continue;
+      var day = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() + i), key = dayKey(day);
+      for (var s = 0; s < slots.length; s++) {
+        var w = slots[s], a = w[0] * 60 + w[1], b = w[2] * 60 + w[3], m = a + Math.floor(remRand(key + ':' + s) * (b - a + 1));
+        var at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(m / 60), m % 60, 0, 0).getTime();
+        if (at >= now + 60000) out.push({ id: 'daily-' + key + '-' + s, day: i, slot: s, at: at });
+      }
     }
     return out;
   }
+  // 0.44 (Jonathan, 28.11: "לשפר את כל ה-notifications", then "תשפר אותם מקסימום"): the reminder speaks to this person.
+  // Every open and every finished lesson plans the next two weeks again, so each line is true on the day it shows.
+  // - Days: today to day 3, then days 5, 7, 10 and 13 (config.reminders.ladder), morning and evening. Day 13 is one
+  //   goodbye in the evening, and after it nothing comes until the next open.
+  // - Morning: the streak while it is alive, else the next lesson by name, its one line, a line on its unit's topic, or
+  //   the week-away line. Evening: with a streak of 2+ that ends tonight, "ends at midnight" (or, with a day off held,
+  //   that the day off will cover it); otherwise a line from config.reminders.messages (by date and slot, never the same
+  //   twice in a row) or the next lesson.
+  // Each reminder has a kind (streak, late, late_off, next, what, topic, week, line, last, practice) for push_clicked.
+  // The title carries the news: the phone already shows the app's name above it.
+  function reminderPersonal(items) {
+    var today = dayKey(), done = S.lastDay === today, streak = currentStreak(), nx = currentLesson();
+    var ladder = RCFG.ladder || [0, 1, 2, 3, 5, 7, 10, 13], last = ladder[ladder.length - 1];
+    var msgs = RCFG.messages || [], topic = nx && RCFG.unitLines ? RCFG.unitLines[String(nx.unit.id)] || [] : [];
+    var min = nx ? lessonMinutes(nx) : 3, nxNext = nx ? ' הבא בתור: ' + nx.title : '';
+    var what = nx ? 'שיעור של ' + min + ' דקות' : 'תרגול של שתי דקות', cover = DO.enabled && streak >= DO.minStreak && S.daysOff > 0;
+    var out = [];
+    items.forEach(function (it) {
+      var i = it.day, sl = it.slot, day = new Date(it.at);
+      if (ladder.indexOf(i) < 0) return;
+      var live = streak > 0 && ((i === 0 && !done) || (i === 1 && done)); // the streak is still alive that day
+      var doy = Math.floor((new Date(day.getFullYear(), day.getMonth(), day.getDate()) - new Date(day.getFullYear(), 0, 1)) / 864e5);
+      var t = null, b = null, k = 'line';
+      var line = function () { if (msgs.length) { t = CFG.appName; b = msgs[(doy * 2 + sl) % msgs.length]; k = 'line'; } };
+      var next = function () { t = 'השיעור הבא שלך, ' + min + ' דקות'; b = nx.title; k = 'next'; };
+      if (i === last) {
+        if (sl === 0) return;
+        t = 'נעצור כאן עם התזכורות'; b = 'נראה שהן לא עוזרות כרגע. ' + (nx ? 'השיעור הבא, "' + nx.title + '", יחכה לך מתי שנוח לך.' : 'אפשר לחזור לתרגל מתי שנוח לך.'); k = 'last';
+      } else if (!nx) {
+        if (sl === 0) { t = 'סיימת את כל השיעורים'; b = 'תרגול של שתי דקות שומר על מה שלמדת.'; k = 'practice'; } else line();
+      } else if (live) {
+        if (sl === 0) {
+          t = streak === 1 ? 'אתמול התחלת רצף' : 'רצף של ' + streak + ' ימים';
+          b = 'שיעור אחד היום, והרצף עולה ל-' + (streak + 1) + '.' + nxNext; k = 'streak';
+        } else if (streak >= 2) {
+          k = cover ? 'late_off' : 'late';
+          t = cover ? 'יום חופש ישמור הלילה על הרצף' : 'הרצף של ' + streak + ' ימים נגמר בחצות';
+          b = cover ? 'רוצה לשמור אותו ליום עמוס? ' + what + ' עכשיו, והוא נשאר אצלך.' : 'עוד יש זמן. ' + what + ' שומר עליו.';
+        } else next();
+      } else if (i <= 1) { if (sl === 0) next(); else line(); }
+      else if (i === 2) { if (sl === 0 && nx.what) { t = 'חוזרים לשיעור הבא?'; b = nx.what; k = 'what'; } else line(); }
+      else if (i === 3) { if (sl === 0 && topic[0]) { t = nx.unit.title; b = topic[0]; k = 'topic'; } else line(); }
+      else if (i === 7) { if (sl === 0) { t = 'שבוע בלי שיעור'; b = 'השיעור הבא, "' + nx.title + '", לוקח ' + min + ' דקות. אפשר להמשיך מאיפה שעצרת.'; k = 'week'; } else line(); }
+      else if (i === 10 && sl === 1 && topic[1]) { t = nx.unit.title; b = topic[1]; k = 'topic'; }
+      else if (sl === 0) line(); else next();
+      if (!b) return;
+      out.push({ id: it.id, kind: k, at: it.at, title: t || CFG.appName, body: b });
+    });
+    return out;
+  }
+  // how the reminders arrive, for the switch, the popups and the toast
+  function remWhenText() { return IS_NATIVE ? 'שתי הודעות ביום, בבוקר ואחר הצהריים, כל יום בשעה אחרת בין 8:00 ל-20:00' : 'הודעה אחת בערב, החל מ-' + hourLabel(); }
+  // 0.44: a tap on a reminder lands on the next lesson's card (one more tap starts it), like a ?go= link
+  function reminderLand() {
+    var cur = currentLesson();
+    if (!cur || !S.onboarded || !doneCount()) return;
+    openAsked = true;
+    setTimeout(function () { if (view === 'home' && !sheetOpen && !tour) previewSheet(cur.id); }, 500);
+  }
   function nativeReminderPlan() {
     if (!IS_NATIVE || !S.reminder || !S.reminder.on) return;
-    nativeCall('notifications.schedule', { items: nativeReminderItems() }).catch(function () { /* ignore */ });
+    nativeCall('notifications.schedule', { items: reminderPersonal(nativeReminderItems()) }).catch(function () { /* ignore */ });
   }
   function nativeReminderOn(from, fin) {
     fin = fin || function () { /* nothing waits */ };
     if (pushBusy || pushState() === 'on' || pushState() === 'unsupported') { fin(); return; }
     pushBusy = true;
     clearTimeout(askTimer);
-    track('push_asked', { from: from, native: true });
+    track('push_asked', { from: from });
     nativeCall('notifications.request').then(function (r) {
       pushBusy = false;
       nativePerm = (r && r.permission) || 'denied';
       if (nativePerm !== 'granted') {
-        track('push_denied', { from: from, permission: nativePerm, native: true });
+        track('push_denied', { from: from, permission: nativePerm });
         render();
         toast(ICON.bell + '<b>ההתראות חסומות.</b> מאפשרים אותן בהגדרות האייפון', '', 2600);
         fin();
@@ -3692,11 +4350,11 @@
       render();
       var nb = document.querySelector('#sheet [data-act="popup-reminder-on"]');
       if (nb) nb.outerHTML = '<p class="nudge">' + ICON.check + '<span>התראות דלוקות</span></p>';
-      toast(ICON.bell + '<b>סגור.</b> תזכורת כל ערב, החל מ-' + hourLabel(), 'info', 2600);
+      toast(ICON.bell + '<b>סגור.</b> תזכורת פעמיים ביום, בין 8:00 ל-20:00', 'info', 2600);
       fin();
     }).catch(function (e) {
       pushBusy = false;
-      track('push_failed', { from: from, native: true, error: String((e && e.message) || e).slice(0, 60) });
+      track('push_failed', { from: from, error: String((e && e.message) || e).slice(0, 60) });
       toast(ICON.bell + '<b>לא הצלחתי להפעיל תזכורת</b>', '', 2600);
       fin();
     });
@@ -3704,7 +4362,7 @@
   // a tap on a reminder brought the person in (asked once per tap: the phone hands it over and forgets it)
   function nativeReminderTapped() {
     nativeCall('launch.info').then(function (r) {
-      if (r && r.notification) track('push_clicked', { app_open: true, kind: r.notification.kind || 'daily', native: true });
+      if (r && r.notification) { track('push_clicked', { app_open: true, kind: r.notification.kind || 'daily' }); reminderLand(); }
     }).catch(function () { /* ignore */ });
   }
   // at every open and return: the permission may have changed in the phone's settings, and the plan moves a day on
@@ -3735,8 +4393,23 @@
     var c = {};
     try { c = JSON.parse(localStorage.getItem(ASKS_KEY) || '{}') || {}; } catch (e) { c = {}; }
     c[kind] = (+c[kind] || 0) + 1;
+    c[kind + 'Day'] = dayKey();
     try { localStorage.setItem(ASKS_KEY, JSON.stringify(c)); } catch (e) { /* ignore */ }
     return c[kind];
+  }
+  // 0.40 (the fault check of 21.11): of the App Store people who were asked for notifications once, 5 of 11 turned
+  // them on; of those asked three times or more, 0 of 6. So after config.reminders.maxAsks asks the popup rests, and
+  // comes back once every askAgainDays days. The card on home, the profile and the settings stay as they were.
+  function notifAskRest() {
+    var max = +RCFG.maxAsks || 0, gap = +RCFG.askAgainDays || 0;
+    if (!(max > 0)) return false;
+    try {
+      var c = JSON.parse(localStorage.getItem(ASKS_KEY) || '{}') || {};
+      if ((+c.notif || 0) < max) return false;
+      if (!(gap > 0)) return true;
+      if (!isDayKey(c.notifDay)) { c.notifDay = dayKey(); localStorage.setItem(ASKS_KEY, JSON.stringify(c)); return true; } // asked before 0.40: the rest starts today
+      return daysBetween(c.notifDay, dayKey()) < gap;
+    } catch (e) { return false; }
   }
   // a popup (or another sheet that owns this open) already showed. A reload the app makes for a new version is the
   // same open, so it keeps the flag (otherwise someone who just saw a popup would see one again right after it).
@@ -3762,8 +4435,9 @@
   function notifAskState() {
     // the App Store app asks after the first lesson, like a browser (a permission question on the first screen gets a "no")
     if (!RCFG.askEveryOpen || !S.onboarded || !S.status || (!doneCount() && (!isStandalone() || IS_NATIVE)) || pushBusy || notifRefused()) return null;
+    if (doneCount() && !remAskReady()) return null; // 0.45: not before lesson 3 on the first day
     var st = pushState();
-    if (st === 'off') return 'off';
+    if (st === 'off') return notifAskRest() ? null : 'off';
     return st === 'install' && !INSTALL.askEveryOpen ? 'install' : null; // iPhone in Safari: the install popup asks instead
   }
   // ---------- 0.28: the first-time walkthrough ----------
@@ -3774,7 +4448,8 @@
     var x2 = sbTiers()[0];
     if (id === 'home') return [
       { sel: '.node-wrap.current .node', area: '.node-wrap.current', shape: 'circle', title: 'השיעור הבא שלך',
-        text: 'כל עיגול במסלול הוא שיעור של כמה דקות. העיגול המסומן הוא הבא בתור, והשיעורים נפתחים אחד אחרי השני.' },
+        text: startTourSeen() ? 'העיגול המסומן הוא השיעור הבא בתור. השיעורים נפתחים אחד אחרי השני.'
+          : 'כל עיגול במסלול הוא שיעור של כמה דקות. העיגול המסומן הוא הבא בתור, והשיעורים נפתחים אחד אחרי השני.' },
       { sel: '.topbar .stat.flame', shape: 'pill', title: 'הרצף',
         text: 'כמה ימים ברצף למדת. שיעור אחד ביום שומר עליו' + (x2 ? ', ומ-' + x2.days + ' ימים ברצף כל נקודה שווה יותר.' : '.') },
       { sel: '.topbar .stat.xp', shape: 'pill', title: 'הנקודות',
@@ -3782,6 +4457,12 @@
       { sel: '.nav .nav-inner', title: 'עוד מסכים',
         text: 'תרגול, ' + (toolsTab() ? 'כלים ' : '') + 'ופרופיל מחכים כאן למטה. בכל מסך נסביר בקצרה, בפעם הראשונה שנכנסים אליו.' }
     ];
+    // 0.40: the first open (startTourDue): one step, and its button starts the first lesson
+    if (id === 'start') {
+      var fl = currentLesson();
+      return [{ sel: '.node-wrap.current .node', area: '.node-wrap.current', shape: 'circle', start: true, title: 'מתחילים כאן',
+        text: 'כל עיגול במסלול הוא שיעור קצר. הראשון לוקח בערך ' + (fl ? lessonMinutes(fl) : 3) + ' דקות, בלי הרשמה.' }];
+    }
     if (id === 'practice') return [
       { sel: '.practice-card', title: 'תרגול מהיר',
         text: 'שאלות חזרה מהשיעורים שסיימת. שאלות שטעית בהן חוזרות קודם, עד שהן יושבות בראש.' }
@@ -3816,23 +4497,36 @@
     return TOUR_IDS.indexOf(v) >= 0 && ready && !!S.tour && S.tour[v] === false &&
       (v !== 'tools' || toolsTab()) && !(v === 'home' && S.inProgress);
   }
+  // 0.40 (Jonathan, 23.11: "אותו דבר אני רוצה גם למסך של השיעורים"): the first open of a new person gets the same grey
+  // backdrop over the path, with the first lesson lit and a button that starts it. The fault check of 21.11: the first
+  // lesson needed two taps and had no start button, and 13 of 28 new people never started. One step only, since a tour
+  // of several steps before the first lesson is more to read before anything happens. It comes back at every open until
+  // the lesson was started from it or it was skipped. Kept on the device only, never in a transfer code.
+  var START_TOUR_KEY = 'dribit.startTour.v1';
+  function startTourSeen() { try { return !!localStorage.getItem(START_TOUR_KEY); } catch (e) { return true; } }
+  function startTourMark() { try { localStorage.setItem(START_TOUR_KEY, dayKey()); } catch (e) { /* ignore */ } }
+  function startTourDue() {
+    return view === 'home' && HOME_FIRST && !doneCount() && !S.inProgress && !JUMP && !IN_FRAME && !startTourSeen() && !!currentLesson();
+  }
   // called after each render of a main screen: a running tour follows the new page; a due one starts once the page is still
   function tourAfterRender() {
     if (tour) { if (tour.view === view) tourPlace(true); else tourEnd('left'); return; }
     clearTimeout(tourTimer);
-    if (!tourDue()) return;
+    var first = startTourDue();
+    if (!first && !tourDue()) return;
     var v = view;
     // home scrolls to the next lesson first (revealCurrent); the tour waits for it
     tourTimer = setTimeout(function () {
-      if (tour || view !== v || sheetOpen || !tourDue(v) || document.visibilityState === 'hidden') return;
-      tourStart(v);
-    }, v === 'home' ? 750 : 350);
+      if (tour || view !== v || sheetOpen || document.visibilityState === 'hidden') return;
+      if (first) { if (startTourDue()) tourStart('start'); return; }
+      if (tourDue(v)) tourStart(v);
+    }, first ? 450 : v === 'home' ? 750 + Math.max(0, mapAnimUntil - Date.now()) : 350);
   }
   function tourStart(v) {
     var steps = tourSteps(v).filter(function (st) { return tourTarget(st); });
-    S.tour[v] = true; save();
+    if (v !== 'start') { S.tour[v] = true; save(); }
     if (!steps.length) return;
-    tour = { view: v, steps: steps, i: 0 };
+    tour = { id: v, view: v === 'start' ? 'home' : v, steps: steps, i: 0 };
     var el = document.createElement('div');
     el.id = 'tour';
     el.setAttribute('role', 'dialog');
@@ -3845,7 +4539,7 @@
     el.addEventListener('wheel', function (e) { e.preventDefault(); }, { passive: false });
     el.addEventListener('touchmove', function (e) { e.preventDefault(); }, { passive: false });
     window.addEventListener('resize', tourResize);
-    track('tour_started', { screen: v, steps: steps.length, lessons_done: doneCount() });
+    track('tour_started', { screen: v, steps: steps.length, lessons_done: doneCount(), n: v === 'start' ? askCount('startTour') : undefined });
     requestAnimationFrame(function () { if (tour) { el.classList.add('on'); tourShow(); } });
   }
   function tourTarget(st) {
@@ -3857,7 +4551,11 @@
   function tourShow() {
     var st = tour.steps[tour.i], last = tour.i === tour.steps.length - 1, n = tour.steps.length;
     var tip = tour.el.querySelector('.tour-tip');
-    tip.innerHTML = (n > 1 ? '<div class="tt-top"><span class="tt-dots" aria-label="' + (tour.i + 1) + ' מתוך ' + n + '">' +
+    tip.classList.toggle('tt-start', !!st.start);
+    if (st.start) tip.innerHTML = '<h3>' + esc(st.title) + '</h3><p>' + esc(st.text) + '</p>' +
+      '<button class="btn gold tt-next" data-tour="go">' + ICON.play + 'להתחיל את השיעור</button>' +
+      '<button class="tt-later" data-tour="skip">קודם להסתכל מסביב</button>';
+    else tip.innerHTML = (n > 1 ? '<div class="tt-top"><span class="tt-dots" aria-label="' + (tour.i + 1) + ' מתוך ' + n + '">' +
         tour.steps.map(function (s, i) { return '<i' + (i === tour.i ? ' class="on"' : i < tour.i ? ' class="past"' : '') + '></i>'; }).join('') + '</span>' +
         (last ? '' : '<button class="tt-skip" data-tour="skip">דילוג</button>') + '</div>' : '') +
       '<h3>' + esc(st.title) + '</h3><p>' + esc(st.text) + '</p>' +
@@ -3922,9 +4620,26 @@
     e.stopPropagation();
     var b = e.target.closest('[data-tour]');
     if (b && b.getAttribute('data-tour') === 'skip') { sfx.tap(); tourEnd('skipped'); return; }
+    if (tour && tour.id === 'start') {
+      // the button and the lit circle start the lesson; a tap on the grey part points back at the button
+      var h = tour.el.querySelector('.tour-hole').getBoundingClientRect();
+      var onHole = e.clientX >= h.left && e.clientX <= h.right && e.clientY >= h.top && e.clientY <= h.bottom;
+      if ((b && b.getAttribute('data-tour') === 'go') || onHole) { tourGo(onHole && !b ? 'circle' : 'button'); return; }
+      if (e.target.closest('.tour-tip')) return;
+      var tip = tour.el.querySelector('.tour-tip');
+      tip.classList.remove('tt-nudge'); void tip.offsetWidth; tip.classList.add('tt-nudge');
+      tour.nudges = (tour.nudges || 0) + 1;
+      return;
+    }
     // a tap anywhere moves on: the walkthrough never blocks the app
     sfx.tap();
     tourNext();
+  }
+  function tourGo(by) {
+    if (!tour) return;
+    tour.by = by;
+    tourEnd('go');
+    beginFirst('tour');
   }
   function tourNext() {
     if (!tour) return;
@@ -3935,6 +4650,7 @@
   function tourKey(e) {
     if (!tour) return false;
     if (e.key === 'Escape') { tourEnd('skipped'); return true; }
+    if (tour.id === 'start') { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tourGo('key'); } return true; }
     if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowLeft') { e.preventDefault(); tourNext(); return true; }
     if (e.key === 'ArrowRight' && tour.i > 0) { e.preventDefault(); tour.i--; tourShow(); return true; }
     return true;
@@ -3945,9 +4661,10 @@
     var t = tour;
     tour = null;
     window.removeEventListener('resize', tourResize);
-    track('tour_finished', { screen: t.view, how: how, step: t.i + 1, steps: t.steps.length });
+    track('tour_finished', { screen: t.id, how: how, step: t.i + 1, steps: t.steps.length, by: t.by, nudges: t.nudges });
+    if (t.id === 'start' && (how === 'go' || how === 'skipped')) startTourMark();
     var el = t.el;
-    if (how === 'left' || how === 'sheet' || reducedMotion()) el.remove();
+    if (how === 'left' || how === 'sheet' || how === 'go' || reducedMotion()) el.remove();
     else { el.classList.remove('on'); el.classList.add('out'); setTimeout(function () { el.remove(); }, 260); }
     // the popups that waited for the tour (install, notifications) may come now
     if (t.view === 'home' && view === 'home' && how !== 'sheet') maybeAsk();
@@ -3982,7 +4699,7 @@
     openSheet((welcome ? '<div class="eyebrow">לפני שמתחילים</div>' : '<div class="ask-ic">' + ICON.addHome + '</div>') +
       '<h3>להוסיף את ' + name + ' למסך הבית</h3>' +
       '<p class="lead">' + (IS_IOS ? 'רק שם ההתקדמות נשמרת בבטחה, ורק משם מגיעה התזכורת היומית ששומרת על הרצף.'
-        : 'נפתחת מהאייקון, במסך מלא, וגם בלי קליטה.') + '</p>' +
+        : 'נפתחת מהאייקון, במסך מלא, וגם בלי קליטה.') + '</p>' + playNote() +
       '<button class="btn gold" data-act="install-popup-go' + tag + '>' + ICON.addHome + 'להוסיף למסך הבית</button>' +
       (notif ? '<button class="btn ghost" data-act="popup-reminder-on" data-from="install_popup">' + ICON.bell + 'להדליק התראות</button>' : '') +
       '<button class="btn text" data-act="install-popup-later' + tag + '>' + (welcome ? 'להמשיך בדפדפן' : 'אחר כך') + '</button>', 'ask-install' + (welcome ? ' ask-welcome' : ''));
@@ -4001,7 +4718,7 @@
     openSheet('<div class="ask-ic">' + ICON.bell + '</div>' + (st === 'install'
       ? '<h3>תזכורת יומית באייפון</h3><p class="lead">באייפון התראות עובדות רק מהאפליקציה שבמסך הבית. מוסיפים אותה פעם אחת, ושם מדליקים תזכורת.</p>' +
         '<button class="btn gold" data-act="install" data-placement="popup">איך מתקינים</button>'
-      : '<h3>להדליק התראות?</h3><p class="lead">הודעה קצרה אחת בערב, רק בימים שעוד לא עשית שיעור. ככה הרצף לא נשבר.</p>' +
+      : '<h3>להדליק התראות?</h3><p class="lead">' + (IS_NATIVE ? 'שתי הודעות קצרות ביום, בבוקר ואחר הצהריים' : 'הודעה קצרה אחת בערב') + ', רק בימים שעוד לא עשית שיעור. ככה הרצף לא נשבר.</p>' +
         (S.share || IS_NATIVE ? '' : '<p class="fine">התזכורת עובדת דרך נתוני השימוש, ולכן הדלקה שלה מדליקה גם את שיתוף נתוני השימוש האנונימיים.</p>') +
         '<button class="btn gold" data-act="popup-reminder-on">' + ICON.bell + 'להדליק התראות</button>') +
       '<button class="btn text" data-act="popup-later">לא עכשיו</button>');
@@ -4009,7 +4726,7 @@
 
   // the home card: after the first finished lesson, until it is turned on or declined twice (a week apart)
   function reminderCardState() {
-    if (!doneCount() || (!S.share && !IS_NATIVE)) return null;
+    if (!doneCount() || !remAskReady() || (!S.share && !IS_NATIVE)) return null;
     var st = pushState();
     if (st !== 'off' && !(st === 'install' && S.installHidden)) return null;
     var no = S.reminderNo;
@@ -4019,7 +4736,7 @@
   function reminderRow() {
     var st = pushState();
     if (st === 'unsupported') return '';
-    var daily = 'הודעה אחת בערב, החל מ-' + hourLabel() + ', רק אם עוד לא עשית שיעור באותו יום.';
+    var daily = remWhenText() + ', רק אם עוד לא עשית שיעור באותו יום.';
     var note = st === 'install' ? 'באייפון זה עובד רק מהאפליקציה המותקנת במסך הבית.'
       : st === 'denied' ? (IS_NATIVE ? 'ההתראות חסומות. מאפשרים אותן בהגדרות האייפון, תחת ' + esc(CFG.appName) + ', וחוזרים לכאן.' : 'ההתראות חסומות. מאפשרים אותן בהגדרות הדפדפן או הטלפון ופותחים שוב.')
       : (st === 'off' && !S.share && !IS_NATIVE) ? daily + ' התזכורת עובדת דרך נתוני השימוש, ולכן הדלקה שלה מדליקה גם את שיתוף נתוני השימוש האנונימיים.'
@@ -4162,7 +4879,6 @@
     if (grid) lines.splice(1, 0, 'השבוע שלי: ' + grid + (grid.indexOf('\u26F1') >= 0 ? ' (\u26F1\uFE0F יום חופש לרצף)' : ''));
     if (gift) lines.push(gift);
     else if (DO.enabled && DO.friendGift) lines.push('מתחילים מהקישור? מקבלים ' + DO.friendGift + ' ימי חופש לרצף אחרי השיעור הראשון.');
-    lines.push('באייפון: פותחים את הקישור בספארי, עושים את השיעור הראשון, ורק אז מוסיפים למסך הבית.');
     lines.push('בואו ללמוד ביחד:');
     return lines.join('\n');
   }
@@ -4771,7 +5487,7 @@
       '<button class="btn' + (est ? ' ghost' : '') + '" data-act="calc-open" data-from="profile">' + (est ? 'לעדכן' : 'לחשב') + '</button></div>';
   }
   function calcSheetInner() {
-    return '<h3>כמה יהיה לך בשחרור?</h3><p class="lead">פיקדון ומענק משוערים לפי סוג השירות והחודשים. האפליקציה מחשבת, לא אתם.</p>' + calcWidget('sheet');
+    return '<h3>מענק ופיקדון: כמה יהיה לך?</h3><p class="lead">מענק השחרור והפיקדון, משוערים לפי סוג השירות והחודשים. האפליקציה מחשבת, לא אתם.</p>' + calcWidget('sheet');
   }
   // back: a tool that sent here for the estimate (0.10); the sheet's main button returns to it
   var calcBack = null;
@@ -4821,7 +5537,8 @@
   function toolsOn() { return !!(TOOLS.enabled && TOOLS.list && TOOLS.list.length); }
   function toolLevelOf(t) { var lf = t.levelFor && t.levelFor[S.status]; return Math.max(1, Math.round(+(lf != null ? lf : t.level) || 1)); }
   function toolShows(t) {
-    return !!t && TOOL_IDS.indexOf(t.id) >= 0 && (!t.audience || t.audience.indexOf(S.status) >= 0) &&
+    // 0.44 (Jonathan, 28.11: "חישוב המענק לא מופיע בכלים שלך בכלל"): someone who skipped the status question counts as a soldier
+    return !!t && TOOL_IDS.indexOf(t.id) >= 0 && (!t.audience || t.audience.indexOf(S.status || 'sadir') >= 0) &&
       (t.id !== 'discharge' || calcEnabled()) && toolLevelOf(t) <= CFG.levels.length;
   }
   // the tools this status sees, by level: { id, level, open }
@@ -4829,7 +5546,7 @@
     if (!toolsOn()) return [];
     var n = levelIndex(S.xp) + 1, ids = [];
     return TOOLS.list.filter(function (t) { var ok = toolShows(t) && ids.indexOf(t.id) < 0; if (ok) ids.push(t.id); return ok; })
-      .map(function (t, k) { var lv = toolLevelOf(t); return { id: t.id, level: lv, open: lv <= n, k: k }; })
+      .map(function (t, k) { var lv = toolLevelOf(t); return { id: t.id, level: lv, open: S.team || lv <= n, k: k }; })
       .sort(function (a, b) { return a.level - b.level || a.k - b.k; });
   }
   function toolsTab() { return toolList().length > 0; }
@@ -4874,7 +5591,7 @@
     var n = levelIndex(S.xp) + 1, ids = [], src = SKINS.list.some(function (x) { return x && x.id === 'forest'; }) ? SKINS.list : [{ id: 'forest', level: 1 }].concat(SKINS.list);
     var out = src.filter(function (x) { var ok = !!x && SKIN_IDS.indexOf(x.id) >= 0 && ids.indexOf(x.id) < 0 && skinLevelOf(x) <= CFG.levels.length; if (ok) ids.push(x.id); return ok; })
       .filter(function (x) { return !x.friends || socOn() || friendSkinOpen(x.friends); }) // 0.31: friends' colors need the friends server
-      .map(function (x) { var lv = skinLevelOf(x); return x.friends ? { id: x.id, level: 0, friends: Math.floor(x.friends), open: friendSkinOpen(x.friends) } : { id: x.id, level: lv, open: lv <= n }; })
+      .map(function (x) { var lv = skinLevelOf(x); return x.friends ? { id: x.id, level: 0, friends: Math.floor(x.friends), open: S.team || friendSkinOpen(x.friends) } : { id: x.id, level: lv, open: S.team || lv <= n }; })
       .sort(function (a, b) { return (a.friends ? 100 + a.friends : a.level) - (b.friends ? 100 + b.friends : b.level); });
     return out.length > 1 ? out : [];
   }
@@ -5055,25 +5772,25 @@
   }
 
   // ----- names and words -----
-  var TOOL_SHORT = { discharge: 'מחשבון השחרור', pikadon_check: 'בודק הפיקדון', time_machine: 'מכונת הזמן', fees: 'מחשבון דמי הניהול', my_plan: 'התוכנית שלי' };
+  var TOOL_SHORT = { discharge: 'מחשבון המענק', pikadon_check: 'בודק הפיקדון', time_machine: 'מכונת הזמן', fees: 'מחשבון דמי הניהול', my_plan: 'התוכנית שלי' };
   var TOOL_FEM = { time_machine: true, my_plan: true }; // "נפתחת מכונת הזמן"
   function toolShort(id) { return TOOL_SHORT[id] || ''; }
   // "חזרה לתוכנית שלי": ל merges with the article, so each name has its own form
-  function toolTo(id) { return { discharge: 'למחשבון השחרור', pikadon_check: 'לבודק הפיקדון', time_machine: 'למכונת הזמן', fees: 'למחשבון דמי הניהול', my_plan: 'לתוכנית שלי' }[id] || ''; }
+  function toolTo(id) { return { discharge: 'למחשבון המענק', pikadon_check: 'לבודק הפיקדון', time_machine: 'למכונת הזמן', fees: 'למחשבון דמי הניהול', my_plan: 'לתוכנית שלי' }[id] || ''; }
   function toolName(id) {
-    return { discharge: 'כמה יהיה לך בשחרור?', pikadon_check: 'מה מותר לעשות עם הפיקדון?', time_machine: 'מכונת הזמן', fees: 'כמה עולים דמי ניהול?',
+    return { discharge: 'מענק ופיקדון: כמה יהיה לך?', pikadon_check: 'מה מותר לעשות עם הפיקדון?', time_machine: 'מכונת הזמן', fees: 'כמה עולים דמי ניהול?',
       my_plan: S.status === 'civ' ? 'התוכנית שלי לכסף שבצד' : 'התוכנית שלי לכסף מהצבא' }[id] || '';
   }
   function toolTeaser(id) {
     var civ = S.status === 'civ';
-    return { discharge: 'פיקדון ומענק לפי סוג השירות והחודשים. האפליקציה מחשבת, לא אתם.',
+    return { discharge: 'מענק השחרור והפיקדון, לפי סוג השירות והחודשים. האפליקציה מחשבת, לא אתם.',
       pikadon_check: 'טיול? שכר דירה? שיעורי נהיגה? בוחרים, ורואים מיד אם מותר לממן את זה מהפיקדון, ומתי.',
       time_machine: civ ? 'מה 10 שנים עושות לסכום שבוחרים, ומה קורה לו כשהוא רק יושב בעו״ש.' : 'מה 10 שנים עושות למענק שלך, ומה קורה לו כשהוא רק יושב בעו״ש.',
       fees: 'חצי אחוז נשמע כמו כלום. כאן רואים כמה שקלים הוא שווה אחרי 30 שנה.',
       my_plan: civ ? 'הכסף שבצד וקרן חירום בעמוד אחד: לכל שקל תפקיד.' : 'פיקדון, מענק וקרן חירום בעמוד אחד: לכל שקל תפקיד, עוד לפני שהכסף נכנס.' }[id] || '';
   }
   function toolIcon(id) { return { discharge: ICON.coins, pikadon_check: ICON.shieldCheck, time_machine: ICON.hourglass, fees: ICON.percent, my_plan: ICON.jars }[id] || ICON.toolbox; }
-  function yearsText(y) { return y + (y > 10 ? ' שנה' : ' שנים'); }
+  function yearsText(y) { return y === 1 ? 'שנה אחת' : y === 2 ? 'שנתיים' : y + (y > 10 ? ' שנה' : ' שנים'); }
   function pctText(x) { return ltr(String(+(+x).toFixed(2)) + '%'); }
   function money0(v) { return 'כ-' + fmt(v) + ' ₪'; } // plain text, for the notes copy
   function monthsText(n) { return n === 1 ? 'כחודש' : 'כ-' + n + ' חודשים'; }
@@ -5248,7 +5965,7 @@
     if (f) { try { f.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
   }
   var toolTimer = null, toolPending = null, planJustDone = false;
-  function toolSet(key, fn) {
+  function toolSet(key, fn, typing) {
     var c = key === 'check' ? { wish: S.tools.check && S.tools.check.wish } : key === 'growth' ? growthState() : key === 'fees' ? feesState() : planState();
     fn(c);
     if (key === 'plan') c.savedAt = Date.now();
@@ -5256,18 +5973,22 @@
     S.tools = cleanTools(S.tools);
     if (key === 'plan') { var pc = planCalc(); if (pc && pc.complete && !S.tools.plan.done) { S.tools.plan.done = true; planJustDone = true; } }
     save();
-    sfx.tap();
-    toolRefresh();
+    if (typing) toolPatch(typing); else { sfx.tap(); toolRefresh(); }
+    if (toolFocus && !typing) {
+      var fb = document.querySelector('#sheet [data-act="tool-num"][data-id="' + toolFocus[0] + '"][data-k="' + toolFocus[1] + '"]');
+      toolFocus = null;
+      if (fb) { try { fb.focus({ preventScroll: true }); fb.scrollIntoView({ block: 'nearest' }); } catch (e) { /* ignore */ } }
+    }
     var live = document.getElementById('tool-live');
     if (live) live.textContent = toolAnnounce(key);
     if (planJustDone) {
       planJustDone = false;
       // the finishing moment is far below the goal chips: bring the banner and the copy button up
       var pd = document.querySelector('#sheet [data-act="plan-copy"]');
-      if (pd) { try { pd.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' }); } catch (e) { pd.scrollIntoView(); } }
+      if (pd && !typing) { try { pd.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' }); } catch (e) { pd.scrollIntoView(); } }
       sfx.pair(); confetti(false);
     }
-    if (view === 'tools') render();
+    if (view === 'tools' && !typing) render();
     if (toolPending && toolPending !== key) toolUsed(toolPending);
     toolPending = key;
     clearTimeout(toolTimer);
@@ -5275,6 +5996,8 @@
   }
   function toolSetField(key, c, k, v, d) {
     var A = amountCfg(), C = planCfg();
+    if (v === 'other') { toolOther[key + ':' + k] = true; toolFocus = [key, k]; return; } // opens the box; the number changes once typed
+    if (v != null) toolOther[key + ':' + k] = false;
     if (k === 'amt') {
       if (d) { c.src = 'custom'; c.amount = stepAmount(c.amount, d); }
       else if (v === 'grant') { c.src = 'grant'; c.amount = grantEstimate(); }
@@ -5288,6 +6011,59 @@
     } else if (k === 'expenses') c.expenses = Math.min(C.ex.max, Math.max(C.ex.min, d ? (c.expenses || C.ex.presets[0]) + d * C.ex.step : +v));
     else if (k === 'treat') c.treat = Math.max(0, d ? (c.treat || 0) + d * C.treat.step : +v);
     else c[k] = +v; // years, monthly, gap, buffer, transfer: clamped to the config lists when read
+  }
+  // 0.44: a typed sum. While typing, everything around the box is redrawn and the box itself is left alone (the keyboard
+  // stays up and the cursor stays put); when the box loses focus, its number is written back rounded and with commas.
+  function toolTyped(el, final) {
+    var key = el.getAttribute('data-id'), k = el.getAttribute('data-k');
+    if (['growth', 'fees', 'plan'].indexOf(key) < 0) return;
+    var raw = String(el.value || '').replace(/[^\d]/g, '').replace(/^0+(?=\d)/, '').slice(0, 7), v = raw === '' ? null : +raw;
+    // when the box loses focus the number was already counted while typing: only its look changes. Nothing is redrawn,
+    // so a tap on a chip that took the focus away still lands on that chip.
+    if (!final) toolSet(key, function (c) {
+      var C = planCfg(), I;
+      if (k === 'amt') { c.src = 'custom'; c.amount = clampAmount(v || 0); }
+      else if (k === 'monthly') c.monthly = clampMonthly(v || 0);
+      else if (k === 'years') c.years = v == null ? null : Math.min(50, Math.max(1, v));
+      else if (k === 'g') { I = planIn(); c.g = v == null ? null : I.soldier && I.est ? Math.min(I.est.grant, v) : clampAmount(v); }
+      else if (k === 'expenses') c.expenses = v == null ? null : Math.min(C.ex.max, Math.max(C.ex.min, v));
+      else if (k === 'treat') c.treat = Math.min(1e6, v || 0);
+      else if (k === 'transfer') c.transfer = v == null ? C.transferDefault : Math.max(100, clampMonthly(v));
+    }, el);
+    if (final) {
+      var box = document.querySelector('#sheet [data-act="tool-num"][data-id="' + key + '"][data-k="' + k + '"]');
+      var st = key === 'growth' ? growthState() : key === 'fees' ? feesState() : planState();
+      var now = k === 'amt' ? st.amount : k === 'g' ? planIn().G : k === 'transfer' ? planCalc() && planCalc().M : st[k];
+      if (box) box.value = now ? fmt(now) : '';
+    }
+  }
+  // redraws the open tool around one element that keeps its place (a box being typed in): siblings are swapped for their
+  // new versions, and the path down to the kept element is walked. A different shape on that path redraws it all.
+  function morphKeep(a, b, keep) {
+    if (a.childNodes.length !== b.childNodes.length) return false;
+    for (var i = b.childNodes.length - 1; i >= 0; i--) {
+      var x = a.childNodes[i], y = b.childNodes[i];
+      if (x === keep) continue;
+      if (x.nodeType === 1 && x.contains(keep)) {
+        if (y.nodeType !== 1 || x.tagName !== y.tagName || !morphKeep(x, y, keep)) return false;
+        continue;
+      }
+      if (x.nodeType === 1 && x.tagName === 'DETAILS' && x.open && y.nodeType === 1) y.open = true;
+      a.replaceChild(y, x);
+    }
+    return true;
+  }
+  function toolPatch(keep) {
+    var el = document.querySelector('#sheet .tool');
+    if (!el || !el.contains(keep)) { toolRefresh(); return; }
+    var tmp = document.createElement('div');
+    tmp.innerHTML = toolBody(el.getAttribute('data-tool'));
+    if (morphKeep(el, tmp, keep)) return;
+    // the shape changed: a full redraw, and the cursor goes back to the end of the same box
+    var k = keep.getAttribute('data-k'), id = keep.getAttribute('data-id'), val = keep.value;
+    toolRefresh();
+    var nb = document.querySelector('#sheet [data-act="tool-num"][data-id="' + id + '"][data-k="' + k + '"]');
+    if (nb) { nb.value = val; try { nb.focus({ preventScroll: true }); nb.setSelectionRange(val.length, val.length); } catch (e) { /* ignore */ } }
   }
   function toolUsed(key) {
     toolPending = null;
@@ -5355,8 +6131,11 @@
   }
 
   // ----- shared inputs: amounts, chips, steppers -----
-  function amountCfg() { return { presets: TG.presets || [5000, 10000, 20000], step: TG.step || 1000, min: TG.min || 1000, max: TG.max || 200000 }; }
+  function amountCfg() { return { presets: TG.presets || [0, 10000, 20000, 50000], step: TG.step || 1000, min: TG.min != null ? TG.min : 0, max: TG.max || 1000000 }; }
   function clampAmount(v) { var A = amountCfg(); return Math.min(A.max, Math.max(A.min, Math.round(+v || 0))); }
+  // 0.44: a monthly sum (deposit, or a transfer to the emergency fund) is any whole amount up to monthlyMax
+  function monthlyMax() { return TG.monthlyMax || 50000; }
+  function clampMonthly(v) { return Math.min(monthlyMax(), Math.max(0, Math.round(+v || 0))); }
   // the "סכום אחר" stepper moves faster as the amount grows (1,000 up to 20,000, then 5,000, then 10,000 from 100,000)
   function stepAmount(v, d) {
     var A = amountCfg(), x = d > 0 ? v : v - 1, s = x < 20000 ? A.step : x < 100000 ? Math.max(A.step, 5000) : Math.max(A.step, 10000);
@@ -5372,35 +6151,56 @@
     var g = grantEstimate(), A = amountCfg();
     if (raw.src === 'grant' && g) return { src: 'grant', amount: g };
     if (raw.src === 'preset' && A.presets.indexOf(raw.amount) >= 0) return { src: 'preset', amount: raw.amount };
-    if (raw.src === 'custom' && raw.amount > 0) return { src: 'custom', amount: clampAmount(raw.amount) };
+    if (raw.src === 'custom' && raw.amount >= 0) return { src: 'custom', amount: clampAmount(raw.amount) };
     return null;
   }
   function defaultAmount() {
     var g = grantEstimate(), A = amountCfg();
     return g ? { src: 'grant', amount: g } : { src: 'preset', amount: A.presets.indexOf(10000) >= 0 ? 10000 : A.presets[0] || 10000 };
   }
+  // 0.44: any whole number of years from 1 to 50 (the round ones are chips, the rest go in the "אחר" box)
+  function clampYears(v, def) { v = Math.round(+v); return v >= 1 && v <= 50 ? v : def; }
   function pickIn(list, v, def) { return (list || []).indexOf(v) >= 0 ? v : def; }
   function chipBtn(attrs, pressed, label) { return '<button class="chip-btn" ' + attrs + ' aria-pressed="' + !!pressed + '">' + label + '</button>'; }
   function setAttrs(key, k, v) { return 'data-act="tool-set" data-id="' + key + '" data-k="' + k + '" data-v="' + v + '"'; }
-  function moneyStepper(key, k, val, min, max, label) {
-    var sa = function (d) { return 'data-act="tool-set" data-id="' + key + '" data-k="' + k + '" data-d="' + d + '"'; };
-    return '<div class="stepper small money-step" role="group" aria-label="' + label + '"><button ' + sa(-1) + ' aria-label="פחות"' + (val <= min ? ' disabled' : '') + '>&minus;</button>' +
-      '<b>' + ltr(fmt(val) + ' ₪') + '</b><button ' + sa(1) + ' aria-label="עוד"' + (val >= max ? ' disabled' : '') + '>+</button></div>';
-  }
   var KEY_TOOL = { check: 'pikadon_check', growth: 'time_machine', fees: 'fees', plan: 'my_plan' };
+  // 0.44 (Jonathan, 28.11: "אין בו שום הגיון מבחינת בחירה של הסכומים", "למה הכי הרבה שאפשר להפקיד זה 300₪??"): every
+  // amount is a box to type any sum in, with a few round sums as shortcuts. A typed sum updates the result as it is typed.
+  function moneyField(key, k, val, label, ph, unit) {
+    return '<label class="money-field' + (unit ? ' unit-words' : '') + '"><span class="mf-l">' + label + '</span><span class="mf-box"><input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" enterkeyhint="done" dir="ltr"' +
+      ' data-act="tool-num" data-id="' + key + '" data-k="' + k + '" value="' + (val ? fmt(val) : '') + '" placeholder="' + (ph || '') + '" aria-label="' + label + (unit ? ', ב' + unit : ', בשקלים') + '"><i>' + (unit || '₪') + '</i></span></label>';
+  }
+  // 0.44 (Jonathan, 28.11: "תעשה כפתור של אחר, ואז טקסט בוקס, שלא יופיע לכולם"): round choices first, and a last chip
+  // "אחר" that opens a box for an exact number. The box shows only after "אחר", or when the number already is not one of
+  // the round choices. Which boxes are open is kept for the open sheet only.
+  var toolOther = {}, toolFocus = null;
+  function otherOn(key, k, custom) { var f = toolOther[key + ':' + k]; return f != null ? f : !!custom; }
+  function otherChip(key, k, on) { return chipBtn(setAttrs(key, k, 'other'), on, 'אחר'); }
+  function yearsPicker(key, st, list, label) {
+    var on = otherOn(key, 'years', list.indexOf(st.years) < 0);
+    return '<div class="calc-field"><span class="eyebrow">' + label + '</span><div class="chips">' +
+      list.map(function (y) { return chipBtn(setAttrs(key, 'years', y), !on && st.years === y, yearsText(y)); }).join('') + otherChip(key, 'years', on) + '</div>' +
+      (on ? moneyField(key, 'years', list.indexOf(st.years) < 0 ? st.years : null, 'כמה שנים בדיוק', 'למשל 15', 'שנים') : '') + '</div>';
+  }
   function amountPicker(key, st) {
-    var A = amountCfg(), g = grantEstimate();
-    var chips = (g ? chipBtn(setAttrs(key, 'amt', 'grant'), st.src === 'grant', 'המענק שלך<small>' + money(g) + '</small>') : '') +
-      A.presets.map(function (p) { return chipBtn(setAttrs(key, 'amt', p), st.src === 'preset' && st.amount === p, ltr(fmt(p) + ' ₪')); }).join('') +
-      chipBtn(setAttrs(key, 'amt', 'custom'), st.src === 'custom', 'סכום אחר');
-    return '<div class="calc-field"><span class="eyebrow">מאיזה סכום</span><div class="chips">' + chips + '</div>' +
-      (st.src === 'custom' ? moneyStepper(key, 'amt', st.amount, A.min, A.max, 'הסכום') : '') +
+    var A = amountCfg(), g = grantEstimate(), on = otherOn(key, 'amt', st.src === 'custom');
+    var chips = (g ? chipBtn(setAttrs(key, 'amt', 'grant'), !on && st.src === 'grant', 'המענק שלך<small>' + money(g) + '</small>') : '') +
+      // the grant stands in for the round sum nearest to it, so the chips stay on one row
+      A.presets.filter(function (p) { return !(g && p && Math.abs(p - g) < 8000); }).map(function (p) {
+        return chipBtn(setAttrs(key, 'amt', p), !on && st.src !== 'grant' && st.amount === p, p ? ltr(fmt(p) + ' ₪') : 'מאפס');
+      }).join('') + otherChip(key, 'amt', on);
+    return '<div class="calc-field"><span class="eyebrow">כמה יש בצד היום</span><div class="chips">' + chips + '</div>' +
+      (on ? moneyField(key, 'amt', st.src === 'custom' ? st.amount : null, 'כמה בדיוק', 'למשל 15,000') : '') +
       (!g && S.status !== 'civ' && calcEnabled() ? '<button class="link" data-act="tool-calc" data-id="' + KEY_TOOL[key] + '">לחשב קודם את המענק</button>' : '') + '</div>';
   }
   function monthlyPicker(key, st) {
-    var chips = (TG.monthly || [0]).map(function (m) { return chipBtn(setAttrs(key, 'monthly', m), st.monthly === m, m ? ltr(fmt(m) + ' ₪') : 'בלי'); }).join('');
-    return '<details class="calc-more"><summary>הפקדה כל חודש: ' + (st.monthly ? ltr(fmt(st.monthly) + ' ₪') : 'בלי') + '</summary>' +
-      '<div class="chips">' + chips + '</div><p class="fine">כמו מאיה ועומר מהשיעור על ריבית דריבית, שהפקידו ' + ltr('300 ₪') + ' בחודש.</p></details>';
+    var list = TG.monthly || [0], on = otherOn(key, 'monthly', list.indexOf(st.monthly) < 0);
+    var chips = list.map(function (m) { return chipBtn(setAttrs(key, 'monthly', m), !on && st.monthly === m, m ? ltr(fmt(m) + ' ₪') : 'בלי'); }).join('') + otherChip(key, 'monthly', on);
+    var sol = S.status === 'sadir' || S.status === 'pre' || !S.status;
+    return '<div class="calc-field"><span class="eyebrow">ועוד כל חודש</span><div class="chips">' + chips + '</div>' +
+      (on ? moneyField(key, 'monthly', list.indexOf(st.monthly) < 0 ? st.monthly : null, 'כמה בדיוק בחודש', 'למשל 800') : '') +
+      '<p class="fine">' + (sol ? 'משכורת של חייל סדיר היא בערך ' + ltr('2,000 ₪') + ' בחודש, ושל לוחם בערך ' + ltr('2,900 ₪') + '. גם חלק קטן ממנה, כל חודש, מצטבר.'
+        : 'למשל סכום קבוע מהמשכורת, שעובר לבד ביום שהיא נכנסת.') + '</p></div>';
   }
   function lessonLink(id, label) { return BY_ID[id] && shown(BY_ID[id]) ? '<button class="link tool-link" data-act="preview" data-id="' + id + '"><span class="u">' + label + '</span></button>' : ''; }
   function toolFoot(text) { return '<p class="fine tool-foot">' + text + ' ' + esc(CFG.disclaimer) + '.</p><button class="btn" data-act="close-sheet">סגירה</button>'; }
@@ -5432,7 +6232,7 @@
   function realValue(A, m, y, infl) { return (A + 12 * y * m) / Math.pow(1 + infl, y); }
   function growthState() {
     var raw = S.tools.growth, a = readAmount(raw) || defaultAmount();
-    return { src: a.src, amount: a.amount, years: pickIn(TG.years, raw && raw.years, TG.defaultYears || 10), monthly: pickIn(TG.monthly, raw && raw.monthly, 0) };
+    return { src: a.src, amount: a.amount, years: clampYears(raw && raw.years, TG.defaultYears || 10), monthly: clampMonthly(raw && raw.monthly) };
   }
   function growthRows(st) {
     var dep = roundShow(st.amount + 12 * st.years * st.monthly);
@@ -5449,6 +6249,8 @@
         (notes && notes[i] ? '<small>' + notes[i] + '</small>' : '') + '</div>';
     }).join('') + '</div>';
   }
+  function emptyGrow(st) { return !st.amount && !st.monthly; }
+  var EMPTY_GROW = '<div class="tool-result empty"><p>בוחרים סכום להתחלה או הפקדה חודשית, והתוצאה תופיע כאן.</p></div>';
   function tmBody() {
     var st = growthState(), rows = growthRows(st), top = rows[rows.length - 1], zero = rows[0], dep = zero.dep, gain = top.v - dep;
     var infl = TG.inflation || 3, real = roundShow(realValue(st.amount, st.monthly, st.years, infl / 100));
@@ -5458,7 +6260,6 @@
       if (i === rows.length - 1) return 'מהכיס: ' + money(dep) + '. עוד ' + money(gain) + ' הוסיפה הריבית דריבית.';
       return '';
     });
-    var years = (TG.years || []).map(function (y) { return chipBtn(setAttrs('growth', 'years', y), st.years === y, yearsText(y)); }).join('');
     // 0.30: the example rates come from config.tools.growth.rates (4, 7 and 10 since Jonathan's "תן ממוצע של 10% בשנה", 13.11)
     var pos = rows.filter(function (x) { return x.r > 0; }).map(function (x) { return x.r; }), hi = pos[pos.length - 1], lo = pos[0];
     var rateList = pos.map(function (r) { return ltr(r + '%'); });
@@ -5469,10 +6270,11 @@
       (gain > dep ? '<p>ב-' + ltr(top.r + '%') + ', רוב הסכום הגיע מהריבית דריבית, לא מהכיס.</p>' : '');
     return '<h3>מכונת הזמן</h3><p class="lead">בוחרים סכום ומספר שנים, ורואים מה הזמן עושה לו: כשהוא רק יושב בעו״ש, וכשהוא גדל ב-' + listOr + ' בשנה.</p>' +
       amountPicker('growth', st) +
-      '<div class="calc-field"><span class="eyebrow">כמה שנים</span><div class="chips">' + years + '</div></div>' +
+      yearsPicker('growth', st, TG.years || [10, 20, 30, 40], 'כמה שנים') +
       monthlyPicker('growth', st) +
-      '<div class="tool-result"><div class="tr-head">בעוד ' + yearsText(st.years) + ', אם הכסף...</div>' + tmBars(rows, false, notes) +
-        '<div class="tm-legend"><span><i class="dep"></i>מהכיס</span><span><i class="gain"></i>ריבית דריבית</span></div>' + '<div class="tr-lines">' + lines + '</div></div>' +
+      (emptyGrow(st) ? EMPTY_GROW : '<div class="tool-result"><div class="tr-head">' + (st.amount ? ltr(fmt(st.amount) + ' ₪') + (st.monthly ? ' ועוד ' + ltr(fmt(st.monthly) + ' ₪') + ' בחודש' : '') : ltr(fmt(st.monthly) + ' ₪') + ' בחודש') +
+        ', בעוד ' + yearsText(st.years) + ', אם הכסף...</div>' + tmBars(rows, false, notes) +
+        '<div class="tm-legend"><span><i class="dep"></i>מהכיס</span><span><i class="gain"></i>ריבית דריבית</span></div>' + '<div class="tr-lines">' + lines + '</div></div>') +
       '<p class="tool-note">לפי הסדר מהשיעורים: קודם קרן חירום, ורק אחר כך כסף לטווח ארוך.</p>' +
       (S.status !== 'civ' ? '<p class="tool-note">את הפיקדון לא מחשבים כאן: בחמש השנים הראשונות הוא נעול לשש מטרות. המענק מותר לכל מטרה מהיום הראשון.</p>' : '') +
       '<p class="fine caveat">' + listAnd + ' הם אחוזים לדוגמה מהשיעורים, לא תחזית ולא הבטחה. בשוק ההון התשואה לא קבועה, ויש שנים של ירידות. רק במחשבון הכסף גדל באותו אחוז בכל שנה.</p>' +
@@ -5483,8 +6285,8 @@
   // ----- what management fees cost (level 4) -----
   function feesState() {
     var raw = S.tools.fees, a = readAmount(raw) || readAmount(S.tools.growth) || defaultAmount();
-    return { src: a.src, amount: a.amount, years: pickIn(TF.years, raw && raw.years, TF.defaultYears || 30), gap: pickIn(TF.gaps, raw && raw.gap, TF.defaultGap || 0.5),
-      monthly: pickIn(TG.monthly, raw && raw.monthly, 0) };
+    return { src: a.src, amount: a.amount, years: clampYears(raw && raw.years, TF.defaultYears || 30), gap: pickIn(TF.gaps, raw && raw.gap, TF.defaultGap || 0.5),
+      monthly: clampMonthly(raw && raw.monthly) };
   }
   // both totals are rounded first, so the gap on screen always adds up
   function feesCalc(st) {
@@ -5499,17 +6301,16 @@
   }
   function feesBody() {
     var st = feesState(), f = feesCalc(st), l33 = BY_ID['3.3'];
-    var years = (TF.years || []).map(function (y) { return chipBtn(setAttrs('fees', 'years', y), st.years === y, yearsText(y)); }).join('');
     var gaps = (TF.gaps || []).map(function (g) { return chipBtn(setAttrs('fees', 'gap', g), st.gap === g, pctText(g)); }).join('');
     return '<h3>כמה עולים דמי ניהול?</h3><p class="lead">דמי ניהול יורדים מהחיסכון בשקט: אחוז ממה שנצבר, בכל שנה, גם בשנים של ירידות.</p>' +
       amountPicker('fees', st) +
-      '<div class="calc-field"><span class="eyebrow">לכמה שנים</span><div class="chips">' + years + '</div></div>' +
+      yearsPicker('fees', st, TF.years || [10, 20, 30, 40], 'לכמה שנים') +
       '<div class="calc-field"><span class="eyebrow">הפער בדמי הניהול</span><div class="chips">' + gaps + '</div></div>' +
       monthlyPicker('fees', st) +
-      '<div class="tool-result"><div class="tr-head">אם המסלול הזול גדל ב-' + pctText(f.gross) + ' בשנה אחרי דמי ניהול, והיקר ב-' + pctText(f.net) + ':</div>' + feesBars(f) +
+      (emptyGrow(st) ? EMPTY_GROW : '<div class="tool-result"><div class="tr-head">אם המסלול הזול גדל ב-' + pctText(f.gross) + ' בשנה אחרי דמי ניהול, והיקר ב-' + pctText(f.net) + ':</div>' + feesBars(f) +
         '<div class="fees-gap"><b>הפער עלה ' + money(f.cost) + '</b><span>כ-' + ltr(f.share + '%') + ' ממה שהיה נצבר במסלול הזול.</span></div>' +
         '<div class="tr-lines"><p>אותן השקעות בדיוק, רק מחיר אחר.</p>' +
-        (st.gap === 1 && (f.gross === 10 || f.gross === 6) ? '<p>פער של ' + ltr('1%') + ' בשנה, כשהתשואה ' + ltr(f.gross + '%') + ', הוא ' + (f.gross === 10 ? 'עשירית' : 'שישית') + ' מהרווח השנתי.</p>' : '') + '</div></div>' +
+        (st.gap === 1 && (f.gross === 10 || f.gross === 6) ? '<p>פער של ' + ltr('1%') + ' בשנה, כשהתשואה ' + ltr(f.gross + '%') + ', הוא ' + (f.gross === 10 ? 'עשירית' : 'שישית') + ' מהרווח השנתי.</p>' : '') + '</div></div>') +
       (l33 && l33.remember ? '<div class="takeaway remember"><div class="eyebrow">משפט לזכור</div><p>' + esc(l33.remember) + '</p></div>' : '') +
       '<p class="tool-note">החוק קובע רק תקרה, ומתחתיה אפשר להתמקח. משווים מסלולים דומים באתרים של רשות שוק ההון: גמל נט ופנסיה נט. מה שנגבה בפועל מופיע בדוח השנתי.</p>' +
       '<p class="fine">' + pctText(f.gross) + ' הם תשואה לדוגמה מהשיעור, לא תחזית. התשואה האמיתית לא ידועה מראש, והפער בדמי הניהול נגבה בכל שנה.</p>' +
@@ -5522,9 +6323,9 @@
   // ----- my plan for the army money (level 6) -----
   function planCfg() {
     var E = TP.expenses || {}, T = TP.treat || {};
-    return { ex: { presets: E.presets || [2000, 3000, 4000], step: E.step || 250, min: E.min || 1000, max: E.max || 10000 },
-      buffer: TP.buffer || [3, 6], treat: { presets: T.presets || [500, 1000, 1500], step: T.step || 500 },
-      transfer: TP.transfer || [250, 500, 1000], transferDefault: TP.transferDefault || 500, revisit: TP.revisitDays || 180 };
+    return { ex: { presets: E.presets || [1500, 2500, 4000], step: E.step || 250, min: E.min || 500, max: E.max || 30000 },
+      buffer: TP.buffer || [3, 6], treat: { presets: T.presets || [1000, 3000, 5000], step: T.step || 500 },
+      transfer: TP.transfer || [500, 1000, 2000], transferDefault: TP.transferDefault || 500, revisit: TP.revisitDays || 180 };
   }
   // what the plan splits: the calculator's grant (and the locked pikadon) for soldiers, an amount picked here otherwise
   function planIn() {
@@ -5540,9 +6341,10 @@
   function planState() {
     var C = planCfg(), p = S.tools.plan || {};
     return { g: p.g != null ? p.g : null,
-      expenses: p.expenses > 0 ? Math.min(C.ex.max, Math.max(C.ex.min, Math.round(p.expenses))) : null,
+      // 0.44: a middle sum is picked from the start, so the plan shows right away (the person changes it)
+      expenses: p.expenses > 0 ? Math.min(C.ex.max, Math.max(C.ex.min, Math.round(p.expenses))) : C.ex.presets[Math.min(1, C.ex.presets.length - 1)] || 2500,
       buffer: pickIn(C.buffer, p.buffer, C.buffer[0]), treat: p.treat > 0 ? Math.round(p.treat) : 0,
-      goal: GOAL_IDS.indexOf(p.goal) >= 0 ? p.goal : null, transfer: pickIn(C.transfer, p.transfer, C.transferDefault),
+      goal: GOAL_IDS.indexOf(p.goal) >= 0 ? p.goal : null, transfer: p.transfer >= 100 ? clampMonthly(p.transfer) : C.transferDefault,
       savedAt: num0(p.savedAt), done: p.done === true };
   }
   // E = X·B; the treat is capped at G; what is left fills the emergency fund first, the rest is long term. The pikadon never
@@ -5565,8 +6367,9 @@
   }
   function planResult(c, glint) {
     var w = function (v) { return 'flex:' + v + ' 1 0'; }; // shares of the amount; the gaps between them always fit
-    var A = amountCfg(), carry = c.L >= A.min;
-    var transfers = planCfg().transfer.map(function (m) { return chipBtn(setAttrs('plan', 'transfer', m), c.M === m, ltr(fmt(m) + ' ₪')); }).join('');
+    var carry = c.L >= 1000;
+    var tl = planCfg().transfer, tOn = otherOn('plan', 'transfer', tl.indexOf(c.M) < 0);
+    var transfers = tl.map(function (m) { return chipBtn(setAttrs('plan', 'transfer', m), !tOn && c.M === m, ltr(fmt(m) + ' ₪')); }).join('') + otherChip('plan', 'transfer', tOn);
     return '<div class="tool-result plan-result"><h4 class="tr-head">התוכנית</h4>' +
       '<div class="plan-bar" role="img" aria-label="קרן חירום ' + fmt(c.toEF) + ' ₪, פינוק ' + fmt(c.T) + ' ₪, טווח ארוך ' + fmt(c.L) + ' ₪">' +
         (c.toEF ? '<i class="ef" style="' + w(c.toEF) + '"></i>' : '') + (c.T ? '<i class="tr" style="' + w(c.T) + '"></i>' : '') +
@@ -5576,6 +6379,7 @@
         '<li class="ef"><b>קרן חירום · ' + money(c.toEF) + (c.soldier ? ' מהמענק' : '') + '</b>' +
           (c.short === 0 ? '<span>היעד: ' + c.B + ' חודשים של ' + money(c.X) + '. מכוסה.</span>'
             : '<span>היעד: ' + money(c.E) + '. חסרים עוד ' + money(c.short) + '.</span><span class="fine">ואם מעבירים כל חודש</span><div class="chips">' + transfers + '</div>' +
+              (tOn ? moneyField('plan', 'transfer', tl.indexOf(c.M) < 0 ? c.M : null, 'כמה בדיוק בחודש', 'למשל 700') : '') +
               '<span>מגיעים ליעד בעוד ' + monthsText(c.months) + '.</span>') +
           '<span class="fine">איפה מחזיקים אותה: נזילה, בסיכון נמוך מאוד ונפרדת מהעו״ש.</span></li>' +
         '<li class="tr"><b>פינוק · ' + (c.T ? money(c.T) : 'בלי') + '</b></li>' +
@@ -5596,28 +6400,32 @@
     if (I.soldier && I.est) {
       html += '<p class="plan-in">לפי מחשבון השחרור: פיקדון ' + money(I.est.pikadon) + ' · מענק ' + money(I.est.grant) + ' <span class="fine">(סכומי ' + esc(CALC.asOf || '') + ')</span></p>' +
         '<button class="link" data-act="tool-calc" data-id="my_plan">לעדכן</button>' +
-        (S.status === 'post' ? '<span class="fine">כמה נשאר מהמענק?</span>' + moneyStepper('plan', 'g', I.G, 0, I.est.grant, 'כמה נשאר מהמענק') : '');
+        (S.status === 'post' ? moneyField('plan', 'g', I.G, 'כמה נשאר מהמענק?') : '');
     } else if (I.soldier) {
       html += '<p class="plan-in">קודם מחשבים כמה יהיה לך בשחרור.</p><button class="btn ghost" data-act="tool-calc" data-id="my_plan">לחשב בדקה</button>';
     } else {
+      var gl = A.presets.filter(function (p) { return p > 0; }), gOn = otherOn('plan', 'g', I.G != null && gl.indexOf(I.G) < 0);
       html += '<span class="fine">כמה כסף יש לך בצד, או ייכנס בקרוב?</span><div class="chips">' +
-        A.presets.map(function (p) { return chipBtn(setAttrs('plan', 'g', p), I.G === p, ltr(fmt(p) + ' ₪')); }).join('') + '</div>' +
-        (I.G != null ? moneyStepper('plan', 'g', I.G, A.min, A.max, 'הסכום') : '');
+        gl.map(function (p) { return chipBtn(setAttrs('plan', 'g', p), !gOn && I.G === p, ltr(fmt(p) + ' ₪')); }).join('') + otherChip('plan', 'g', gOn) + '</div>' +
+        (gOn ? moneyField('plan', 'g', gl.indexOf(I.G) < 0 ? I.G : null, 'כמה בדיוק', 'למשל 15,000') : '');
     }
-    html += '</div><div class="plan-sec"><div class="eyebrow">כמה עולה חודש, רק ההכרחי?</div><p class="fine">אוכל, תחבורה, טלפון, ושכירות אם יש. בלי בילויים וקניות.</p>' +
-      '<div class="chips">' + C.ex.presets.map(function (x) { return chipBtn(setAttrs('plan', 'expenses', x), st.expenses === x, ltr(fmt(x) + ' ₪')); }).join('') + '</div>' +
-      (st.expenses != null ? moneyStepper('plan', 'expenses', st.expenses, C.ex.min, C.ex.max, 'הוצאות הכרחיות בחודש') : '') +
+    var exOn = otherOn('plan', 'expenses', C.ex.presets.indexOf(st.expenses) < 0), trOn = otherOn('plan', 'treat', st.treat > 0 && C.treat.presets.indexOf(st.treat) < 0);
+    html += '</div><div class="plan-sec"><div class="eyebrow">כמה עולה חודש, רק ההכרחי?</div><p class="fine">אוכל, תחבורה, טלפון, ושכירות אם יש. בלי בילויים וקניות. ' +
+        'גרים אצל ההורים? בערך ' + ltr('1,500 ₪') + '. בדירה עם שותפים? בערך ' + ltr('4,000 ₪') + '.</p>' +
+      '<div class="chips">' + C.ex.presets.map(function (x) { return chipBtn(setAttrs('plan', 'expenses', x), !exOn && st.expenses === x, ltr(fmt(x) + ' ₪')); }).join('') + otherChip('plan', 'expenses', exOn) + '</div>' +
+      (exOn ? moneyField('plan', 'expenses', C.ex.presets.indexOf(st.expenses) < 0 ? st.expenses : null, 'כמה בדיוק בחודש', 'למשל 2,000') : '') +
       '<span class="fine">קרן חירום של</span><div class="chips">' + C.buffer.map(function (b) { return chipBtn(setAttrs('plan', 'buffer', b), st.buffer === b, b + ' חודשים'); }).join('') + '</div>' +
       '<p class="fine">כלל האצבע מהשיעור: בין 3 ל-6 חודשים של הוצאות הכרחיות. מתחילים מ-3.</p></div>' +
-      '<div class="plan-sec"><div class="eyebrow">פינוק, בלי רגשות אשם</div><div class="chips">' + chipBtn(setAttrs('plan', 'treat', 0), !st.treat, 'בלי') +
-        C.treat.presets.map(function (x) { return chipBtn(setAttrs('plan', 'treat', x), st.treat === x, ltr(fmt(x) + ' ₪')); }).join('') + '</div>' +
-        (st.treat > 0 ? moneyStepper('plan', 'treat', st.treat, 0, I.G != null ? Math.max(I.G, st.treat) : 50000, 'פינוק') : '') + '</div>';
+      '<div class="plan-sec"><div class="eyebrow">פינוק, בלי רגשות אשם</div><p class="fine">טיול אחרי הצבא, מחשב חדש, חופשה. מה שמחליטים לבזבז, בלי לגעת בשאר.</p><div class="chips">' + chipBtn(setAttrs('plan', 'treat', 0), !trOn && !st.treat, 'בלי') +
+        C.treat.presets.map(function (x) { return chipBtn(setAttrs('plan', 'treat', x), !trOn && st.treat === x, ltr(fmt(x) + ' ₪')); }).join('') + otherChip('plan', 'treat', trOn) + '</div>' +
+        (trOn ? moneyField('plan', 'treat', st.treat > 0 && C.treat.presets.indexOf(st.treat) < 0 ? st.treat : null, 'כמה בדיוק', 'למשל 8,000') : '') +
+        (I.G != null && st.treat > I.G ? '<p class="fine">הפינוק גדול ' + (I.soldier ? 'מהמענק' : 'מכל הסכום') + ', אז התוכנית מחשבת פינוק של ' + money(I.G) + '.</p>' : '') + '</div>';
     if (I.soldier) {
       html += '<div class="plan-sec"><div class="eyebrow">הפיקדון ישמש ל...</div><div class="chips">' +
         GOAL_IDS.map(function (g) { return chipBtn(setAttrs('plan', 'goal', g), st.goal === g, esc(goalLabel(g))); }).join('') + '</div></div>';
     }
-    html += c ? planResult(c, glint)
-      : '<div class="tool-result empty"><p>' + (I.G == null ? (I.soldier ? 'מחשבים קודם את המענק, והתוכנית תופיע כאן.' : 'בוחרים סכום, והתוכנית תופיע כאן.') : 'בוחרים כמה עולה חודש, והתוכנית תופיע כאן.') + '</p></div>';
+    html += '<div class="tool-out">' + (c ? planResult(c, glint)
+      : '<div class="tool-result empty"><p>' + (I.G == null ? (I.soldier ? 'מחשבים קודם את המענק, והתוכנית תופיע כאן.' : 'בוחרים סכום, והתוכנית תופיע כאן.') : 'בוחרים כמה עולה חודש, והתוכנית תופיע כאן.') + '</p></div>') + '</div>';
     return html + toolFoot('התוכנית בנויה רק ממה שבחרת. היא לא בודקת את המצב האישי שלך ולא ממליצה על מוצר או על גוף.');
   }
   // copying failed: the text shows above the button, to select by hand
@@ -5689,10 +6497,17 @@
   function onClick(e) {
     // the notifications popup ignores taps in its first moment (a tap meant for home that landed as it slid up)
     if (Date.now() - askOpenedAt < 450 && e.target.closest('#sheet') && document.querySelector('#sheet .ask-ic, #sheet .ask-welcome, #sheet .tools-intro, #sheet .skins-intro')) return;
-    if (e.target.closest('a[target="_blank"]')) markStepOut(); // a link out (the official calculator, WhatsApp)
+    var aOut = e.target.closest('a[target="_blank"]');
+    if (aOut) {
+      markStepOut(); // a link out (the official calculator, WhatsApp)
+      // 0.41: every link out, by site only (never the full address)
+      track('link_out', { domain: refDomain(aOut.href) || (/^(\w+):/.exec(aOut.getAttribute('href') || '') || [])[1] || null, act: aOut.getAttribute('data-act') || null,
+        in_sheet: !!aOut.closest('#sheet'), lesson_id: session && session.lesson && view === 'lesson' ? session.lesson.id : null });
+    }
     var el = e.target.closest('[data-act]');
     if (!el) return;
     var act = el.getAttribute('data-act'), id = el.getAttribute('data-id');
+    lastAct = act; lastActAt = Date.now();
     switch (act) {
       case 'nav': {
         var navTo = el.getAttribute('data-to');
@@ -5824,9 +6639,12 @@
       case 'restart': notesId = null; startLesson(id, true); break;
       case 'notes': notesId = id; setView('notes'); break;
       case 'notes-close': notesId = null; setView('home'); break;
-      case 'practice': startPractice(false); break;
+      case 'practice': startPractice(false, el.getAttribute('data-from')); break;
       case 'practice-mistakes': startPractice(true); break;
       case 'repair': session = null; startRepair(); break;
+      case 'skip-unit': skipSheet(id, el.getAttribute('data-from')); break;
+      case 'skip-start': startSkip(id, el.getAttribute('data-from')); break;
+      case 'skip-retry': session = null; startSkip(id, 'retry'); break;
       case 'pick':
         if (session && !step().checked) { step().sel = +el.getAttribute('data-i'); sfx.tap(); render(); }
         break;
@@ -5857,9 +6675,12 @@
         sfx.tap();
         var dnId = session && session.lesson ? session.lesson.id : null;
         track('done_next_tapped', { lesson_id: dnId, lessons_done: doneCount(), status_set: !!S.status });
-        doneAsk(function () { chainGo('done_next'); });
+        // 0.40: right after lesson 1 nothing stands between the button and lesson 2 but the status question;
+        // the reminder ask waits for the next time a done screen is left
+        if (doneCount() <= 1) chainGo('done_next'); else doneAsk(function () { chainGo('done_next'); });
         break;
       }
+      case 'done-lesson': sfx.tap(); doneAsk(function () { session = null; chainStart('practice_refill'); }); break;
       case 'done-ask-on': {
         var dBtn = el; dBtn.disabled = true;
         enableReminder('done', true, function () { doneAskGo(); });
@@ -6117,6 +6938,7 @@
   }
 
   function onInput(e) {
+    if (e.target.getAttribute && e.target.getAttribute('data-act') === 'tool-num') { toolTyped(e.target, false); return; }
     if (e.target.classList && e.target.classList.contains('num') && session) {
       var st = step();
       st.input = e.target.value;
@@ -6128,6 +6950,7 @@
   function onKey(e) {
     if (tour && tourKey(e)) return;
     if (e.key === 'Escape' && sheetOpen) { closeSheet(); return; }
+    if (e.key === 'Enter' && e.target.getAttribute && e.target.getAttribute('data-act') === 'tool-num') { e.preventDefault(); e.target.blur(); return; }
     if (e.key === 'Enter' && sheetOpen && e.target.closest && e.target.closest('.soc-form') && e.target.tagName === 'INPUT') {
       e.preventDefault();
       var go = document.querySelector('#sheet .soc-form .btn:not(.text)');
@@ -6142,8 +6965,84 @@
       if (pos < st.order.length) { st.sel = st.order[pos]; render(); }
     } else if (e.key === 'Enter' && (typing || !e.target.closest('button, a'))) {
       e.preventDefault();
-      if (st.kind === 'screen' || st.checked) next(); else check();
+      if (st.kind === 'screen' || st.checked) { session.via = 'key'; next(); } else check();
     }
+  }
+
+  // ---------- 0.42: swipe to the next step ----------
+  // Jonathan's playtest (24.11): people who live in TikTok and Instagram swipe. A sideways swipe on a card, or on a question
+  // after its answer was checked, goes on to the next step, either way (no guessing which side is "forward" in RTL);
+  // the card follows the finger and flies out to that side. "אחורה" stays a button. Before an answer was checked the card
+  // only stretches a little and springs back, and the check button nudges.
+  var SWIPED_KEY = 'dribit.swiped.v1', SWIPE_HINT_KEY = 'dribit.swipeHint.v1';
+  var sw = null;
+  function swiped() { try { return !!localStorage.getItem(SWIPED_KEY); } catch (e) { return true; } }
+  function swipeHint() {
+    if (swiped()) return '';
+    var n = 0;
+    try { n = +localStorage.getItem(SWIPE_HINT_KEY) || 0; } catch (e) { return ''; }
+    if (session.shownIdx !== session.idx) { n++; try { localStorage.setItem(SWIPE_HINT_KEY, String(n)); } catch (e) { /* ignore */ } }
+    if (n > 6) return ''; // the first 6 cards ever
+    return '<div class="swipe-hint" aria-hidden="true"><i>' + ICON.swipe + '</i><span>אפשר גם להחליק הצידה</span></div>';
+  }
+  function swipeCan() {
+    var st = session && step();
+    return !!st && (st.kind === 'screen' || st.checked);
+  }
+  function swipeStart(e) {
+    sw = null;
+    if (view !== 'lesson' || !session || sheetOpen || tour || !e.touches || e.touches.length !== 1) return;
+    var t = e.target;
+    if (t.closest && (t.closest('input, textarea, select, .calc-screen, .match, .order-pool, .order-slots') || !t.closest('.player'))) return;
+    var stage = root.querySelector('.player .stage');
+    if (!stage) return;
+    sw = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now(), dx: 0, axis: null, stage: stage, can: swipeCan(), idx: session.idx };
+  }
+  function swipeMove(e) {
+    if (!sw || !e.touches || !e.touches.length) return;
+    var dx = e.touches[0].clientX - sw.x, dy = e.touches[0].clientY - sw.y;
+    if (!sw.axis) {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      sw.axis = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'x' : 'y';
+      if (sw.axis === 'x') sw.stage.classList.add('dragging');
+    }
+    if (sw.axis !== 'x') return;
+    if (e.cancelable) e.preventDefault(); // no page scroll while the card moves
+    sw.dx = dx;
+    var shown = sw.can ? dx : dx * 0.22 / (1 + Math.abs(dx) / 300); // not yet: a short, stiff stretch
+    if (!reducedMotion()) {
+      sw.stage.style.transform = 'translateX(' + shown + 'px) rotate(' + (shown / 60) + 'deg)';
+      sw.stage.style.opacity = sw.can ? String(Math.max(0.35, 1 - Math.abs(dx) / 500)) : '';
+    }
+  }
+  function swipeEnd() {
+    var g = sw;
+    sw = null;
+    if (!g || g.axis !== 'x') return;
+    var dx = g.dx, v = Math.abs(dx) / Math.max(1, Date.now() - g.t), far = Math.abs(dx) > 70 || (Math.abs(dx) > 35 && v > 0.45);
+    var stage = g.stage;
+    stage.classList.remove('dragging');
+    if (!far || !g.can || !session || session.idx !== g.idx) {
+      stage.style.transform = ''; stage.style.opacity = '';
+      if (far && !g.can) { // the answer is not checked yet: show where to go
+        var btn = root.querySelector('.player-foot .btn, .player-foot .hint');
+        if (btn) { btn.classList.remove('nudge-x'); void btn.offsetWidth; btn.classList.add('nudge-x'); }
+      }
+      return;
+    }
+    try { localStorage.setItem(SWIPED_KEY, dayKey()); } catch (e) { /* ignore */ }
+    session.via = 'swipe';
+    sfx.tap();
+    var go = function () {
+      if (!session || view !== 'lesson' || session.idx !== g.idx) return;
+      session.swipeSide = dx > 0 ? 'l' : 'r'; // flew out to the right: the next one comes in from the left
+      next();
+    };
+    if (reducedMotion()) { go(); return; }
+    stage.classList.add('fly');
+    stage.style.transform = 'translateX(' + (dx > 0 ? 1 : -1) * (window.innerWidth * 0.9) + 'px) rotate(' + (dx > 0 ? 8 : -8) + 'deg)';
+    stage.style.opacity = '0';
+    setTimeout(go, 170);
   }
 
   var hiddenAt = 0, swCheckedAt = 0, stepOutAt = 0, outByApp = false;
@@ -6155,13 +7054,27 @@
     outByApp = !!stepOutAt && hiddenAt - stepOutAt < 60 * 1000;
     stepOutAt = 0;
   }
+  // 0.41: each time the app goes to the background: how long this stretch and the whole visit were, and what was done
+  function sessionHidden(how) {
+    if (!SESS || !SESS.shownAt) return;
+    var stretch = Date.now() - SESS.shownAt;
+    SESS.visibleMs += stretch; SESS.shownAt = 0;
+    sessionTouch();
+    var inLesson = view === 'lesson' && session;
+    track('app_hidden', { how: how, visible_sec: Math.round(stretch / 1000), session_sec: sessionSec(), screens_in_session: SESS.screens,
+      lessons_started_in_session: SESS.lessons, lessons_done_in_session: SESS.done, answers_in_session: SESS.answers, wrong_in_session: SESS.wrong,
+      practice_in_session: SESS.practice, in_lesson: !!inLesson, lesson_id: inLesson && session.lesson ? session.lesson.id : null,
+      step_index: inLesson ? session.idx : null, step_count: inLesson ? stepCount() : null, sheet: sheetInfo ? sheetInfo.by : null });
+  }
   function onHidden() {
     markHidden();
+    sessionHidden('hidden');
     startLeft('hidden');
     if (view === 'lesson' && session) {
       clockStop();
       snapshot();
-      if (session.mode === 'lesson') track('lesson_paused', { lesson_id: session.lesson.id, step_index: session.idx, step_count: stepCount() });
+      if (session.mode === 'lesson') track('lesson_paused', { lesson_id: session.lesson.id, step_index: session.idx, step_count: stepCount(),
+        question_id: step() && step().q ? step().q.id : null, lesson_sec: Math.round(elapsed() / 1000), wrong_so_far: session.wrong || 0 });
     }
     flush();
   }
@@ -6175,11 +7088,17 @@
     if (startEnded && startAt && view !== 'lesson' && (!S.onboarded || !doneCount())) { startEnded = false; startAt = 0; startShown(); }
     var away = hiddenAt ? Date.now() - hiddenAt : 0, byApp = outByApp;
     hiddenAt = 0; outByApp = false;
+    sheetWake();
+    if (SESS && !SESS.shownAt) { SESS.shownAt = Date.now(); sessionTouch(); }
     if (away >= OPEN_AWAY_MS) {
       newOpen();
+      sessionNew('resume');
+      lastScreen = null; // the first screen of the new visit counts as a screen view
       // 0.19.3: an app kept in memory (an iPhone home-screen app, a tab left open) never reloads, so coming back to it
       // the next day sent nothing and the return was missing from Retention. Back after 10 minutes is a new open.
-      track('app_opened', { returning: S.onboarded, lessons_done: doneCount(), xp: S.xp, streak: currentStreak(), source: 'resume', away_min: Math.round(away / 60000) });
+      track('app_opened', { returning: S.onboarded, lessons_done: doneCount(), xp: S.xp, streak: currentStreak(), source: 'resume', away_min: Math.round(away / 60000),
+        push_permission: notifPermission(), has_lesson_in_progress: !!S.inProgress, $set: openSet() });
+      markActiveDay('resume');
       socQuiet(false);
     }
     checkForUpdate();
@@ -6239,8 +7158,35 @@
       '<button class="btn" data-act="close-sheet">מעולה</button>');
   }
 
+  // 0.40: ?pu= is the anonymous id a person had inside Instagram's or TikTok's browser (browserUrl). A browser that
+  // opens for the first time continues with it, before its first event; anywhere else it only leaves the address.
+  function adoptUid() {
+    var m = /[?&]pu=([0-9a-f]{24})(?=&|$)/.exec(location.search || '');
+    if (!m) return;
+    try {
+      var rest = (location.search || '').replace(/^\?/, '').split('&').filter(function (x) { return x && !/^pu=/.test(x); }).join('&');
+      history.replaceState(history.state, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
+    } catch (e) { /* ignore */ }
+    if (FRESH_LOAD && !IN_APP_BROWSER && !IS_NATIVE && !hasProgress() && OPEN_SOURCE === 'inapp_exit') { S.uid = m[1]; save(); }
+  }
+  // 0.40 (the fault check of 21.11: nothing reported a broken screen): a JavaScript error reaches the usage data with
+  // its message and place only, at most 5 in one open
+  var errSent = 0;
+  function reportError(kind, msg, file, line, col) {
+    if (errSent >= 5) return;
+    errSent++;
+    try {
+      track('app_error', { kind: kind, message: String(msg || '').slice(0, 160), file: String(file || '').split('/').pop().split('?')[0].slice(0, 40),
+        line: +line || null, col: +col || null, view: view, lessons_done: DATA ? doneCount() : null });
+    } catch (e) { /* never an error about an error */ }
+  }
+  window.addEventListener('error', function (e) { if (e && e.message) reportError('error', e.message, e.filename, e.lineno, e.colno); });
+  window.addEventListener('unhandledrejection', function (e) { var r = e && e.reason; reportError('promise', r && r.message ? r.message : r, r && r.fileName, r && r.lineNumber, r && r.columnNumber); });
+
   function boot(data) {
     DATA = data;
+    adoptUid();
+    sessionStart();
     indexContent();
     migrateContent();
     root = document.getElementById('app');
@@ -6248,6 +7194,7 @@
     document.documentElement.dir = 'rtl';
     document.addEventListener('click', onClick);
     document.addEventListener('input', onInput);
+    document.addEventListener('change', function (e) { if (e.target.getAttribute && e.target.getAttribute('data-act') === 'tool-num') toolTyped(e.target, true); });
     // 0.19 (Daniel: "שאי אפשר יהיה להעתיק טקסט"): no selecting, copying or long-press menu outside the boxes people type
     // in (the transfer code and the message to copy by hand stay copyable). styles.css turns off selection too.
     var typingBox = function (t) { return !!(t && t.closest && t.closest('input, textarea')); };
@@ -6255,6 +7202,12 @@
       document.addEventListener(ev, function (e) { if (!typingBox(e.target)) e.preventDefault(); });
     });
     document.addEventListener('keydown', onKey);
+    document.addEventListener('touchstart', swipeStart, { passive: true });
+    document.addEventListener('touchmove', swipeMove, { passive: false });
+    document.addEventListener('touchstart', sheetTouchStart, { passive: true });
+    document.addEventListener('touchmove', sheetTouchMove, { passive: false });
+    document.addEventListener('touchend', swipeEnd, { passive: true });
+    document.addEventListener('touchcancel', swipeEnd, { passive: true });
     document.addEventListener('visibilitychange', onVisibility);
     document.addEventListener('pointerdown', function () { lastTouchAt = Date.now(); if (onStartScreen()) startTaps++; }, { capture: true, passive: true });
     // no pinch zoom (Jonathan, 18.10): iPhone ignores user-scalable=no in the viewport, so the gesture is stopped here
@@ -6266,7 +7219,7 @@
       histReplace({ view: 'home' });
       window.addEventListener('popstate', onPop);
     }
-    window.addEventListener('pagehide', function () { markHidden(); startLeft('pagehide'); if (view === 'lesson') { clockStop(); snapshot(); } flush(); });
+    window.addEventListener('pagehide', function () { markHidden(); sessionHidden('pagehide'); startLeft('pagehide'); if (view === 'lesson') { clockStop(); snapshot(); } flush(); });
     window.addEventListener('pageshow', onPageShow);
     window.addEventListener('online', flush);
     setInterval(enTick, 1000); // 0.14: battery countdowns
@@ -6288,7 +7241,7 @@
         history.replaceState(history.state, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
       } catch (e) { /* ignore */ }
       if (teamChanged || teamOn) setTimeout(function () {
-        toast(teamOn ? ICON.check + '<b>מכשיר צוות</b><span>לא נספר בנתונים, וכל השיעורים פתוחים</span>' : '<b>הסימון בוטל</b><span>המכשיר נספר שוב בנתונים</span>', 'info', 3500);
+        toast(teamOn ? ICON.check + '<b>מכשיר צוות</b><span>לא נספר בנתונים, והכול פתוח: שיעורים, כלים, צבעים, תיק מסחר וסוללה</span>' : '<b>הסימון בוטל</b><span>המכשיר נספר שוב בנתונים</span>', 'info', 3500);
       }, 600);
     }
     checkStreakBreak();
@@ -6321,10 +7274,20 @@
       returning: S.onboarded, lessons_done: doneCount(), xp: S.xp, streak: currentStreak(), source: OPEN_SOURCE, ref: OPEN_REF, kind: OPEN_KIND, landing_id: OPEN.lp, go: GO,
       friend_link: !!OPEN.r, group_link: !!OPEN.g,
       reminders: !!(S.reminder && S.reminder.on), days_off: S.daysOff, learned_days_7: learned7(),
-      $set: skinList().length ? { status: S.status, goal_xp: S.goalXp, standalone: isStandalone(), start_unit_id: S.startUnit, days_off: S.daysOff, skin: activeSkin(), skins_open: skinsOpenCount() }
-        : { status: S.status, goal_xp: S.goalXp, standalone: isStandalone(), start_unit_id: S.startUnit, days_off: S.daysOff },
-      $set_once: { first_day: S.firstDay, first_ref: S.ref || 'none' }
+      // 0.41: how long the app took to show (slow loads lose people), where the visit came from, the phone's settings
+      load_ms: loadMs(), $referrer: refDomain(REFERRER) ? REFERRER.split(/[?#]/)[0].split('/').slice(0, 3).join('/') : '$direct',
+      $referring_domain: refDomain(REFERRER) || '$direct', fresh_device: FRESH_LOAD, dark_mode: darkMode(), time_zone: timeZone(), lang: navigator.language || null,
+      push_permission: notifPermission(), has_lesson_in_progress: !!S.inProgress,
+      $set: openSet(),
+      $set_once: { first_day: S.firstDay, first_ref: S.ref || 'none', first_surface: surface(), first_app_version: CFG.version, first_source: OPEN_SOURCE,
+        first_in_app: IN_APP, first_referring_domain: refDomain(REFERRER) || '$direct', first_os: UA.os, first_go: GO || 'none' }
     });
+    if (FRESH_LOAD && !hasProgress()) {
+      // 0.41: a device that never had the app before (moving out of TikTok's or Instagram's browser keeps the same person)
+      track('first_open', { source: OPEN_SOURCE, ref: OPEN_REF, landing_id: OPEN.lp, go: GO, friend_link: !!OPEN.r, group_link: !!OPEN.g,
+        referring_domain: refDomain(REFERRER) || '$direct', moved_from_in_app: OPEN_SOURCE === 'inapp_exit' });
+    }
+    markActiveDay(OPEN_SOURCE);
     if (OPEN_SOURCE === 'push') track('push_clicked', { app_open: false, kind: OPEN_KIND });
     // the app always opens on home; an unfinished lesson waits in the "להמשיך" card at the top (Jonathan, 18.10)
     if (S.inProgress && !(S.onboarded && restoreSession(S.inProgress))) { S.inProgress = null; save(); }
@@ -6363,6 +7326,7 @@
     if (JUMP && view === 'home' && !sheetOpen && !carryCode && !exitCode) { openAsked = true; previewSheet(JUMP); }
     else if (showIntro && view === 'home' && !sheetOpen) { openAsked = true; daysOffIntro(); }
     else if (OPEN_SOURCE !== 'push') maybeAsk();
+    else reminderLand();
     registerSW();
     syncPush();
     socQuiet(false);
