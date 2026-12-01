@@ -11,11 +11,12 @@
    At most one reminder a day per person: reminder_sent is recorded before the pushes go out (if PostHog does not take it,
    nothing is sent and the run fails), and the run does not end until PostHog shows it, so the next run, which the
    workflow's concurrency group holds until this one ends, skips those people. Queries skip PostHog's result cache.
-   The same batch also records a reminder_index event (under the sender's own id, dribit-reminders) that lists everyone
-   the run reminds, and the next run skips anyone found in either record. PostHog stores events by distinct id, and one
-   person's record can show up many minutes late: on 18.11.2026 one of 10 records came more than 7 minutes after the
-   others, so the run warned that a run right after it could remind that person again. The index sits elsewhere in
-   PostHog, so the run can end as soon as either record is complete. Because of that, a run that cannot read the index
+   Once PostHog took those records, the run also records reminder_index events that list everyone it reminds, three
+   copies under the sender's own ids (INDEX_IDS), and the next run skips anyone found in any of them. PostHog stores
+   events by distinct id, and one person's record can show up many minutes late: on 18.11.2026 one of 10 records came
+   more than 7 minutes after the others, and on 1.12.2026 two of 12 were still missing after 4 minutes, so the run warned
+   that a run right after it could remind them again. Each copy of the list sits under its own id, so the run can end as
+   soon as the personal records or one full copy of the list shows. Because of that, a run that cannot read the lists
    sends nothing and fails (the next run tries again).
    Needs: POSTHOG_API_KEY (a PostHog personal API key with query:read) and VAPID_PRIVATE_KEY (the pair of
    reminders.vapidPublicKey in config.js). Without them the run fails once a day (the first run in the window) with the
@@ -68,9 +69,14 @@ const API_KEY = (process.env.POSTHOG_API_KEY || '').trim();
 // this run's id on its daily reminder_sent and reminder_index events, to wait until PostHog shows them
 const RUN = crypto.randomUUID();
 const POLL_MS = +(process.env.POLL_MS || 10000);
-const POLL_TRIES = 36; // about 6 minutes; timeout-minutes in the workflow leaves room for it
+const POLL_TRIES = 48; // about 8 minutes; timeout-minutes in the workflow leaves room for it
 // people per reminder_index event, so no single event grows large
 const INDEX_CHUNK = 200;
+// one copy of the list per id: PostHog can be late with one id and on time with the others
+const INDEX_IDS = ['dribit-reminders', 'dribit-reminders-2', 'dribit-reminders-3'];
+// how long one PostHog request may take before it counts as failed (a hung request must not use up the job's time)
+const QUERY_TIMEOUT_MS = 60000;
+const CAPTURE_TIMEOUT_MS = 20000;
 const VAPID_PRIVATE = (process.env.VAPID_PRIVATE_KEY || '').trim();
 
 // the same lines as config.reminders.messages (0.44), one per date so two days in a row never repeat
@@ -108,18 +114,19 @@ let PROJECT = (process.env.POSTHOG_PROJECT_ID || '').trim();
 async function api(pathname, body) {
   for (let i = 0; ; i++) {
     if (i) await new Promise((r) => setTimeout(r, 2000 * i));
-    let r;
+    let r, text;
     try {
       r = await fetch(PH_API + pathname, {
         method: body ? 'POST' : 'GET',
         headers: { Authorization: `Bearer ${API_KEY}`, 'Content-Type': 'application/json' },
-        body: body ? JSON.stringify(body) : undefined
+        body: body ? JSON.stringify(body) : undefined,
+        signal: AbortSignal.timeout(QUERY_TIMEOUT_MS)
       });
+      text = await r.text();
     } catch (e) { if (i < 2) continue; throw e; }
-    if (r.ok) return r.json();
-    const text = (await r.text()).replace(/\s+/g, ' ').slice(0, 200);
+    if (r.ok) return JSON.parse(text);
     if ((r.status === 429 || r.status >= 500) && i < 2) continue;
-    throw new Error(`PostHog ${pathname} answered ${r.status}: ${text}`);
+    throw new Error(`PostHog ${pathname} answered ${r.status}: ${text.replace(/\s+/g, ' ').slice(0, 200)}`);
   }
 }
 async function projectId() {
@@ -140,8 +147,8 @@ async function hogql(query) {
 // must: true throws when PostHog does not take the events (after 3 tries), so a run that cannot record who it reminded
 // sends nothing and shows red
 async function capture(list, must) {
-  if (!list.length) return;
-  if (!PH_KEY) { if (must) throw new Error('config.js has no posthogKey, so the run cannot record who it reminded. Nothing was sent.'); return; }
+  if (!list.length) return true;
+  if (!PH_KEY) { if (must) throw new Error('config.js has no posthogKey, so the run cannot record who it reminded. Nothing was sent.'); return false; }
   const batch = list.map((e) => ({
     uuid: crypto.randomUUID(), event: e.event, timestamp: new Date().toISOString(),
     properties: Object.assign({ distinct_id: e.distinct_id, app_version: APP_VERSION, platform: 'sender' }, e.properties)
@@ -150,13 +157,14 @@ async function capture(list, must) {
   for (let i = 0; i < 3; i++) {
     if (i) await new Promise((r) => setTimeout(r, 2000 * i));
     try {
-      const r = await fetch(`${PH_INGEST}/batch/`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ api_key: PH_KEY, batch }) });
-      if (r.ok) return;
+      const r = await fetch(`${PH_INGEST}/batch/`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ api_key: PH_KEY, batch }), signal: AbortSignal.timeout(CAPTURE_TIMEOUT_MS) });
+      if (r.ok) return true;
       why = `HTTP ${r.status}`;
     } catch (e) { why = String((e && e.message) || e).slice(0, 100); }
   }
   if (must) throw new Error(`PostHog did not take the reminder records (${why}), so nothing was sent. The next run tries again.`);
   console.log(`PostHog did not accept the run's events (${why})`);
+  return false;
 }
 
 async function main() {
@@ -223,12 +231,15 @@ async function main() {
   const payload = JSON.stringify({ title: 'דריבית', body: MESSAGES[which], url: './?source=push', tag: 'daily-' + t.date });
   const events = [];
   const sentRecord = (s) => ({ event: 'reminder_sent', distinct_id: s.uid, properties: { weekday: t.weekday, message: which, push_service: host(s.endpoint), run: RUN } });
-  // the same people again, a few hundred per event, under the sender's own id (a comma would break the list; app ids have none)
+  // the same people again, a few hundred per event, once under each of the sender's own ids (a comma would break the
+  // list; app ids have none)
   const listed = targets.map((s) => String(s.uid || '')).filter((uid) => uid && !uid.includes(','));
+  const chunks = [];
+  for (let i = 0; i < listed.length; i += INDEX_CHUNK) chunks.push(listed.slice(i, i + INDEX_CHUNK).join(','));
   const indexRecords = [];
-  for (let i = 0; i < listed.length; i += INDEX_CHUNK) {
-    indexRecords.push({ event: 'reminder_index', distinct_id: 'dribit-reminders', properties: { run: RUN, uids: listed.slice(i, i + INDEX_CHUNK).join(','), $process_person_profile: false } });
-  }
+  INDEX_IDS.forEach((id) => chunks.forEach((uids) => {
+    indexRecords.push({ event: 'reminder_index', distinct_id: id, properties: { run: RUN, uids, $process_person_profile: false } });
+  }));
   const send = async (s, body, onSent) => {
     try {
       await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, body, { TTL: 6 * 3600, urgency: 'normal' });
@@ -249,22 +260,31 @@ async function main() {
     console.log(`Would send "${MESSAGES[which]}" to ${targets.length} of ${all.length} subscriptions.`);
     await shown(); // checks that the wait queries work, without waiting
   } else if (targets.length) {
-    await capture(targets.map(sentRecord).concat(indexRecords), true);
+    await capture(targets.map(sentRecord), true);
+    // the lists only after PostHog took the personal records: a list must never name people who got no push. If the lists
+    // do not go in, the run still sends and waits for the personal records alone, as before the lists existed
+    if (!(await capture(indexRecords))) console.log("::warning::PostHog did not take this run's reminder lists; the run waits for the personal records alone.");
     await inBatches(targets, (s) => send(s, payload, () => { counts.sent++; }));
   }
   events.push({ event: 'reminder_run', distinct_id: 'dribit-reminders', properties: Object.assign({ dry_run: DRY, weekday: t.weekday, run: RUN, $process_person_profile: false }, counts) });
   if (!DRY) await capture(events);
-  // hold the concurrency group until PostHog shows this run's reminder_sent records, or all of its reminder_index events,
-  // so the next run skips these people
+  // hold the concurrency group until PostHog shows this run's reminder_sent records, or one full copy of its
+  // reminder_index list, so the next run skips these people. The wait ends after POLL_TRIES checks, and also after a fixed
+  // time, so slow or retried checks cannot run past the job's time limit
   if (!DRY && targets.length) {
+    let why = '';
+    const started = Date.now();
+    const deadline = started + POLL_TRIES * POLL_MS + 120000;
     for (let i = 0; ; i++) {
-      const n = await shown();
+      // a failed check counts as nothing shown yet, so the run keeps the concurrency group and tries again
+      let n = { records: 0, index: 0 };
+      try { n = await shown(); why = ''; } catch (e) { why = String((e && e.message) || e).slice(0, 200); }
       if (n.records >= targets.length) { console.log(`PostHog shows the ${n.records} reminder record${n.records === 1 ? '' : 's'} of this run.`); break; }
-      if (indexRecords.length && n.index >= indexRecords.length) {
+      if (chunks.length && n.index >= chunks.length) {
         console.log(`PostHog shows this run's reminder list${n.records < targets.length ? ` (and ${n.records} of ${targets.length} personal records so far)` : ''}.`);
         break;
       }
-      if (i >= POLL_TRIES) { console.log(`::warning::PostHog shows only ${n.records} of ${targets.length} reminder records and ${n.index} of ${indexRecords.length} reminder lists after about ${Math.round(POLL_TRIES * POLL_MS / 1000)} s; a run right after this one could remind them again.`); break; }
+      if (i >= POLL_TRIES || Date.now() >= deadline) { console.log(`::warning::PostHog shows only ${n.records} of ${targets.length} reminder records and no full copy of the reminder list after about ${Math.round((Date.now() - started) / 1000)} s; a run right after this one could remind them again.${why ? ` Last check failed: ${why}` : ''}`); break; }
       await new Promise((r) => setTimeout(r, POLL_MS));
     }
   }
@@ -348,21 +368,24 @@ async function diagnose(all, t) {
   console.log(JSON.stringify({ diagnose: true, subscriptions: all.length, used_today_without_reminders: others.size }));
 }
 
-// how many of this run's daily reminder_sent events, and of its reminder_index events, PostHog shows (one query per try)
+// how many of this run's daily reminder_sent events PostHog shows, and how many reminder_index events the most complete
+// copy of its list has (one query per try). Counted by event uuid: capture() sends the same events again after an error,
+// and a copy PostHog had already stored stays in the table for a while, so counting rows could end the wait early
 async function shown() {
-  const r = await hogql("SELECT countIf(event = 'reminder_sent'), countIf(event = 'reminder_index') FROM events " +
+  const perCopy = INDEX_IDS.map((id) => `uniqIf(uuid, event = 'reminder_index' AND distinct_id = '${id}')`).join(', ');
+  const r = await hogql(`SELECT uniqIf(uuid, event = 'reminder_sent'), ${perCopy} FROM events ` +
     `WHERE event IN ('reminder_sent', 'reminder_index') AND properties.run = '${RUN}' AND timestamp > now() - INTERVAL 1 HOUR`);
   const row = r[0] || [];
-  return { records: +(row[0] || 0), index: +(row[1] || 0) };
+  return { records: +(row[0] || 0), index: Math.max(0, ...INDEX_IDS.map((id, i) => +(row[i + 1] || 0))) };
 }
 
-// everyone that today's earlier daily runs listed in reminder_index. An earlier run may have ended on these lists while
+// everyone that today's earlier daily runs listed in reminder_index, in any copy. An earlier run may have ended on these lists while
 // someone's own reminder_sent was still late, so a run that cannot read them must not send: it stops before recording or
 // sending anything (red in Actions), and the next run tries again.
 async function indexed(today) {
   let rows;
   try {
-    rows = await hogql(`SELECT properties.uids FROM events WHERE event = 'reminder_index' AND distinct_id = 'dribit-reminders' AND ${today} LIMIT 10000`);
+    rows = await hogql(`SELECT properties.uids FROM events WHERE event = 'reminder_index' AND distinct_id IN (${INDEX_IDS.map((id) => `'${id}'`).join(', ')}) AND ${today} LIMIT 10000`);
   } catch (e) {
     throw new Error(`Could not read today's reminder lists from PostHog (${String((e && e.message) || e).slice(0, 200)}), so nothing was sent. The next run tries again.`);
   }

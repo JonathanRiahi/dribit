@@ -54,7 +54,7 @@ const q90 = (xs) => { if (!xs.length) return null; const s = xs.slice().sort((a,
   console.log(team.line());
   const T = team.not();
   const W = `timestamp >= toDateTime('${SINCE} 00:00:00', 'Asia/Jerusalem') AND ${T}`;
-  const APP = `${P('app_version')} != '' AND event NOT IN ('landing_view', 'landing_cta', 'landing_leave', 'reminder_sent', 'reminder_run')`;
+  const APP = `${P('app_version')} != '' AND event NOT IN ('landing_view', 'landing_cta', 'landing_leave', 'reminder_sent', 'reminder_run', 'reminder_index')`;
 
   // ---------- 1. volume and reach ----------
   await section('1. לפי יום: אנשים באפליקציה, חדשים, אירועים', ['day', 'people (any app event)', 'opened', 'finished a lesson', 'events', 'IL people', 'not IL people'], `
@@ -240,7 +240,7 @@ const q90 = (xs) => { if (!xs.length) return null; const s = xs.slice().sort((a,
           SELECT person_id, min(timestamp) AS t0, argMin(toString(properties.$geoip_country_code), timestamp) AS c FROM events
           WHERE event = 'app_opened' AND timestamp >= toDateTime('2026-09-01 00:00:00') AND ${T} GROUP BY person_id)
         WHERE t0 >= toDateTime('${NEW_FROM}:00', 'Asia/Jerusalem') AND c = 'IL') n ON e.person_id = n.pid
-      WHERE e.timestamp >= toDateTime('${NEW_FROM}:00', 'Asia/Jerusalem') - INTERVAL 1 HOUR AND e.event NOT IN ('reminder_sent', 'reminder_run')
+      WHERE e.timestamp >= toDateTime('${NEW_FROM}:00', 'Asia/Jerusalem') - INTERVAL 1 HOUR AND e.event NOT IN ('reminder_sent', 'reminder_run', 'reminder_index')
       ORDER BY e.person_id, e.timestamp LIMIT 60000`);
     const SHORT = { app_opened: 'OPEN', start_screen_shown: 'first', start_screen_still: null, start_screen_left: 'left', start_screen_tapped: 'tapStart', onboarding_done: null, lesson_started: 'L+', step_viewed: null,
       question_answered: null, lesson_completed: 'L✓', lesson_paused: 'pause', lesson_exited: 'exit', lesson_resumed: 'resume', status_set: 'status', push_popup_shown: 'remAsk', push_declined: 'remNo',
