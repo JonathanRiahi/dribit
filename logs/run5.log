@@ -1,0 +1,16 @@
+2026-12-02 18:48:36.396 Dribit[20575:61492] DRIBIT-APP load http://localhost:8765/?source=ios
+2026-12-02 18:48:38.165 Dribit[20575:61492] DRIBIT-APP asked the site
+2026-12-02 18:48:41.528 Dribit[20575:61492] DRIBIT-APP the site answered
+2026-12-02 18:48:41.656 Dribit[20575:61492] DRIBIT-APP page ready
+2026-12-02 18:48:41.840 Dribit[20575:61492] DRIBIT-APP finished http://localhost:8765/?source=ios
+2026-12-02 18:48:45.868 Dribit[20575:61492] DRIBIT-TEST app version = 0.45.5
+2026-12-02 18:48:45.870 Dribit[20575:61492] DRIBIT-TEST app sheet = (closed)
+2026-12-02 18:48:45.872 Dribit[20575:61492] DRIBIT-TEST app install-asks = false
+2026-12-02 18:48:45.872 Dribit[20575:61492] DRIBIT-TEST app online = true
+2026-12-02 18:48:45.875 Dribit[20575:61492] DRIBIT-TEST app offline-copy = {"registered":true,"controlled":true}
+2026-12-02 18:48:45.882 Dribit[20575:61492] DRIBIT-TEST app status = {"permission":"granted"}
+2026-12-02 18:48:45.916 Dribit[20575:61492] DRIBIT-TEST app pending-count = 13
+2026-12-02 18:48:45.918 Dribit[20575:61492] DRIBIT-TEST app pending-first = {"id":"daily-2026-12-03-0","at":"Thu Dec 03 2026 11:18:00 GMT+0000 (Coordinated Universal Time)","body":"הפיקדון: כסף שמחכה לך"}
+2026-12-02 18:48:45.920 Dribit[20575:61492] DRIBIT-TEST app pending-last = {"id":"daily-2026-12-15-1","at":"Tue Dec 15 2026 17:12:00 GMT+0000 (Coordinated Universal Time)"}
+2026-12-02 18:48:45.923 Dribit[20575:61492] DRIBIT-TEST app state = {"reminder":{"on":true,"native":true,"hour":18,"since":"2026-12-01"},"installSeen":true,"lessons":1}
+2026-12-02 18:48:45.924 Dribit[20575:61492] DRIBIT-TEST app done = true

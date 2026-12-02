@@ -1,0 +1,4 @@
+2026-12-02 18:48:58.757 Dribit[21341:63530] DRIBIT-APP load http://localhost:8765/?source=ios
+2026-12-02 18:48:59.832 Dribit[21341:63530] DRIBIT-APP asked the site
+2026-12-02 18:48:59.865 Dribit[21341:63530] DRIBIT-APP failed NSURLErrorDomain -1004
+2026-12-02 18:48:59.865 Dribit[21341:63530] DRIBIT-APP no connection screen

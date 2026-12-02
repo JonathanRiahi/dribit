@@ -1,0 +1,9 @@
+2026-12-02 18:49:47.224 Dribit[21768:65197] DRIBIT-APP load http://localhost:8765/?source=ios
+2026-12-02 18:49:49.692 Dribit[21768:65197] DRIBIT-APP asked the site
+2026-12-02 18:49:50.284 Dribit[21768:65197] DRIBIT-APP the site answered
+2026-12-02 18:49:50.609 Dribit[21768:65197] DRIBIT-APP page ready
+2026-12-02 18:49:54.331 Dribit[21768:65197] DRIBIT-APP finished http://localhost:8765/?source=ios
+2026-12-02 18:49:54.868 Dribit[21768:65197] DRIBIT-TEST seed ask = saved
+2026-12-02 18:49:54.895 Dribit[21768:65197] DRIBIT-APP asked the site
+2026-12-02 18:49:55.632 Dribit[21768:65197] DRIBIT-APP the site answered
+2026-12-02 18:49:56.681 Dribit[21768:65197] DRIBIT-APP finished http://localhost:8765/?source=ios

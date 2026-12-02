@@ -1,0 +1,21 @@
+2026-12-02 18:46:16.382 Dribit[16814:51350] DRIBIT-APP load https://jonathanriahi.github.io/dribit/?source=ios
+2026-12-02 18:46:18.300 Dribit[16814:51350] DRIBIT-APP asked the site
+2026-12-02 18:46:22.682 Dribit[16814:51350] DRIBIT-APP the site answered
+2026-12-02 18:46:22.969 Dribit[16814:51350] DRIBIT-APP page ready
+2026-12-02 18:46:23.588 Dribit[16814:51350] DRIBIT-APP finished https://jonathanriahi.github.io/dribit/?source=ios
+2026-12-02 18:46:27.188 Dribit[16814:51350] DRIBIT-TEST native = {"platform":"ios","appVersion":"1.0.1","build":"1","os":"26.5"}
+2026-12-02 18:46:27.198 Dribit[16814:51350] DRIBIT-TEST page = {"title":"דריבית","url":"https://jonathanriahi.github.io/dribit/?source=ios","w":440,"h":894,"dpr":3}
+2026-12-02 18:46:27.201 Dribit[16814:51350] DRIBIT-TEST ua = Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 DribitApp/1.0.1
+2026-12-02 18:46:27.204 Dribit[16814:51350] DRIBIT-TEST safe-area = {"top":0,"bottom":34}
+2026-12-02 18:46:27.206 Dribit[16814:51350] DRIBIT-TEST web-features = {"serviceWorker":true,"push":false,"notification":false,"share":"function","vibrate":"undefined","standalone":false,"displayStandalone":false}
+2026-12-02 18:46:27.214 Dribit[16814:51350] DRIBIT-TEST service-worker = {"registered":true,"scope":"https://jonathanriahi.github.io/dribit/","controlled":true}
+2026-12-02 18:46:27.217 Dribit[16814:51350] DRIBIT-TEST caches = ["dribit-0.45.5-ae9ecd1a","dribit-fonts"]
+2026-12-02 18:46:27.218 Dribit[16814:51350] DRIBIT-TEST storage = {"fromEarlierRun":"1796237091795","progress":true}
+2026-12-02 18:46:27.254 Dribit[16814:51350] DRIBIT-TEST notifications.status = {"permission":"default"}
+2026-12-02 18:46:27.267 Dribit[16814:51350] DRIBIT-TEST launch.info = {"notification":null}
+2026-12-02 18:46:27.272 Dribit[16814:51350] DRIBIT-TEST ads.attribution = {"error":"no token"}
+2026-12-02 18:46:27.327 Dribit[16814:51350] DRIBIT-TEST schedule = {"scheduled":2}
+2026-12-02 18:46:27.344 Dribit[16814:51350] DRIBIT-TEST pending = {"items":[]}
+2026-12-02 18:46:27.363 Dribit[16814:51350] DRIBIT-TEST pending-after-cancel = {"items":[]}
+2026-12-02 18:46:27.389 Dribit[16814:51350] DRIBIT-TEST unknown-command = rejected: unknown command: no.such.command
+2026-12-02 18:46:27.390 Dribit[16814:51350] DRIBIT-TEST done = true
