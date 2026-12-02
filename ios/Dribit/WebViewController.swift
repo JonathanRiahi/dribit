@@ -399,6 +399,8 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         case "launch.info":
             let opened: Any = Reminders.shared.takeOpened() ?? NSNull()
             replyHandler(["notification": opened], nil)
+        case "ads.attribution": // 1.0.1: did the install come from an Apple Ads ad (see Attribution.swift)
+            Attribution.fetch { replyHandler($0, nil) }
         case "haptic":
             Haptics.play(text("type"))
             replyHandler(true, nil)

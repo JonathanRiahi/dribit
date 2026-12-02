@@ -29,6 +29,8 @@
     await log('storage', { fromEarlierRun: before, progress: !!localStorage.getItem('dribit.progress.v1') });
     await log('notifications.status', await N.call('notifications.status'));
     await log('launch.info', await N.call('launch.info'));
+    // 1.0.1: a simulator has no App Store install, so Apple gives no token or says false; either way the call must answer
+    await log('ads.attribution', await N.call('ads.attribution'));
     await N.call('haptic', { type: 'success' });
     await log('schedule', await N.call('notifications.schedule', { items: [
       { id: 'test-1', at: Date.now() + 3600000, title: 'דריבית', body: 'בדיקה ראשונה' },

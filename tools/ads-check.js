@@ -53,7 +53,7 @@ const ADS_START = "toDateTime('2026-11-30 14:00:00', 'Asia/Jerusalem')"; // firs
   const P = `
     SELECT p.person_id AS pid, p.t0 AS t0, p.d0 AS d0, p.ds AS ds,
       coalesce(l.st, 0) AS st, coalesce(l.nfin, 0) AS nfin, coalesce(l.l1, 0) AS l1, coalesce(r.rem, 0) AS rem,
-      a.aa AS aa, a.kw AS kw, toDate(toTimeZone(now(), 'Asia/Jerusalem')) AS td
+      coalesce(a.has, 0) AS has_a, a.aa AS aa, a.kw AS kw, toDate(toTimeZone(now(), 'Asia/Jerusalem')) AS td
     FROM (
       SELECT person_id, min(timestamp) AS t0, toDate(toTimeZone(min(timestamp), 'Asia/Jerusalem')) AS d0,
         argMin(${CTRY}, timestamp) AS c, argMin(${IOS_APP}, timestamp) AS ia, groupUniqArray(toDate(${IL})) AS ds
@@ -69,7 +69,7 @@ const ADS_START = "toDateTime('2026-11-30 14:00:00', 'Asia/Jerusalem')"; // firs
       FROM events WHERE event IN ('native_reminder_on', 'push_subscribed') AND ${SINCE} AND ${T} GROUP BY person_id
     ) r ON p.person_id = r.person_id
     LEFT JOIN (
-      SELECT person_id, argMax(toString(properties.apple_ads), timestamp) AS aa, argMax(toString(properties.keyword_id), timestamp) AS kw
+      SELECT person_id, 1 AS has, argMax(toString(properties.apple_ads), timestamp) AS aa, argMax(toString(properties.keyword_id), timestamp) AS kw
       FROM events WHERE event = 'install_attribution' AND ${SINCE} AND ${T} GROUP BY person_id
     ) a ON p.person_id = a.person_id
     WHERE p.c = 'IL' AND p.ia AND p.d0 >= toDate('${FROM}')`;
@@ -79,7 +79,7 @@ const ADS_START = "toDateTime('2026-11-30 14:00:00', 'Asia/Jerusalem')"; // firs
     SELECT formatDateTime(toTimeZone(t0, 'Asia/Jerusalem'), '%d.%m %H:%i'), if(t0 >= ${ADS_START}, 'yes', 'no'),
       if(st, 'yes', 'no'), nfin,
       if(d0 > addDays(td, -2), 'not yet', if(has(ds, addDays(d0, 1)), 'YES', 'no')), length(ds),
-      formatDateTime(arrayMax(ds), '%d.%m'), if(rem, 'yes', 'no'), if(aa = '', '-', if(kw != '' AND kw != 'null', concat(aa, ' kw ', kw), aa))
+      formatDateTime(arrayMax(ds), '%d.%m'), if(rem, 'yes', 'no'), if(has_a = 0, '-', if(kw != '' AND kw != 'null', concat(aa, ' kw ', kw), aa))
     FROM (${P}) ORDER BY t0`));
 
   print('לפי יום ראשון: חדשים מישראל באייפון', ['first day', 'new', 'started', 'finished 1+', 'finished 3+', 'reminder on', 'came back next day (full day passed)', 'active 2+ days'], await hogql(`
@@ -95,7 +95,7 @@ const ADS_START = "toDateTime('2026-11-30 14:00:00', 'Asia/Jerusalem')"; // firs
 
   print('מדויק (מגרסה 1.0.1 של האפליקציה): מה אפל ענתה', ['apple_ads', 'people', 'started', 'finished 1+', 'came back next day (full day passed)', 'active 2+ days'], await hogql(`
     SELECT aa, count(), countIf(st), countIf(l1), countIf(d0 <= addDays(td, -2) AND has(ds, addDays(d0, 1))), countIf(length(ds) >= 2)
-    FROM (${P}) WHERE aa != '' GROUP BY aa ORDER BY aa`));
+    FROM (${P}) WHERE has_a = 1 GROUP BY aa ORDER BY aa`));
 
   print('כל אירועי install_attribution (כולל מי שהתקין לפני 1.0.1 ועדכן)', ['apple_ads', 'conversion', 'events', 'people', 'first', 'last'], await hogql(`
     SELECT toString(properties.apple_ads), toString(properties.conversion_type), count(), uniq(person_id),
