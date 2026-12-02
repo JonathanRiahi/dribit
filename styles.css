@@ -1068,6 +1068,44 @@ details.offer > summary:focus-visible { outline-offset: -3px; }
 .compare.on-done > details.offer + details.offer { margin-top: 0; }
 .compare .fine, .chip.plain { color: var(--ink-2); }
 
+/* 0.45.5: several offers as one table (app.js offerTable). A header row, then one folded tray per partner: logo and name,
+   the gift, the deposit, how long, a chevron. Tags above a row are facts (biggest gift, smallest deposit, regulator). */
+.otable { --ot-cols: 66px minmax(0, 1.05fr) minmax(0, 1fr) minmax(0, .9fr) 14px; display: flex; flex-direction: column; gap: 10px; align-self: stretch; }
+.ot-head { display: grid; grid-template-columns: var(--ot-cols); gap: 6px; padding: 0 10px; font-size: 13px; font-weight: 700; line-height: 1.25; color: var(--ink-2); text-align: center; }
+.ot-row > summary.ot-sum { display: flex; flex-direction: column; gap: 10px; padding: 12px 10px; }
+.ot-tags { padding-inline: 4px; }
+.ot-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.ot-tag { display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 700; line-height: 1.6; background: var(--surface-2); color: var(--ink-2); }
+.ot-tag.get { background: var(--gold-soft); color: var(--gold-ink); }
+.ot-tag.need { background: var(--q-teal-soft); color: var(--q-teal-ink); }
+.ot-row-in { display: grid; grid-template-columns: var(--ot-cols); gap: 6px; align-items: center; }
+.ot-who { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+.ot-who .offer-logo { width: 42px; height: 42px; border-radius: 11px; }
+.ot-name { font-size: 12.5px; font-weight: 700; line-height: 1.2; color: var(--ink); text-align: center; }
+.ot-cell { display: flex; flex-direction: column; align-items: center; justify-content: center; align-self: stretch; text-align: center; min-width: 0; min-height: 44px; }
+.ot-cell.need, .ot-cell.hold { border-inline-start: 2px solid var(--line); }
+.ot-k { display: none; }
+.ot-cell b { font-family: var(--font-display); font-weight: 600; font-size: 15.5px; line-height: 1.25; color: var(--ink); }
+.ot-cell.get b { padding: 4px 7px; border-radius: 10px; background: var(--gold-soft); color: var(--gold-ink); font-size: 16.5px; white-space: nowrap; }
+.ot-cell.need b { white-space: nowrap; }
+.ot-cell.hold b { font-family: var(--font-body); font-size: 14.5px; font-weight: 700; }
+.ot-chev { display: grid; place-items: center; }
+.ot-chev svg { width: 18px; height: 18px; color: var(--ink-2); transform: rotate(-90deg); transition: transform .18s ease; }
+details.ot-row[open] .ot-chev svg { transform: rotate(90deg); }
+details.ot-row[open] > summary.ot-sum { border-bottom: 2px solid var(--line); margin-bottom: 14px; border-radius: var(--r-md) var(--r-md) 0 0; }
+details.ot-row[open] { border-color: var(--brand); }
+.ot-note { font-size: 14px; color: var(--ink-2); }
+.cmp-table { margin-top: 4px; }
+@media (max-width: 360px) {
+  .otable { --ot-cols: 58px minmax(0, 1.05fr) minmax(0, 1fr) minmax(0, .9fr) 12px; }
+  .ot-head, .ot-row > summary.ot-sum { padding-inline: 8px; }
+  .ot-row-in, .ot-head { gap: 4px; }
+  .otable { --ot-cols: 52px minmax(0, 1.05fr) minmax(0, 1fr) minmax(0, .9fr) 12px; }
+  .ot-who .offer-logo { width: 36px; height: 36px; border-radius: 9px; } .ot-name { font-size: 11.5px; }
+  .ot-cell b { font-size: 14px; } .ot-cell.get b, .ot-cell.need b { white-space: normal; }
+  .ot-cell.get b { font-size: 14.5px; padding-inline: 5px; } .ot-cell.hold b { font-size: 13px; }
+}
+
 /* on the 5.2 done screen: the card stands alone, with a line above and the way back to the comparison below */
 .compare.on-done { margin-top: 0; padding-top: 0; border-top: 0; gap: 10px; }
 .compare.on-done > .eyebrow { color: var(--ink-2); }

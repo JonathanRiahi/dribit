@@ -1999,16 +1999,9 @@
       '<p class="offer-note" aria-hidden="true">' + offerFill(p, o.ctaNote) + '</p>' +
       (c ? '<button class="link quiet" data-act="partner-check" data-v="undo" ' + d + '>' + esc(c.undo) + '</button>' : '') + '</div>';
   }
-  // fold: a tray that opens on tap (always in the comparison; on the done screen when there is more than one offer)
-  function partnerOffer(p, optionId, place, fold) {
-    var o = p.offer;
-    if (!o) return '';
-    var d = offerData(p, optionId, place);
-    fold = fold || place === 'unit_sheet';
-    var head = '<span class="offer-top">' + partnerLogo(p) +
-        '<span class="offer-id"><b>' + esc(p.name) + '</b><span>' + offerFill(p, o.kind) + '</span></span>' + (fold ? ICON.chevron : '') + '</span>' +
-      '<span class="offer-lead">' + offerFill(p, o.summary) + '</span>' +
-      (fold ? '<span class="offer-hint">' + offerFill(p, o.openHint || 'לכל התנאים ולקישור') + ICON.chevron + '</span>' : '');
+  // the open part of an offer: what it takes, the steps, the terms, the self-check and the link, the official terms, regulation
+  function offerBody(p, optionId, place) {
+    var o = p.offer, d = offerData(p, optionId, place);
     var tile = function (t, cls) {
       return '<div class="offer-tile ' + cls + '"><span>' + offerFill(p, t.label) + '</span><b>' + ltr(offerFill(p, t.value)) + '</b><span>' + offerFill(p, t.note) + '</span></div>';
     };
@@ -2025,9 +2018,62 @@
       ((o.more || []).length ? '<details class="offer-more"><summary data-act="partner-more" ' + d + '><span>' + offerFill(p, o.moreTitle) + '</span>' + ICON.chevron + '</summary>' +
         o.more.map(function (t) { return '<p>' + offerFill(p, t) + '</p>'; }).join('') + '</details>' : '') +
       '</div>';
+    return body;
+  }
+  // fold: a tray that opens on tap (always in the comparison; on the done screen when there is more than one offer)
+  function partnerOffer(p, optionId, place, fold) {
+    var o = p.offer;
+    if (!o) return '';
+    var d = offerData(p, optionId, place);
+    fold = fold || place === 'unit_sheet';
+    var head = '<span class="offer-top">' + partnerLogo(p) +
+        '<span class="offer-id"><b>' + esc(p.name) + '</b><span>' + offerFill(p, o.kind) + '</span></span>' + (fold ? ICON.chevron : '') + '</span>' +
+      '<span class="offer-lead">' + offerFill(p, o.summary) + '</span>' +
+      (fold ? '<span class="offer-hint">' + offerFill(p, o.openHint || 'לכל התנאים ולקישור') + ICON.chevron + '</span>' : '');
+    var body = offerBody(p, optionId, place);
     return fold
       ? '<details class="offer fold" ' + d + '><summary class="offer-head" data-act="partner-offer-open" ' + d + '>' + head + '</summary>' + body + '</details>'
       : '<div class="offer open" ' + d + '><div class="offer-head">' + head + '</div>' + body + '</div>';
+  }
+  // 0.45.5 (Jonathan 2.12, "תעשה את העמוד של ההשוואה שלנו טוב יותר"): with more than one offer, the offers are one table.
+  // A header row (מתנה, מפקידים לפחות, כמה זמן), then one row per partner in the config order (not a ranking). Each row
+  // is a folded tray: a tap opens that partner's full terms, the self-check and the link right under the row. Above a row,
+  // short tags: facts computed from the numbers (the biggest gift, the smallest deposit) and the partner's own tags
+  // (offer.table.tags, e.g. the regulator). Every number comes from the offer fields that the trays already show.
+  function offerNum(v) { return +String(v || '').replace(/[^0-9]/g, '') || 0; }
+  function offerTable(ps, place) {
+    var T = (CFG.partner && CFG.partner.table) || {};
+    var bon = ps.map(function (p) { return offerNum(p.offer.bonus); }), dep = ps.map(function (p) { return offerNum(p.offer.deposit); });
+    var maxB = Math.max.apply(null, bon), minD = Math.min.apply(null, dep.filter(Boolean).concat([Infinity]));
+    var cnt = function (a, v) { return a.filter(function (x) { return x === v; }).length; };
+    var head = '<div class="ot-head" aria-hidden="true"><span>' + esc(T.colPartner || '') + '</span><span>' + esc(T.colGet || 'מתנה') + '</span>' +
+      '<span>' + esc(T.colNeed || 'מפקידים לפחות') + '</span><span>' + esc(T.colHold || 'כמה זמן') + '</span><span></span></div>';
+    var rows = ps.map(function (p, i) {
+      var o = p.offer, t = o.table || {}, d = offerData(p, p.optionId, place), tags = [];
+      if (ps.length > 1 && bon[i] && bon[i] === maxB && cnt(bon, maxB) === 1 && T.tagTopGet) tags.push({ c: 'get', t: T.tagTopGet });
+      if (ps.length > 1 && dep[i] && dep[i] === minD && cnt(dep, minD) === 1 && T.tagLowNeed) tags.push({ c: 'need', t: T.tagLowNeed });
+      (t.tags || []).forEach(function (x) { tags.push({ c: 'plain', t: x }); });
+      var cell = function (label, v, cls) {
+        return '<span class="ot-cell ' + cls + '"><span class="ot-k">' + esc(label) + '</span><b>' + v + '</b></span>';
+      };
+      var row = '<span class="ot-row-in">' +
+          '<span class="ot-who">' + partnerLogo(p) + '<span class="ot-name">' + esc(t.short || p.name) + '</span></span>' +
+          cell(T.colGet || 'מתנה', ltr(esc(o.bonus || '—')), 'get') +
+          cell(T.colNeed || 'מפקידים לפחות', ltr(esc(o.deposit || '—')), 'need') +
+          cell(T.colHold || 'כמה זמן', esc(t.hold || '—'), 'hold') +
+          '<span class="ot-chev">' + ICON.chevron + '</span></span>';
+      return '<details class="offer fold ot-row" ' + d + '><summary class="ot-sum" data-act="partner-offer-open" ' + d +
+        ' aria-label="' + esc(p.name + ': ' + (T.colGet || 'מתנה') + ' ' + (o.bonus || '') + ', ' + (T.colNeed || 'מפקידים לפחות') + ' ' + (o.deposit || '') + ', ' + (T.colHold || 'כמה זמן') + ' ' + (t.hold || '') + '. ' + (T.openHint || 'לכל התנאים ולקישור')) + '">' +
+        (tags.length ? '<span class="ot-tags">' + tags.map(function (x) { return '<span class="ot-tag ' + x.c + '">' + esc(x.t) + '</span>'; }).join('') + '</span>' : '') +
+        row + '</summary>' + offerBody(p, p.optionId, place) + '</details>';
+    }).join('');
+    return '<div class="otable">' + head + rows + '</div>' +
+      (T.note ? '<p class="ot-note">' + esc(T.note) + '</p>' : '');
+  }
+  // the offers of several partners: the table when there is more than one and the config has a table; else the trays
+  function offerList(ps, place, fold) {
+    if (ps.length > 1 && CFG.partner && CFG.partner.table && CFG.partner.table.enabled) return offerTable(ps, place);
+    return ps.map(function (p) { return partnerOffer(p, p.optionId, place, fold); }).join('');
   }
   // the offer on the done screen of offerLessons: only right after someone answered "כן, בקרוב" to the trading-account
   // question in this visit (not on every replay); "אולי בהמשך" gets one line that points to the comparison
@@ -2048,7 +2094,7 @@
     });
     return '<section class="compare on-done"><div class="eyebrow">' + esc(P.doneEyebrow || 'לא המלצה') + '</div>' +
       (P.doneLead ? '<p class="lead">' + esc(ps.length > 1 && P.doneLeadMany ? P.doneLeadMany : P.doneLead) + '</p>' : '') +
-      ps.map(function (p) { return partnerOffer(p, p.optionId, 'lesson_done', ps.length > 1); }).join('') + back + '</section>';
+      offerList(ps, 'lesson_done', ps.length > 1) + back + '</section>';
   }
   // a missing or broken logo file (offline before it was cached) turns into the letter tile
   document.addEventListener('error', function (e) {
@@ -2074,7 +2120,8 @@
           return '<a class="link" href="' + esc(p.url) + '" target="_blank" rel="noopener sponsored" data-act="partner-link" data-id="' + esc(p.id) + '" data-option="' + esc(o.id) + '" data-place="unit_sheet">' + esc(p.name) + '</a>';
         }).join(', ') + '</p>' : '') +
         (ps.length ? '<p class="fine">' + esc(P.notRanking || 'זה לא דירוג. כדאי להשוות תעריפונים לפני שבוחרים.') + '</p>' : '') +
-        offers.map(function (p) { return partnerOffer(p, o.id, 'unit_sheet'); }).join('') + '</li>';
+        (offers.length > 1 && P.table && P.table.enabled ? '<div class="cmp-table">' + offerTable(offers, 'unit_sheet') + '</div>'
+          : offers.map(function (p) { return partnerOffer(p, o.id, 'unit_sheet'); }).join('')) + '</li>';
     }).join('');
     if (!partnerCardSeen) { partnerCardSeen = true; track('partner_card_viewed', { unit_id: u.id, partners: all.length, comparison_only: !all.length }); }
     // partners with an offer card carry their disclosure next to their link, so it is not repeated here
@@ -2121,7 +2168,7 @@
       '<div class="eyebrow">' + esc(P.doneEyebrow || 'לא המלצה') + '</div>' +
       '<p class="lead">' + esc(ps.length > 1 ? C.openLead : P.doneLead) + '</p>' +
       '<span class="chip gold">' + esc(ps.length > 1 && P.paidLineMany ? P.paidLineMany : P.paidLine) + '</span>' +
-      ps.map(function (p) { return partnerOffer(p, p.optionId, 'profile', true); }).join('') +
+      offerList(ps, 'profile', true) +
       '<p class="fine">' + esc(P.notRanking) + '</p>' +
       '<button class="link" data-act="unit" data-id="' + esc(P.unitId) + '">' + esc(C.compareLink || P.doneBack) + '</button></div></div>';
   }
@@ -2163,7 +2210,7 @@
       '<div class="eyebrow">' + esc(P.doneEyebrow || 'לא המלצה') + '</div>' +
       '<p class="lead">' + esc(t.ps.length > 1 ? P.doneLeadMany : P.doneLead) + '</p>' +
       (t.C.first ? '<p class="offer-caution">' + ICON.info + '<span>' + esc(t.C.first) + '</span></p>' : '') +
-      t.ps.map(function (p) { return partnerOffer(p, p.optionId, 'done_teaser', true); }).join('') +
+      offerList(t.ps, 'done_teaser', true) +
       '<p class="fine">' + esc(P.notRanking) + '</p>' +
       '<button class="link" data-act="unit" data-id="' + esc(P.unitId) + '">' + esc(P.doneBack) + '</button>' +
       '<button class="btn text" data-act="close-sheet">אחר כך</button></div>', 'tall');
