@@ -1068,6 +1068,29 @@ details.offer > summary:focus-visible { outline-offset: -3px; }
 .compare.on-done > details.offer + details.offer { margin-top: 0; }
 .compare .fine, .chip.plain { color: var(--ink-2); }
 
+/* 0.45.5: several offers, one card each in the same shape (app.js offerTable): logo and name with "פרטים", then two tiles,
+   what you get (gold) and what you need to deposit. The numbers sit in the same place on every card, so they compare at a glance. */
+.otable { display: flex; flex-direction: column; gap: 12px; align-self: stretch; }
+.ot-row > summary.ot-sum { display: flex; flex-direction: column; gap: 12px; padding: 14px; }
+.ot-top { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.ot-top .offer-logo { width: 44px; height: 44px; border-radius: 12px; }
+.offer .ot-name { flex: 1; min-width: 0; font-family: var(--font-display); font-weight: 600; font-size: 18px; line-height: 1.25; color: var(--ink); }
+.ot-more { flex: none; display: inline-flex; align-items: center; gap: 2px; min-height: 32px; font-size: 15px; font-weight: 700; color: var(--brand); }
+.ot-more svg { width: 18px; height: 18px; transform: rotate(-90deg); transition: transform .18s ease; }
+.ot-close, details.ot-row[open] .ot-open { display: none; }
+details.ot-row[open] .ot-close { display: inline; }
+details.ot-row[open] .ot-more svg { transform: rotate(90deg); }
+.ot-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ot-stat { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 12px; border-radius: var(--r-sm); background: var(--o-well); }
+.offer .ot-stat > span { font-size: 14px; font-weight: 600; line-height: 1.3; color: var(--ink-2); }
+.offer .ot-stat > b { font-family: var(--font-display); font-weight: 600; font-size: 22px; line-height: 1.2; color: var(--ink); white-space: nowrap; }
+.ot-stat.get { background: var(--gold-soft); }
+.offer .ot-stat.get > span, .offer .ot-stat.get > b { color: var(--gold-ink); }
+details.ot-row[open] { border-color: var(--brand); }
+details.ot-row[open] > summary.ot-sum { padding-bottom: 2px; }
+.cmp-table { margin-top: 4px; }
+@media (max-width: 345px) { .offer .ot-stat > b { font-size: 19px; } .ot-stat { padding-inline: 10px; } .offer .ot-name { font-size: 16px; } .ot-more > span { display: none !important; } }
+
 /* on the 5.2 done screen: the card stands alone, with a line above and the way back to the comparison below */
 .compare.on-done { margin-top: 0; padding-top: 0; border-top: 0; gap: 10px; }
 .compare.on-done > .eyebrow { color: var(--ink-2); }
