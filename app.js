@@ -4435,7 +4435,7 @@
   function notifAskState() {
     // the App Store app asks after the first lesson, like a browser (a permission question on the first screen gets a "no")
     if (!RCFG.askEveryOpen || !S.onboarded || !S.status || (!doneCount() && (!isStandalone() || IS_NATIVE)) || pushBusy || notifRefused()) return null;
-    if (doneCount() && !remAskReady()) return null; // 0.45: not before lesson 3 on the first day
+    if (doneCount() && !remAskReady()) return null; // 0.45: not before config.reminders.askAfterLessons lessons on the first day
     var st = pushState();
     if (st === 'off') return notifAskRest() ? null : 'off';
     return st === 'install' && !INSTALL.askEveryOpen ? 'install' : null; // iPhone in Safari: the install popup asks instead
@@ -6675,9 +6675,10 @@
         sfx.tap();
         var dnId = session && session.lesson ? session.lesson.id : null;
         track('done_next_tapped', { lesson_id: dnId, lessons_done: doneCount(), status_set: !!S.status });
-        // 0.40: right after lesson 1 nothing stands between the button and lesson 2 but the status question;
-        // the reminder ask waits for the next time a done screen is left
-        if (doneCount() <= 1) chainGo('done_next'); else doneAsk(function () { chainGo('done_next'); });
+        // 0.45.2 (Jonathan, 2.12): the one reminder ask comes when lesson 1's done screen is left by any button, "next"
+        // too (0.40 kept it off this button, and 0.45 moved it to lesson 3, which only 15% of new people reach).
+        // Inside Instagram or TikTok the "open in the browser" sheet still waits, as before, so lesson 2 comes first there.
+        if (doneCount() <= 1 && doneAskState() === 'browser') chainGo('done_next'); else doneAsk(function () { chainGo('done_next'); });
         break;
       }
       case 'done-lesson': sfx.tap(); doneAsk(function () { session = null; chainStart('practice_refill'); }); break;
