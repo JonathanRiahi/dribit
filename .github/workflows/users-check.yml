@@ -1,0 +1,34 @@
+# Users check: total people, Android app people, people per day (Israel time). Counts only, team excluded.
+# Runs on a push to its branch that touches these files, or Actions > Users check > Run workflow once it is on main.
+name: Users check
+
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: 'Days back for the per-day table (default 21)'
+        type: string
+        required: false
+        default: ''
+  push:
+    branches: ['claude/project-thread-c59std']
+    paths: ['tools/users-check.js', '.github/workflows/users-check.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node tools/users-check.js
+        env:
+          POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
+          POSTHOG_PROJECT_ID: ${{ secrets.POSTHOG_PROJECT_ID }}
+          TEAM_IDS: ${{ secrets.TEAM_IDS }}
+          DAYS: ${{ inputs.days }}

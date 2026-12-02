@@ -2106,7 +2106,8 @@
       (u.open ? '' : '<span class="chip">' + ICON.lock + 'נעול</span>') + '</div>';
     if (acctSeen !== (u.open ? 'open' : 'locked')) {
       acctSeen = u.open ? 'open' : 'locked';
-      track('partner_profile_viewed', { open: u.open, partners: ps.length, to_go_band: u.open ? null : pointsBand(u.toGo) });
+      // 0.45.3: the card is open to everyone (config.partner.profile.minXp 0); lessons_done tells who sees it early
+      track('partner_profile_viewed', { open: u.open, partners: ps.length, to_go_band: u.open ? null : pointsBand(u.toGo), lessons_done: doneCount() });
     }
     if (!u.open) {
       var lsn = u.lessons[0], pct = fillPct(S.xp / Math.max(1, C.minXp));
