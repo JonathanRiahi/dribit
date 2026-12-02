@@ -117,5 +117,34 @@ const SINCE = "timestamp >= toDateTime('2026-10-01 00:00:00')";
       WHERE ${OPEN} AND timestamp >= now() - INTERVAL 30 DAY AND ${T}
     ) ARRAY JOIN arrayFilter(x -> x != '', ['30 days', if(ts >= now() - INTERVAL 7 DAY, '7 days', '')]) AS w
     GROUP BY w ORDER BY w`));
+
+  // cohorts since the App Store launch (19.11): people whose first open is on or after 19.11, by period and segment
+  const COH = `
+    SELECT p.d0 AS d0, p.c AS c, p.ia AS ia, p.ds AS ds, coalesce(l.st, 0) AS st, coalesce(l.fin, 0) AS fin, coalesce(l.nfin, 0) AS nfin,
+      toDate(toTimeZone(now(), 'Asia/Jerusalem')) AS td
+    FROM (
+      SELECT person_id, toDate(toTimeZone(min(timestamp), 'Asia/Jerusalem')) AS d0, argMin(${CTRY}, timestamp) AS c,
+        max(${IOS_APP}) AS ia, groupUniqArray(toDate(${IL})) AS ds
+      FROM events WHERE ${OPEN} AND ${SINCE} AND ${T} GROUP BY person_id
+    ) p LEFT JOIN (
+      SELECT person_id, countIf(event = 'lesson_started') > 0 AS st, countIf(event = 'lesson_completed') > 0 AS fin, countIf(event = 'lesson_completed') AS nfin
+      FROM events WHERE event IN ('lesson_started', 'lesson_completed') AND ${SINCE} AND ${T} GROUP BY person_id
+    ) l ON p.person_id = l.person_id
+    WHERE p.d0 >= toDate('2026-11-19')`;
+  print('מאז 19.11: אנשים חדשים לפי תקופה וקבוצה (D1 = נכנסו גם ביום שאחרי היום הראשון; רק מי שעבר אצלו יום מלא)',
+    ['period', 'segment', 'new', 'started a lesson', 'finished 1+', 'finished 3+', 'D1 eligible', 'D1 came back', 'active 2+ days', 'D7+ eligible', 'came back day 7 or later'], await hogql(`
+    SELECT b, g, count(), countIf(st), countIf(fin), countIf(nfin >= 3),
+      countIf(d0 <= addDays(td, -2)), countIf(d0 <= addDays(td, -2) AND has(ds, addDays(d0, 1))), countIf(length(ds) >= 2),
+      countIf(d0 <= addDays(td, -8)), countIf(d0 <= addDays(td, -8) AND arrayExists(x -> x >= addDays(d0, 7), ds))
+    FROM (
+      SELECT *, g FROM (${COH})
+      ARRAY JOIN arrayFilter(x -> x != '', ['1 IL all', if(c = 'IL' AND ia, '2 IL iPhone app', ''), if(c = 'IL' AND NOT ia, '3 IL web', ''), if(c != 'IL', '4 abroad', '')]) AS g
+      WHERE g != '1 IL all' OR c = 'IL'
+    ) ARRAY JOIN arrayFilter(x -> x != '', ['1 all 19.11+', if(d0 >= toDate('2026-11-21'), '2 month goal 21.11+', ''),
+        if(d0 <= toDate('2026-11-25'), '3 week 19-25.11', ''), if(d0 >= toDate('2026-11-26'), '4 week 26.11+', '')]) AS b
+    GROUP BY b, g ORDER BY b, g`));
+
+  print('מאז 19.11: חדשים מישראל לפי יום ראשון (כמה התחילו, סיימו, חזרו למחרת)', ['first day', 'new IL', 'iPhone app', 'started', 'finished 1+', 'came back next day', 'active 2+ days'], await hogql(`
+    SELECT d0, count(), countIf(ia), countIf(st), countIf(fin), countIf(has(ds, addDays(d0, 1))), countIf(length(ds) >= 2)
+    FROM (${COH}) WHERE c = 'IL' GROUP BY d0 ORDER BY d0`));
 })().catch((e) => { console.error(e.message); process.exit(1); });
-// run 2.12.2026 10:46 IL
