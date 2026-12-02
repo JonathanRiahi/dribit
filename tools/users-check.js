@@ -75,6 +75,17 @@ const SINCE = "timestamp >= toDateTime('2026-10-01 00:00:00')";
     ) a LEFT JOIN (${PER}) p ON a.person_id = p.person_id LEFT JOIN (${LESSON}) l ON a.person_id = l.person_id
     GROUP BY a.c, h ORDER BY h, a.c`));
 
+  // 2.12: are the Android app people from abroad real phones or test devices: same device shape, seconds inside, events
+  print('אנדרואיד (אפליקציה מ-Play): לפי מדינה וסוג מכשיר (גרסת אנדרואיד, מסך, גרסת כרום), כמה שניות בפנים', ['country', 'android', 'screen', 'chrome', 'people', 'events per person (avg)', 'seconds inside (min)', 'seconds inside (max)', 'started a lesson'], await hogql(`
+    SELECT c, osv, scr, br, count(), round(avg(n), 1), min(secs), max(secs), countIf(st) FROM (
+      SELECT person_id, argMin(${CTRY}, timestamp) AS c, argMin(toString(properties.$os_version), timestamp) AS osv,
+        argMin(concat(toString(properties.$screen_width), 'x', toString(properties.$screen_height)), timestamp) AS scr,
+        argMin(toString(properties.$browser_version), timestamp) AS br, count() AS n,
+        dateDiff('second', min(timestamp), max(timestamp)) AS secs, countIf(event = 'lesson_started') > 0 AS st
+      FROM events WHERE ${SINCE} AND ${T} AND person_id IN (SELECT person_id FROM events WHERE ${OPEN} AND ${SINCE} AND ${T} AND ${ANDROID_APP})
+      GROUP BY person_id
+    ) GROUP BY c, osv, scr, br ORDER BY c, count() DESC`));
+
   print(`לפי יום (${DAYS} ימים אחרונים)`, ['day', 'people opened', 'IL', 'new', 'new IL', 'returning', 'android app', 'android web', 'iPhone app', 'finished a lesson'], await hogql(`
     SELECT x.d, x.a, x.ai, coalesce(n.n, 0), coalesce(n.ni, 0), x.a - coalesce(n.n, 0), x.aa, x.aw, x.ia, coalesce(f.f, 0) FROM
       (SELECT toDate(${IL}) AS d, uniq(person_id) AS a, uniqIf(person_id, ${CTRY} = 'IL') AS ai,
