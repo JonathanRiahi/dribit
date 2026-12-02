@@ -320,8 +320,14 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .node.done:active { box-shadow: 0 1px 0 var(--gold-deep); }
 .node.current { position: relative; background: var(--u, var(--brand)); color: #fff; box-shadow: 0 7px 0 var(--u-deep, var(--brand-deep)); }
 .node.current:active { box-shadow: 0 1px 0 var(--u-deep, var(--brand-deep)); }
-.node.open { background: var(--u, var(--brand)); color: #fff; box-shadow: 0 7px 0 var(--u-deep, var(--brand-deep)); opacity: .8; }
+/* 0.45.1 (Jonathan's screenshots, 29.11): opacity on an open circle let iPhone Safari draw its 3D shadow through the face in
+   some screen tiles, as a dark band with a straight edge. The lighter look now comes from mixed colors, with no opacity. */
+.node.open { background: var(--u, var(--brand)); color: #fff; box-shadow: 0 7px 0 var(--u-deep, var(--brand-deep)); }
 .node.open:active { box-shadow: 0 1px 0 var(--u-deep, var(--brand-deep)); }
+@supports (background: color-mix(in srgb, red 50%, blue)) {
+  .node.open { background: color-mix(in srgb, var(--u, var(--brand)) 80%, var(--bg)); box-shadow: 0 7px 0 color-mix(in srgb, var(--u-deep, var(--brand-deep)) 80%, var(--bg)); }
+  .node.open:active { box-shadow: 0 1px 0 color-mix(in srgb, var(--u-deep, var(--brand-deep)) 80%, var(--bg)); }
+}
 .node.open svg { width: 26px; height: 26px; }
 .node.current::before {
   content: ''; position: absolute; inset: -9px; border-radius: 50%;
@@ -385,7 +391,11 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   display: flex; flex-direction: column; gap: 14px;
   animation: up .22s ease;
   direction: rtl;
+  overscroll-behavior: contain; /* 0.44: the end of the sheet never hands the drag to the page behind */
 }
+/* 0.44: while a sheet is open the page behind it stays put */
+html.sheet-lock { overflow: hidden; }
+#sheet .scrim { touch-action: none; }
 .sheet h3 { font-size: 24px; }
 .sheet .lead { color: var(--ink-2); }
 .chips { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -1205,8 +1215,26 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adj
 .tool .chip-btn[aria-pressed="true"] { border-color: var(--t); background: var(--t-soft); color: var(--t-ink); box-shadow: 0 3px 0 var(--t); }
 .tool .chip-btn[aria-pressed="true"] small { color: var(--t-ink); }
 .tool .stepper button { color: var(--t); }
-.stepper.money-step { justify-content: flex-start; gap: 14px; }
-.stepper.money-step b { font-size: 22px; min-width: 7ch; }
+/* 0.44: a box to type any sum in, next to the shortcut chips */
+.money-field { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.money-field .mf-l { font-size: 14.5px; color: var(--ink-2); font-weight: 600; }
+.money-field .mf-box {
+  display: flex; align-items: center; gap: 6px; direction: ltr; flex: 0 1 190px; min-width: 0;
+  border: 2px solid var(--line); border-radius: 14px; background: var(--surface); padding: 0 12px; min-height: 48px;
+  transition: border-color .15s, box-shadow .15s;
+}
+.money-field .mf-box:focus-within { border-color: var(--t, var(--brand)); box-shadow: 0 0 0 3px var(--t-soft, var(--brand-soft)); }
+.money-field input {
+  flex: 1; min-width: 0; border: 0; background: none; outline: none; color: var(--ink);
+  font: 700 18px/1.2 var(--font-display); font-variant-numeric: tabular-nums; text-align: right; padding: 10px 0;
+}
+.money-field input::placeholder { color: var(--ink-3); font-weight: 500; font-size: 15px; }
+.money-field i { font-style: normal; font-weight: 700; color: var(--ink-3); }
+.money-field.unit-words i { font-size: 14px; font-weight: 600; }
+.tool-out { display: contents; }
+.plan-rows .money-field { margin-top: 2px; }
+.plan-rows .money-field .mf-l { font-size: 13.5px; white-space: nowrap; }
+.plan-rows .money-field .mf-box { flex-basis: 150px; }
 .tool .link { color: var(--t-ink); align-self: flex-start; text-align: right; }
 .tool-result { background: var(--example-bg); border-radius: var(--r-md); padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; border-inline-start: 4px solid var(--t, var(--brand)); }
 .tool-result.empty p { color: var(--ink-3); font-size: 15px; }
@@ -1688,6 +1716,28 @@ img { -webkit-user-drag: none; }
 .done-teaser p { margin: 0; color: var(--ink-2); font-size: 15px; line-height: 1.45; }
 .done-teaser .btn { margin-top: 6px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 .done-teaser .btn svg { width: 20px; height: 20px; flex: none; }
+/* 0.45: the offer card with the benefit in big type and three short lines */
+.done-teaser.has-big { gap: 10px; padding: 16px; }
+.done-teaser .dt-big { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; padding: 10px 14px; border-radius: var(--r-sm); background: var(--gold-soft); }
+.done-teaser .dt-sum { font-family: var(--font-display); font-weight: 800; font-size: 28px; line-height: 1.1; color: var(--ink); }
+.done-teaser .dt-note { font-size: 15px; font-weight: 600; color: var(--ink-2); }
+.done-teaser .dt-points { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.done-teaser .dt-points li { display: flex; align-items: flex-start; gap: 8px; font-size: 15px; line-height: 1.45; color: var(--ink-2); }
+.done-teaser .dt-points li svg { width: 18px; height: 18px; flex: none; margin-top: 2px; color: var(--brand); }
+.done-teaser.has-big .btn { margin-top: 2px; width: 100%; }
+/* 0.45: the first-day goal on the done screen: three dots that fill up */
+.fdg { display: flex; align-items: center; gap: 14px; }
+.fdg-dots { display: flex; gap: 6px; flex: none; }
+.fdg-dots i { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--line, #d9d9d9); display: grid; place-items: center; }
+.fdg-dots i.on { background: var(--brand); border-color: var(--brand); color: var(--on-brand, #fff); }
+.fdg-dots i svg { width: 15px; height: 15px; }
+.fdg-dots i.now { animation: fdg-pop .5s ease-out both; }
+.fdg-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fdg-txt b { font-size: 16px; color: var(--ink); }
+.fdg-txt span { font-size: 14px; color: var(--ink-2); line-height: 1.4; }
+.fdg.met .fdg-dots i.on { background: var(--gold, var(--brand)); border-color: var(--gold, var(--brand)); }
+@keyframes fdg-pop { 0% { transform: scale(.4); } 70% { transform: scale(1.15); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .fdg-dots i.now { animation: none; } }
 .teaser-sheet h3 { margin: 0; }
 .teaser-sheet > .btn.text { align-self: center; }
 .teaser-sheet > .offer-caution { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 12px 14px; border-radius: var(--r-sm); background: var(--gold-soft); color: var(--ink); font-size: 15px; font-weight: 600; line-height: 1.45; }
