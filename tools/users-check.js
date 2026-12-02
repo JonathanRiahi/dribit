@@ -66,6 +66,15 @@ const SINCE = "timestamp >= toDateTime('2026-10-01 00:00:00')";
       WHERE ${OPEN} AND ${SINCE} AND ${T} AND ${ANDROID_APP} GROUP BY person_id
     ) GROUP BY w ORDER BY w`));
 
+  // 2.12: who the Android app people are: country and hour of the first app open (bursts from abroad = Google's test devices?), lessons, known from the web before
+  print('אנדרואיד (אפליקציה מ-Play): לפי מדינה ושעת הכניסה הראשונה לאפליקציה', ['country', 'first app open (IL hour)', 'people', 'started a lesson', 'finished 1+', 'were on the web before', 'opened on 2+ days'], await hogql(`
+    SELECT a.c, formatDateTime(toStartOfHour(toTimeZone(a.t, 'Asia/Jerusalem')), '%d.%m %H:00') AS h, count(), countIf(coalesce(l.st, 0)), countIf(coalesce(l.fin, 0)),
+      countIf(p.t0 < a.t - INTERVAL 1 HOUR), countIf(p.days >= 2) FROM (
+      SELECT person_id, min(timestamp) AS t, argMin(${CTRY}, timestamp) AS c FROM events
+      WHERE ${OPEN} AND ${SINCE} AND ${T} AND ${ANDROID_APP} GROUP BY person_id
+    ) a LEFT JOIN (${PER}) p ON a.person_id = p.person_id LEFT JOIN (${LESSON}) l ON a.person_id = l.person_id
+    GROUP BY a.c, h ORDER BY h, a.c`));
+
   print(`לפי יום (${DAYS} ימים אחרונים)`, ['day', 'people opened', 'IL', 'new', 'new IL', 'returning', 'android app', 'android web', 'iPhone app', 'finished a lesson'], await hogql(`
     SELECT x.d, x.a, x.ai, coalesce(n.n, 0), coalesce(n.ni, 0), x.a - coalesce(n.n, 0), x.aa, x.aw, x.ia, coalesce(f.f, 0) FROM
       (SELECT toDate(${IL}) AS d, uniq(person_id) AS a, uniqIf(person_id, ${CTRY} = 'IL') AS ai,
