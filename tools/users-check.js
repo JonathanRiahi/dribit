@@ -147,4 +147,43 @@ const SINCE = "timestamp >= toDateTime('2026-10-01 00:00:00')";
   print('מאז 19.11: חדשים מישראל לפי יום ראשון (כמה התחילו, סיימו, חזרו למחרת)', ['first day', 'new IL', 'iPhone app', 'started', 'finished 1+', 'came back next day', 'active 2+ days'], await hogql(`
     SELECT d0, count(), countIf(ia), countIf(st), countIf(fin), countIf(has(ds, addDays(d0, 1))), countIf(length(ds) >= 2)
     FROM (${COH}) WHERE c = 'IL' GROUP BY d0 ORDER BY d0`));
+
+  // the partner (broker) funnel: who reached a place where the referral offers are visible, and who tapped a link
+  const PEV = "('lesson_completed', 'partner_profile_viewed', 'partner_teaser_viewed', 'partner_teaser_tapped', 'partner_card_viewed', 'partner_offer_viewed', 'partner_offer_opened', 'partner_more_opened', 'partner_link_clicked', 'partner_terms_clicked', 'partner_selfcheck', 'invest_intent')";
+  const OPENP = "toString(properties.open) IN ('true', '1')";
+  const PF = `
+    SELECT p.d0 AS d0, p.c AS c, coalesce(e.fin, 0) AS fin, coalesce(e.fin3, 0) AS fin3, coalesce(e.f05, 0) AS f05,
+      coalesce(e.plock, 0) AS plock, coalesce(e.popen, 0) AS popen, coalesce(e.tv, 0) AS tv, coalesce(e.tt, 0) AS tt, coalesce(e.cv, 0) AS cv,
+      coalesce(e.ov, 0) AS ov, coalesce(e.oo, 0) AS oo, coalesce(e.lk, 0) AS lk, coalesce(e.tm, 0) AS tm, coalesce(e.ii, 0) AS ii
+    FROM (
+      SELECT person_id, toDate(toTimeZone(min(timestamp), 'Asia/Jerusalem')) AS d0, argMin(${CTRY}, timestamp) AS c
+      FROM events WHERE ${OPEN} AND ${SINCE} AND ${T} GROUP BY person_id
+    ) p LEFT JOIN (
+      SELECT person_id, countIf(event = 'lesson_completed') > 0 AS fin, countIf(event = 'lesson_completed') >= 3 AS fin3,
+        countIf(event = 'lesson_completed' AND toString(properties.lesson_id) = '0.5') > 0 AS f05,
+        countIf(event = 'partner_profile_viewed' AND NOT ${OPENP}) > 0 AS plock, countIf(event = 'partner_profile_viewed' AND ${OPENP}) > 0 AS popen,
+        countIf(event = 'partner_teaser_viewed') > 0 AS tv, countIf(event = 'partner_teaser_tapped') > 0 AS tt, countIf(event = 'partner_card_viewed') > 0 AS cv,
+        countIf(event = 'partner_offer_viewed') > 0 AS ov, countIf(event IN ('partner_offer_opened', 'partner_more_opened')) > 0 AS oo,
+        countIf(event = 'partner_link_clicked') > 0 AS lk, countIf(event = 'partner_terms_clicked') > 0 AS tm, countIf(event = 'invest_intent') > 0 AS ii
+      FROM events WHERE event IN ${PEV} AND ${SINCE} AND ${T} GROUP BY person_id
+    ) e ON p.person_id = e.person_id`;
+  print('משפך השותפים (אנשים): מי הגיע למקום שבו רואים את ההטבות, ומי לחץ', ['who', 'opened the app', 'finished 1+ lesson', 'finished 3+', 'finished lesson 0.5', 'profile card seen LOCKED', 'profile card seen OPEN',
+    'offer card after a lesson seen', 'offer card tapped', 'comparison in unit page seen', 'offer after 5.2 seen', 'saw offers anywhere', 'opened an offer tray', 'tapped a partner link', 'tapped terms', 'answered invest intent'], await hogql(`
+    SELECT g, count(), countIf(fin), countIf(fin3), countIf(f05), countIf(plock), countIf(popen), countIf(tv), countIf(tt), countIf(cv), countIf(ov),
+      countIf(popen OR tv OR cv OR ov), countIf(oo), countIf(lk), countIf(tm), countIf(ii)
+    FROM (${PF}) ARRAY JOIN arrayFilter(x -> x != '', [if(c = 'IL', '1 IL since 1.10', ''), if(c = 'IL' AND d0 >= toDate('2026-11-19'), '2 IL since 19.11', ''),
+      if(c = 'IL' AND d0 >= toDate('2026-11-29'), '3 IL since 29.11 (0.45)', ''), if(c != 'IL', '4 abroad since 1.10', '')]) AS g
+    GROUP BY g ORDER BY g`));
+
+  print('לחיצות על קישורי שותפים, לפי שותף ומקום (בלי הצוות)', ['partner', 'place', 'taps', 'people', 'taps since 19.11', 'people since 19.11', 'first tap', 'last tap'], await hogql(`
+    SELECT toString(properties.partner_id), toString(properties.place), count(), uniq(person_id),
+      countIf(timestamp >= toDateTime('2026-11-19 00:00:00', 'Asia/Jerusalem')), uniqIf(person_id, timestamp >= toDateTime('2026-11-19 00:00:00', 'Asia/Jerusalem')),
+      toString(toDate(min(${IL}))), toString(toDate(max(${IL})))
+    FROM events WHERE event = 'partner_link_clicked' AND ${SINCE} AND ${T} GROUP BY 1, 2 ORDER BY 3 DESC`));
+
+  print('אירועי שותפים לפי סוג (בלי הצוות)', ['event', 'detail', 'events', 'people', 'events since 19.11', 'people since 19.11'], await hogql(`
+    SELECT event, multiIf(event = 'partner_profile_viewed', if(${OPENP}, 'open', 'locked'), event IN ('partner_teaser_viewed', 'partner_teaser_tapped', 'partner_offer_viewed'), concat('lesson ', toString(properties.lesson_id)),
+        event = 'invest_intent', toString(properties.answer), event IN ('partner_offer_opened', 'partner_more_opened', 'partner_terms_clicked', 'partner_selfcheck'), concat(toString(properties.partner_id), ' @ ', toString(properties.place)), '') AS d,
+      count(), uniq(person_id), countIf(timestamp >= toDateTime('2026-11-19 00:00:00', 'Asia/Jerusalem')), uniqIf(person_id, timestamp >= toDateTime('2026-11-19 00:00:00', 'Asia/Jerusalem'))
+    FROM events WHERE event IN ${PEV} AND event != 'lesson_completed' AND event != 'partner_link_clicked' AND ${SINCE} AND ${T} GROUP BY event, d ORDER BY event, 3 DESC`));
 })().catch((e) => { console.error(e.message); process.exit(1); });
