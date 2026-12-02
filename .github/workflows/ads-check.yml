@@ -1,0 +1,35 @@
+# Apple Ads check: do the people who came to the iPhone app while Apple Ads ran finish lesson 1 and come back?
+# Counts and times only, team excluded. Runs on a push to its branch that touches these files, or Actions > Apple Ads check
+# > Run workflow once it is on main.
+name: Apple Ads check
+
+on:
+  workflow_dispatch:
+    inputs:
+      from_day:
+        description: 'First day of the list, YYYY-MM-DD (default 2026-11-22)'
+        type: string
+        required: false
+        default: ''
+  push:
+    branches: ['claude/project-thread-7krmgd']
+    paths: ['tools/ads-check.js', '.github/workflows/ads-check.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node tools/ads-check.js
+        env:
+          POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
+          POSTHOG_PROJECT_ID: ${{ secrets.POSTHOG_PROJECT_ID }}
+          TEAM_IDS: ${{ secrets.TEAM_IDS }}
+          FROM_DAY: ${{ inputs.from_day }}
