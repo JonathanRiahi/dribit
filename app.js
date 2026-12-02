@@ -2047,7 +2047,7 @@
       return '<details class="offer fold ot-row" ' + d + '><summary class="ot-sum" data-act="partner-offer-open" ' + d + '>' +
         '<span class="ot-top">' + partnerLogo(p) + '<b class="ot-name">' + esc(p.name) + '</b>' +
           '<span class="ot-more"><span class="ot-open">' + esc(T.more || 'פרטים') + '</span><span class="ot-close">' + esc(T.less || 'סגירה') + '</span>' + ICON.chevron + '</span></span>' +
-        '<span class="ot-stats">' + stat('get', T.colGet || 'מקבלים', o.bonus || '') + stat('need', T.colNeed || 'צריך להפקיד', o.deposit || '') + '</span>' +
+        '<span class="ot-stats">' + stat('get', T.colGet || 'מקבלים', o.bonus || '') + stat('need', T.colNeed || 'בהפקדה מעל', o.deposit || '') + '</span>' +
         '</summary>' + offerBody(p, p.optionId, place, true) + '</details>';
     }).join('') + '</div>';
   }
