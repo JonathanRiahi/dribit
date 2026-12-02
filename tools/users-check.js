@@ -168,7 +168,7 @@ const V47 = (v) => `match(${v}, '^(0\\\\.(4[7-9]|[5-9][0-9])|[1-9])')`;
         if(d0 >= toDate('2026-12-03'), '5 from 3.12 (reminder ask after lesson 1)', ''), if(${V47('v0')}, '6 first open on app 0.47+', '')]) AS b
     GROUP BY b, g ORDER BY b, g`);
 
-  await section('מאיפה הגיעו (acquisition_source), חדשים מישראל מאז 19.11. מי שהגיע לפני 0.47 מסומן לפי מה שעוד אפשר לדעת',
+  await section('מאיפה הגיעו (acquisition_source), חדשים מישראל מאז 19.11. (before 0.47) = עוד לא פתחו את האפליקציה בגרסה 0.47 ומעלה',
     ['source', 'new', 'started a lesson', 'finished 1+', 'activation (lesson on day 0)', 'finished 3+', ...R.HEAD], `
     SELECT src, count(), countIf(st), countIf(fin), countIf(fin0), countIf(nfin >= 3), ${R.cols()}
     FROM (${COH}) WHERE c = 'IL' GROUP BY src ORDER BY count() DESC`);

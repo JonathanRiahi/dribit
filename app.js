@@ -7636,6 +7636,18 @@
         toast(teamOn ? ICON.check + '<b>מכשיר צוות</b><span>לא נספר בנתונים, והכול פתוח: שיעורים, כלים, צבעים, תיק מסחר וסוללה</span>' : '<b>הסימון בוטל</b><span>המכשיר נספר שוב בנתונים</span>', 'info', 3500);
       }, 600);
     }
+    // 0.47: the link fields and the source are settled before the first event of this open (app_installed, deep_link_opened)
+    if (OPEN_REF && !S.ref) { S.ref = OPEN_REF; save(); }
+    // 0.31: a friend's personal link (?r=) counts only on a fresh device; a group link (?g=) waits for lesson 1 on any device
+    if (socOn() && OPEN.r && !S.social.token && !hasProgress()) {
+      S.social.from = OPEN.r;
+      if (DO.enabled && DO.friendGift && !S.giftPending && !S.giftGot) S.giftPending = true;
+      save();
+    }
+    if (socOn() && OPEN.g && !S.social.groups.some(function (x) { return x.code === OPEN.g; })) { S.social.group = OPEN.g; save(); }
+    // a friend's invite link on a fresh device: the gift waits for the first lesson (nothing for someone with progress)
+    if (DO.enabled && DO.friendGift && OPEN_REF === 'share' && !S.giftPending && !S.giftGot && !S.xp && !doneCount()) { S.giftPending = true; save(); }
+    acqInit(FRESH_LOAD || (!hasProgress() && !S.onboarded)); // 0.47: where this person came from, kept from the first open
     checkStreakBreak();
     // iPhone has no appinstalled event: the first open from the home-screen icon is the install
     if (isStandalone() && !S.installSeen) {
@@ -7652,17 +7664,6 @@
       } catch (e) { /* ignore */ }
       track('deep_link_opened', { go: OPEN.go, lesson_id: JUMP, known: !!JUMP, returning: S.onboarded, lessons_done: doneCount(), done_before: JUMP ? isDone(JUMP) : null });
     }
-    if (OPEN_REF && !S.ref) { S.ref = OPEN_REF; save(); }
-    // 0.31: a friend's personal link (?r=) counts only on a fresh device; a group link (?g=) waits for lesson 1 on any device
-    if (socOn() && OPEN.r && !S.social.token && !hasProgress()) {
-      S.social.from = OPEN.r;
-      if (DO.enabled && DO.friendGift && !S.giftPending && !S.giftGot) S.giftPending = true;
-      save();
-    }
-    if (socOn() && OPEN.g && !S.social.groups.some(function (x) { return x.code === OPEN.g; })) { S.social.group = OPEN.g; save(); }
-    // a friend's invite link on a fresh device: the gift waits for the first lesson (nothing for someone with progress)
-    if (DO.enabled && DO.friendGift && OPEN_REF === 'share' && !S.giftPending && !S.giftGot && !S.xp && !doneCount()) { S.giftPending = true; save(); }
-    acqInit(FRESH_LOAD || (!hasProgress() && !S.onboarded)); // 0.47: where this person came from, kept from the first open
     track('app_opened', {
       returning: S.onboarded, lessons_done: doneCount(), xp: S.xp, streak: currentStreak(), source: OPEN_SOURCE, ref: OPEN_REF, kind: OPEN_KIND, landing_id: OPEN.lp, go: GO,
       friend_link: !!OPEN.r, group_link: !!OPEN.g,
