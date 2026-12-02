@@ -2121,7 +2121,6 @@
       '<div class="eyebrow">' + esc(P.doneEyebrow || 'לא המלצה') + '</div>' +
       '<p class="lead">' + esc(ps.length > 1 ? C.openLead : P.doneLead) + '</p>' +
       '<span class="chip gold">' + esc(ps.length > 1 && P.paidLineMany ? P.paidLineMany : P.paidLine) + '</span>' +
-      (C.first ? '<p class="offer-caution">' + ICON.info + '<span>' + esc(C.first) + '</span></p>' : '') +
       ps.map(function (p) { return partnerOffer(p, p.optionId, 'profile', true); }).join('') +
       '<p class="fine">' + esc(P.notRanking) + '</p>' +
       '<button class="link" data-act="unit" data-id="' + esc(P.unitId) + '">' + esc(C.compareLink || P.doneBack) + '</button></div></div>';
