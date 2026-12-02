@@ -1,6 +1,9 @@
 /* Users check (29.11.2026): how many people use the app in total, how many on the Android app,
    and how many open it each day (Israel time). Counts only (the Actions log of this repository is public).
-   Team devices are left out (tools/team.js). Same secrets as the other reports. */
+   Team devices are left out (tools/team.js). Same secrets as the other reports.
+   2.12.2026 (app 0.47): "came back" (D1, D7, week 1) has one definition, in tools/retention-def.js, and this report
+   also reads the new events: where people came from (acquisition_source), the reminder ask and how it ended, where
+   lessons are left in the middle, the battery wall, and the personal step at the end of lesson 1. */
 'use strict';
 
 const API_KEY = (process.env.POSTHOG_API_KEY || '').trim();
@@ -8,6 +11,7 @@ const PH_API = (process.env.POSTHOG_API_HOST || 'https://eu.posthog.com').replac
 const DAYS = /^\d{1,3}$/.test(process.env.DAYS || '') ? Number(process.env.DAYS) : 21;
 let PROJECT = (process.env.POSTHOG_PROJECT_ID || '').trim();
 const { loadTeam } = require('./team');
+const R = require('./retention-def');
 
 async function api(pathname, body) {
   const r = await fetch(PH_API + pathname, {
@@ -27,13 +31,20 @@ const print = (title, head, rows) => {
   console.log('  ' + head.join(' | '));
   for (const r of rows) console.log('  ' + r.map((x) => (x === null || x === undefined || x === '' ? '-' : String(x))).join(' | '));
 };
+// a section that must not stop the report (new events: a property that no event carries yet can fail a query)
+async function section(title, head, query) {
+  try { print(title, head, await hogql(query)); } catch (e) { console.log(`\n=== ${title} === FAILED: ${String(e.message || e).slice(0, 300)}`); }
+}
 const IL = "toTimeZone(timestamp, 'Asia/Jerusalem')";
 const CTRY = "toString(properties.$geoip_country_code)";
 const ANDROID_APP = "(toString(properties.source) = 'android' OR toString(properties.surface) = 'android_app')";
 const IOS_APP = "(toString(properties.source) = 'ios' OR toString(properties.surface) = 'ios_app')";
 const ANDROID_WEB = `(toString(properties.$os) = 'Android' AND NOT ${ANDROID_APP})`;
-const OPEN = "event IN ('app_opened', 'day_started')";
+const OPEN = R.OPEN; // the one definition of an open (tools/retention-def.js)
 const SINCE = "timestamp >= toDateTime('2026-10-01 00:00:00')";
+const P = (k) => `toString(properties.${k})`;
+// app 0.47 and later (the version that added the personal step and the new events)
+const V47 = (v) => `match(${v}, '^(0\\\\.(4[7-9]|[5-9][0-9])|[1-9])')`;
 
 (async () => {
   if (!API_KEY) throw new Error('POSTHOG_API_KEY is missing.');
@@ -43,6 +54,7 @@ const SINCE = "timestamp >= toDateTime('2026-10-01 00:00:00')";
   const team = await loadTeam(hogql);
   const T = team.not();
   console.log(team.line());
+  for (const l of R.LINES) console.log(l);
 
   // per person: first open, country of first open, which surfaces they ever used
   const PER = `
@@ -119,34 +131,138 @@ const SINCE = "timestamp >= toDateTime('2026-10-01 00:00:00')";
     GROUP BY w ORDER BY w`));
 
   // cohorts since the App Store launch (19.11): people whose first open is on or after 19.11, by period and segment
+  // v0 = the app version of the first open; src = where the person came from (acquisition_source, 0.47+; someone from
+  // before gets what the app could still tell when they next opened it, or '(before 0.47)')
   const COH = `
-    SELECT p.d0 AS d0, p.c AS c, p.ia AS ia, p.ds AS ds, coalesce(l.st, 0) AS st, coalesce(l.fin, 0) AS fin, coalesce(l.nfin, 0) AS nfin,
-      toDate(toTimeZone(now(), 'Asia/Jerusalem')) AS td
+    SELECT p.d0 AS d0, p.c AS c, p.ia AS ia, p.ds AS ds, p.v0 AS v0, coalesce(l.st, 0) AS st, coalesce(l.fin, 0) AS fin, coalesce(l.nfin, 0) AS nfin,
+      coalesce(l.fl, toDate('1970-01-01')) = p.d0 AS fin0,
+      multiIf(coalesce(a.ads, '') = 'true', 'apple_ads', coalesce(s.src, '') != '', s.src, '(before 0.47)') AS src,
+      ${R.TODAY} AS td
     FROM (
       SELECT person_id, toDate(toTimeZone(min(timestamp), 'Asia/Jerusalem')) AS d0, argMin(${CTRY}, timestamp) AS c,
-        max(${IOS_APP}) AS ia, groupUniqArray(toDate(${IL})) AS ds
+        max(${IOS_APP}) AS ia, groupUniqArray(toDate(${IL})) AS ds, argMin(${P('app_version')}, timestamp) AS v0
       FROM events WHERE ${OPEN} AND ${SINCE} AND ${T} GROUP BY person_id
     ) p LEFT JOIN (
-      SELECT person_id, countIf(event = 'lesson_started') > 0 AS st, countIf(event = 'lesson_completed') > 0 AS fin, countIf(event = 'lesson_completed') AS nfin
+      SELECT person_id, countIf(event = 'lesson_started') > 0 AS st, countIf(event = 'lesson_completed') > 0 AS fin, countIf(event = 'lesson_completed') AS nfin,
+        minIf(toDate(${IL}), event = 'lesson_completed') AS fl
       FROM events WHERE event IN ('lesson_started', 'lesson_completed') AND ${SINCE} AND ${T} GROUP BY person_id
     ) l ON p.person_id = l.person_id
+    LEFT JOIN (
+      SELECT person_id, argMin(${P('acquisition_source')}, timestamp) AS src
+      FROM events WHERE ${SINCE} AND ${T} AND ${P('acquisition_source')} NOT IN ('', 'null') GROUP BY person_id
+    ) s ON p.person_id = s.person_id
+    LEFT JOIN (
+      SELECT person_id, argMax(${P('apple_ads')}, timestamp) AS ads
+      FROM events WHERE event = 'install_attribution' AND ${SINCE} AND ${T} GROUP BY person_id
+    ) a ON p.person_id = a.person_id
     WHERE p.d0 >= toDate('2026-11-19')`;
-  print('מאז 19.11: אנשים חדשים לפי תקופה וקבוצה (D1 = נכנסו גם ביום שאחרי היום הראשון; רק מי שעבר אצלו יום מלא)',
-    ['period', 'segment', 'new', 'started a lesson', 'finished 1+', 'finished 3+', 'D1 eligible', 'D1 came back', 'active 2+ days', 'D7+ eligible', 'came back day 7 or later'], await hogql(`
-    SELECT b, g, count(), countIf(st), countIf(fin), countIf(nfin >= 3),
-      countIf(d0 <= addDays(td, -2)), countIf(d0 <= addDays(td, -2) AND has(ds, addDays(d0, 1))), countIf(length(ds) >= 2),
-      countIf(d0 <= addDays(td, -8)), countIf(d0 <= addDays(td, -8) AND arrayExists(x -> x >= addDays(d0, 7), ds))
+  const SEG = `ARRAY JOIN arrayFilter(x -> x != '', ['1 IL all', if(c = 'IL' AND ia, '2 IL iPhone app', ''), if(c = 'IL' AND NOT ia, '3 IL web', ''), if(c != 'IL', '4 abroad', '')]) AS g`;
+  await section('המדד הרשמי. מאז 19.11: אנשים חדשים לפי תקופה וקבוצה (activation = סיימו שיעור ביום הראשון)',
+    ['period', 'segment', 'new', 'started a lesson', 'finished 1+', 'activation (lesson on day 0)', 'finished 3+', 'active 2+ days', ...R.HEAD], `
+    SELECT b, g, count(), countIf(st), countIf(fin), countIf(fin0), countIf(nfin >= 3), countIf(length(ds) >= 2), ${R.cols()}
     FROM (
-      SELECT *, g FROM (${COH})
-      ARRAY JOIN arrayFilter(x -> x != '', ['1 IL all', if(c = 'IL' AND ia, '2 IL iPhone app', ''), if(c = 'IL' AND NOT ia, '3 IL web', ''), if(c != 'IL', '4 abroad', '')]) AS g
+      SELECT *, g FROM (${COH}) ${SEG}
       WHERE g != '1 IL all' OR c = 'IL'
     ) ARRAY JOIN arrayFilter(x -> x != '', ['1 all 19.11+', if(d0 >= toDate('2026-11-21'), '2 month goal 21.11+', ''),
-        if(d0 <= toDate('2026-11-25'), '3 week 19-25.11', ''), if(d0 >= toDate('2026-11-26'), '4 week 26.11+', '')]) AS b
-    GROUP BY b, g ORDER BY b, g`));
+        if(d0 <= toDate('2026-11-25'), '3 week 19-25.11', ''), if(d0 >= toDate('2026-11-26') AND d0 <= toDate('2026-12-02'), '4 week 26.11-2.12', ''),
+        if(d0 >= toDate('2026-12-03'), '5 from 3.12 (reminder ask after lesson 1)', ''), if(${V47('v0')}, '6 first open on app 0.47+', '')]) AS b
+    GROUP BY b, g ORDER BY b, g`);
+
+  await section('מאיפה הגיעו (acquisition_source), חדשים מישראל מאז 19.11. מי שהגיע לפני 0.47 מסומן לפי מה שעוד אפשר לדעת',
+    ['source', 'new', 'started a lesson', 'finished 1+', 'activation (lesson on day 0)', 'finished 3+', ...R.HEAD], `
+    SELECT src, count(), countIf(st), countIf(fin), countIf(fin0), countIf(nfin >= 3), ${R.cols()}
+    FROM (${COH}) WHERE c = 'IL' GROUP BY src ORDER BY count() DESC`);
 
   print('מאז 19.11: חדשים מישראל לפי יום ראשון (כמה התחילו, סיימו, חזרו למחרת)', ['first day', 'new IL', 'iPhone app', 'started', 'finished 1+', 'came back next day', 'active 2+ days'], await hogql(`
     SELECT d0, count(), countIf(ia), countIf(st), countIf(fin), countIf(has(ds, addDays(d0, 1))), countIf(length(ds) >= 2)
     FROM (${COH}) WHERE c = 'IL' GROUP BY d0 ORDER BY d0`));
+
+  // ---------- 0.47: the new events ----------
+  const SINCE19 = "timestamp >= toDateTime('2026-11-19 00:00:00', 'Asia/Jerusalem')";
+  const ILP = `person_id IN (SELECT person_id FROM (SELECT person_id, argMin(${CTRY}, timestamp) AS c FROM events WHERE ${OPEN} AND ${SINCE} AND ${T} GROUP BY person_id) WHERE c = 'IL')`;
+
+  // the reminder ask: who saw it, who tapped "on", and how it ended. The old events (since 19.11) and the new single
+  // one (reminder_ask_result, 0.47+)
+  await section('בקשת התזכורת מאז 19.11 (אנשים מישראל): הוצגה, לחצו להדליק, ומה יצא',
+    ['where it was shown', 'saw the ask', 'tapped to turn on', 'reminder on', 'the phone refused', 'tapped "not now"', '% on of those who saw'], `
+    SELECT pl, count(), countIf(asked), countIf(ison), countIf(denied AND NOT ison), countIf(declined AND NOT ison), ${R.pct('countIf(ison)', 'count()')} FROM (
+      SELECT person_id, argMin(if(${P('placement')} IN ('', 'null'), 'home popup', ${P('placement')}), timestamp) AS pl, 1 AS shown
+      FROM events WHERE event = 'push_popup_shown' AND ${SINCE19} AND ${T} AND ${ILP} GROUP BY person_id
+    ) s LEFT JOIN (
+      SELECT person_id, countIf(event = 'push_asked') > 0 AS asked, countIf(event IN ('push_subscribed', 'native_reminder_on')) > 0 AS ison,
+        countIf(event = 'push_denied') > 0 AS denied, countIf(event = 'push_declined') > 0 AS declined
+      FROM events WHERE event IN ('push_asked', 'push_subscribed', 'native_reminder_on', 'push_denied', 'push_declined') AND ${SINCE19} AND ${T} GROUP BY person_id
+    ) r ON s.person_id = r.person_id
+    GROUP BY pl ORDER BY count() DESC`);
+  await section('בקשת התזכורת מגרסה 0.47: איך כל בקשה נגמרה (reminder_ask_result)',
+    ['asked from', 'result', 'with a goal for tomorrow', 'times', 'people'], `
+    SELECT ${P('from')}, ${P('result')}, ${P('goal_set')}, count(), uniq(person_id)
+    FROM events WHERE event = 'reminder_ask_result' AND ${SINCE19} AND ${T} AND ${ILP} GROUP BY 1, 2, 3 ORDER BY 4 DESC`);
+
+  // a lesson left in the middle. Someone who leaves and never opens the app again sends nothing, so this reads the last
+  // step each person saw in a lesson they started and did not finish (works for every version since 0.41).
+  const LEFT = `
+    SELECT person_id, lid, maxIf(si, ev = 'step_viewed') AS last_step, maxIf(sc, ev = 'step_viewed') AS steps,
+      argMaxIf(sk, si, ev = 'step_viewed') AS kind, argMaxIf(sid, si, ev = 'step_viewed') AS what
+    FROM (
+      SELECT person_id, event AS ev, ${P('lesson_id')} AS lid, toInt(properties.step_index) AS si, toInt(properties.step_count) AS sc, ${P('step_kind')} AS sk,
+        if(${P('step_kind')} = 'question', ${P('question_id')}, ${P('screen_id')}) AS sid
+      FROM events WHERE ((event = 'step_viewed' AND ${P('mode')} = 'lesson') OR event = 'lesson_completed') AND ${SINCE19} AND ${T} AND ${ILP}
+    ) GROUP BY person_id, lid
+    HAVING countIf(ev = 'step_viewed') > 0 AND countIf(ev = 'lesson_completed') = 0`;
+  await section('שיעורים שננטשו באמצע מאז 19.11 (אנשים מישראל שהתחילו שיעור ולא סיימו אותו), לפי שיעור',
+    ['lesson', 'started and did not finish', 'left on screens 1-2', 'left before the middle', 'left after the middle', 'median % of the lesson seen'], `
+    SELECT lid, count(), countIf(last_step <= 1), countIf(last_step > 1 AND last_step * 2 < steps), countIf(last_step * 2 >= steps),
+      round(median(100 * (last_step + 1) / greatest(steps, 1)))
+    FROM (${LEFT}) GROUP BY lid ORDER BY count() DESC LIMIT 12`);
+  await section('שיעור 1 (0.2): באיזה מסך עצרו מי שלא סיים (מאז 19.11, ישראל). המסך הראשון = 1',
+    ['stopped on screen', 'of', 'kind', 'card or question', 'people'], `
+    SELECT last_step + 1, max(steps), any(kind), any(what), count() FROM (${LEFT}) WHERE lid = '0.2' GROUP BY last_step ORDER BY last_step`);
+  await section('lesson_abandoned מגרסה 0.47 (נשלח כשיוצאים בכפתור, או בפתיחה הבאה אם שיעור נשאר פתוח)',
+    ['lesson', 'reason', 'stopped on a', 'times', 'people', 'median % seen', 'came back the same day'], `
+    SELECT ${P('lesson_id')}, ${P('reason')}, ${P('step_kind')}, count(), uniq(person_id), round(median(toInt(properties.pct))), countIf(${P('same_day')} = 'true')
+    FROM events WHERE event = 'lesson_abandoned' AND ${SINCE19} AND ${T} AND ${ILP} GROUP BY 1, 2, 3 ORDER BY 4 DESC LIMIT 30`);
+
+  // the battery: who it stopped. energy_depleted = a lesson used the last bar; energy_empty_seen = the empty card on
+  // home; lesson_blocked_by_energy = a lesson card opened with a timer instead of the start button (0.47+).
+  // Before 0.47 only lesson_completed with energy_left 0 tells that a battery ran out.
+  await section('סוללה: את מי היא עצרה (ישראל, מאז 19.11)',
+    ['what happened', 'times', 'people', 'first day', 'last day'], `
+    SELECT k, count(), uniq(person_id), toString(min(toDate(${IL}))), toString(max(toDate(${IL}))) FROM (
+      SELECT person_id, timestamp, multiIf(event = 'lesson_completed', '1 a lesson used the last bar (all versions)', event = 'energy_depleted', '2 energy_depleted (0.47+)',
+        event = 'energy_empty_seen', '3 saw the empty card on home (0.47+)', event = 'lesson_blocked_by_energy', concat('4 lesson blocked: ', ${P('place')}, ' (0.47+)'),
+        '5 the "battery is empty" sheet (energy_empty)') AS k
+      FROM events WHERE ${SINCE19} AND ${T} AND ${ILP} AND (event IN ('energy_depleted', 'energy_empty_seen', 'lesson_blocked_by_energy', 'energy_empty')
+        OR (event = 'lesson_completed' AND ${P('energy_free')} = 'false' AND ${P('energy_left')} = '0'))
+    ) GROUP BY k ORDER BY k`);
+
+  // the personal step at the end of lesson 1 (0.47): the funnel, and whether those who set a goal came back
+  const PA = `
+    SELECT p.person_id AS person_id, p.d0 AS d0, p.ds AS ds, ${R.TODAY} AS td, coalesce(e.shown, 0) AS shown, coalesce(e.ans, 0) AS ans, coalesce(e.done, 0) AS done,
+      coalesce(e.skip, 0) AS skip, coalesce(e.gshown, 0) AS gshown, coalesce(e.gcheck, 0) AS gcheck, coalesce(e.gok, 0) AS gok, coalesce(e.again, 0) AS again,
+      coalesce(e.goal, '') AS goal, coalesce(e.fin, 0) AS fin
+    FROM (
+      SELECT person_id, toDate(toTimeZone(min(timestamp), 'Asia/Jerusalem')) AS d0, argMin(${CTRY}, timestamp) AS c, groupUniqArray(toDate(${IL})) AS ds,
+        argMin(${P('app_version')}, timestamp) AS v0
+      FROM events WHERE ${OPEN} AND ${SINCE} AND ${T} GROUP BY person_id
+    ) p LEFT JOIN (
+      SELECT person_id, countIf(event = 'practical_action_shown') > 0 AS shown, countIf(event = 'practical_action_answered') > 0 AS ans,
+        countIf(event = 'practical_action_completed') > 0 AS done, countIf(event = 'practical_action_skipped') > 0 AS skip,
+        countIf(event = 'practical_goal_shown') > 0 AS gshown, countIf(event = 'practical_goal_checked') > 0 AS gcheck,
+        countIf(event = 'practical_goal_checked' AND ${P('ok')} = 'true') > 0 AS gok, countIf(event = 'practical_goal_again') > 0 AS again,
+        argMaxIf(${P('goal')}, timestamp, event = 'practical_action_completed') AS goal, countIf(event = 'lesson_completed') > 0 AS fin
+      FROM events WHERE ${SINCE19} AND ${T} AND event IN ('lesson_completed', 'practical_action_shown', 'practical_action_answered', 'practical_action_completed',
+        'practical_action_skipped', 'practical_goal_shown', 'practical_goal_checked', 'practical_goal_again') GROUP BY person_id
+    ) e ON p.person_id = e.person_id
+    WHERE p.c = 'IL' AND ${V47('p.v0')}`;
+  await section('הצעד האישי בסוף שיעור 1 (חדשים מישראל שפתחו לראשונה בגרסה 0.47+): המשפך',
+    ['new on 0.47+', 'finished a lesson', 'saw the step', 'tapped an amount', 'set a goal for tomorrow', 'skipped', 'saw the goal card on a later day', 'answered how it went', 'said they met it', 'set the goal again'], `
+    SELECT count(), countIf(fin), countIf(shown), countIf(ans), countIf(done), countIf(skip AND NOT done), countIf(gshown), countIf(gcheck), countIf(gok), countIf(again) FROM (${PA})`);
+  await section('הצעד האישי: איזה יעד נבחר, ומי חזר (אותה הגדרה של D1 / D7)',
+    ['group', 'people', ...R.HEAD], `
+    SELECT multiIf(done, concat('1 set a goal: ', goal), shown AND ans, '2 gave an amount, no goal', shown, '3 saw the step and skipped', fin, '4 finished a lesson, never saw the step', '5 did not finish a lesson') AS k,
+      count(), ${R.cols()}
+    FROM (${PA}) GROUP BY k ORDER BY k`);
 
   // the partner (broker) funnel: who reached a place where the referral offers are visible, and who tapped a link
   const PEV = "('lesson_completed', 'partner_profile_viewed', 'partner_teaser_viewed', 'partner_teaser_tapped', 'partner_card_viewed', 'partner_offer_viewed', 'partner_offer_opened', 'partner_more_opened', 'partner_link_clicked', 'partner_terms_clicked', 'partner_selfcheck', 'invest_intent')";
