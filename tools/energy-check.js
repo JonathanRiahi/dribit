@@ -94,16 +94,19 @@ const pct = (a, b) => (b ? Math.round((100 * a) / b) + '%' : '-');
 
   // 6. the people the battery ever counted for: read their days one by one (small group, so in code)
   const EV = "('app_opened', 'day_started', 'lesson_started', 'lesson_completed', 'practice_started', 'practice_completed', 'energy_empty', 'energy_refill', 'share_clicked')";
-  const rows = [];
-  for (let off = 0; ; off += 10000) {
+  // keyset paging on the timestamp (OFFSET is refused for a personal API key); the uuid drops the overlap of equal seconds
+  const rows = [], seen = new Set();
+  for (let from = 0, guard = 0; guard < 40; guard++) {
     const part = await hogql(`
       SELECT toString(person_id), event, toUnixTimestamp(timestamp), toString(toDate(${IL})), toString(properties.energy_free), toString(properties.energy_left),
-        toString(properties.source), toString(properties.from)
-      FROM events WHERE event IN ${EV} AND ${SINCE} AND ${T} AND person_id IN ${ILP}
+        toString(properties.source), toString(properties.from), toString(uuid)
+      FROM events WHERE event IN ${EV} AND ${SINCE} AND ${T} AND person_id IN ${ILP} AND toUnixTimestamp(timestamp) >= ${from}
         AND person_id IN (SELECT person_id FROM events WHERE (${COUNTED} OR event = 'energy_empty') AND ${SINCE} GROUP BY person_id)
-      ORDER BY timestamp, event LIMIT 10000 OFFSET ${off}`);
-    rows.push(...part);
-    if (part.length < 10000 || off > 200000) break;
+      ORDER BY timestamp LIMIT 10000`);
+    let added = 0;
+    for (const r of part) if (!seen.has(r[8])) { seen.add(r[8]); rows.push(r); added++; }
+    if (part.length < 10000 || !added) break;
+    from = Number(part[part.length - 1][2]);
   }
   const people = new Map();
   for (const [p, event, ts, day, free, left, source, from] of rows) {
@@ -146,6 +149,10 @@ const pct = (a, b) => (b ? Math.round((100 * a) / b) + '%' : '-');
         lessonSoon: has(soon, (x) => x.event === 'lesson_completed'),
         lessonLater: has(sameDay, (x) => x.event === 'lesson_completed' && x.ts - e.ts > WINDOW),
         minutesOn: soon.length ? Math.round((soon[soon.length - 1].ts - e.ts) / 60) : 0,
+        // came back to the app while the battery was still empty: a new open 5-120 minutes later, no refill in between
+        openedEmpty: has(soon, (x) => (x.event === 'app_opened' || x.event === 'day_started') && x.ts - e.ts > 300 &&
+          !soon.some((y) => y.event === 'energy_refill' && y.ts <= x.ts)),
+        nextLessonMin: (() => { const n = after.find((x) => x.event === 'lesson_completed'); return n ? Math.round((n.ts - e.ts) / 60) : null; })(),
         nextDay: days.some((x) => dayNum(x) === dayNum(e.day) + 1), d1Known: dayNum(e.day) + 1 < today,
         week: days.some((x) => dayNum(x) > dayNum(e.day) && dayNum(x) <= dayNum(e.day) + 7), weekKnown: dayNum(e.day) + 7 < today,
         everAgain: days.some((x) => x > e.day), hoursAgo: Math.round((NOW - e.ts) / 3600)
@@ -153,11 +160,21 @@ const pct = (a, b) => (b ? Math.round((100 * a) / b) + '%' : '-');
     });
   }
   const yn = (b) => (b ? 'yes' : 'no');
+  let pl = 0;
+  print('5b. האנשים שהסוללה נספרה להם אי פעם (שורה לאדם, בלי מזהים)',
+    ['person', 'first open', 'last seen', 'days in the app', 'lessons finished', 'of them counted', 'times at 0 bars', 'most lessons in one day', 'practices finished', 'days since last seen'],
+    [...people.values()].map((evs) => {
+      const days = [...new Set(evs.map((e) => e.day))].sort(), les = evs.filter((e) => e.event === 'lesson_completed');
+      const perDay = {}; for (const e of les) perDay[e.day] = (perDay[e.day] || 0) + 1;
+      return ['person ' + (++pl), days[0], days[days.length - 1], days.length, les.length, les.filter((e) => e.free === 'false').length,
+        les.filter((e) => e.free === 'false' && e.left === '0').length, Math.max(0, ...Object.values(perDay)),
+        evs.filter((e) => e.event === 'practice_completed').length, today - dayNum(days[days.length - 1])];
+    }));
   print('6. כל פעם שסוללה התרוקנה (שיעור שנגמר עם 0 פסים), ומה קרה בשעתיים שאחרי',
     ['person', 'day', 'days since first open', 'lessons done by then', 'lessons that day', 'tapped a lesson while empty', 'tapped share', 'share refilled',
-      'started practice', 'practice gave a bar', 'another lesson within 2h', 'another lesson later that day', 'minutes active after', 'opened next day', 'opened within 7 days', 'ever opened again'],
+      'started practice', 'practice gave a bar', 'another lesson within 2h', 'another lesson later that day', 'minutes active after', 'opened the app again while empty', 'minutes to the next finished lesson', 'opened next day', 'opened within 7 days', 'ever opened again'],
     outs.map((o) => ['person ' + o.me, o.day, o.dayN, o.lessonsDone, o.lessonsThatDay, yn(o.blocked), yn(o.share), yn(o.shareRefill), yn(o.practice), yn(o.practiceRefill),
-      yn(o.lessonSoon), yn(o.lessonLater), o.minutesOn, o.d1Known ? yn(o.nextDay) : 'too early', o.weekKnown ? yn(o.week) : (o.week ? 'yes' : 'too early'), yn(o.everAgain)]));
+      yn(o.lessonSoon), yn(o.lessonLater), o.minutesOn, yn(o.openedEmpty), o.nextLessonMin === null ? 'never' : o.nextLessonMin, o.d1Known ? yn(o.nextDay) : 'too early', o.weekKnown ? yn(o.week) : (o.week ? 'yes' : 'too early'), yn(o.everAgain)]));
 
   const outPeople = new Set(outs.map((o) => o.me));
   const sum = (list, f) => list.filter(f).length;
@@ -168,6 +185,7 @@ const pct = (a, b) => (b ? Math.round((100 * a) / b) + '%' : '-');
     ['started a practice', sum(outs, (o) => o.practice), new Set(outs.filter((o) => o.practice).map((o) => o.me)).size],
     ['practice gave a bar back', sum(outs, (o) => o.practiceRefill), new Set(outs.filter((o) => o.practiceRefill).map((o) => o.me)).size],
     ['finished another lesson within 2h', sum(outs, (o) => o.lessonSoon), new Set(outs.filter((o) => o.lessonSoon).map((o) => o.me)).size],
+    ['opened the app again while still empty', sum(outs, (o) => o.openedEmpty), new Set(outs.filter((o) => o.openedEmpty).map((o) => o.me)).size],
     ['did nothing more within 2h (left)', sum(outs, (o) => !o.blocked && !o.share && !o.practice && !o.lessonSoon), new Set(outs.filter((o) => !o.blocked && !o.share && !o.practice && !o.lessonSoon).map((o) => o.me)).size],
     ['opened the next day (of those a day old)', `${sum(outs, (o) => o.d1Known && o.nextDay)} of ${sum(outs, (o) => o.d1Known)}`, '-'],
     ['opened within 7 days (of those 7 days old)', `${sum(outs, (o) => o.weekKnown && o.week)} of ${sum(outs, (o) => o.weekKnown)}`, '-']
