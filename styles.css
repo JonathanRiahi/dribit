@@ -1180,6 +1180,7 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adj
 .t-time_machine, .tool[data-tool="time_machine"] { --t: var(--q-violet); --t-soft: var(--q-violet-soft); --t-ink: var(--q-violet-ink); }
 .t-fees, .tool[data-tool="fees"] { --t: var(--q-coral); --t-soft: var(--q-coral-soft); --t-ink: var(--q-coral-ink); }
 .t-my_plan, .tool[data-tool="my_plan"] { --t: var(--q-blue); --t-soft: var(--q-blue-soft); --t-ink: var(--q-blue-ink); }
+.t-left_at_discharge, .tool[data-tool="left_at_discharge"] { --t: var(--ok); --t-soft: var(--ok-bg); --t-ink: var(--ok-ink); }
 .nav-inner.n5 { grid-template-columns: repeat(5, 1fr); }
 @media (max-width: 360px) {
   .nav-inner.n5 button { font-size: 11px; }
@@ -1272,6 +1273,26 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adj
 .tool-link .chip { text-decoration: none; font-size: 12.5px; padding: 1px 8px; }
 .tool-foot { margin-top: 2px; }
 .fine.caveat { font-size: 13px; }
+/* 0.47 how much is left at discharge: one big sum, the share that stays, an optional goal and the lesson it leads to */
+.left-sum { font-family: var(--font-display); font-weight: 600; font-size: 40px; line-height: 1.05; color: var(--t-ink); font-variant-numeric: tabular-nums; animation: verdict-in .35s cubic-bezier(.2, .8, .2, 1) both; }
+.left-eq { font-size: 14.5px; font-weight: 700; color: var(--ink-2); }
+.left-bar { display: block; height: 16px; border-radius: 999px; background: var(--ink-3); overflow: hidden; }
+.left-bar i { display: block; height: 100%; background: var(--t); border-start-end-radius: 999px; border-end-end-radius: 999px; transform-origin: right; animation: grow-x .55s cubic-bezier(.2, .8, .2, 1) both; transition: width .3s ease; }
+.tm-legend .keep { background: var(--t, var(--ok)); }
+.tm-legend .out { background: var(--ink-3); }
+.left-goal { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: var(--r-sm); background: var(--gold-soft); }
+.left-goal b { display: flex; align-items: center; gap: 6px; font-size: 15.5px; color: var(--gold-ink); }
+.left-goal b svg { width: 18px; height: 18px; flex: none; }
+.left-goal > span:last-child { font-size: 14.5px; color: var(--ink-2); line-height: 1.45; }
+.left-goal .bar { background: var(--surface); }
+.left-goal.ok { background: var(--ok-bg); }
+.left-goal.ok b { color: var(--ok-ink); }
+.left-goal.ok .bar i { background: var(--ok); background-image: none; }
+.left-next { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: var(--r-md); background: var(--surface); border: 2px solid var(--line); }
+.left-next p { font-size: 15.5px; line-height: 1.45; color: var(--ink-2); }
+.left-next p b { color: var(--ink); }
+.left-next .btn svg { width: 18px; height: 18px; }
+.tool.redraw .left-sum, .tool.redraw .left-bar i { animation: none; }
 /* the time machine and the fees: bars that grow from the right */
 .tm-rows { display: flex; flex-direction: column; gap: 10px; }
 .tm-row { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: baseline; }
