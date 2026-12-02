@@ -1,0 +1,27 @@
+# Battery check: does the lesson battery stop the people who learn the most? Counts only, Israel only, team excluded.
+# Runs on a push to its branch that touches these files, or Actions > Battery check > Run workflow once it is on main.
+name: Battery check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/project-thread-5xorwt']
+    paths: ['tools/energy-check.js', '.github/workflows/energy-check.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node tools/energy-check.js
+        env:
+          POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
+          POSTHOG_PROJECT_ID: ${{ secrets.POSTHOG_PROJECT_ID }}
+          TEAM_IDS: ${{ secrets.TEAM_IDS }}
