@@ -124,6 +124,7 @@ jobs:
           echo "===== bridge check, second open ====="
           grep -a "DRIBIT-" logs/run2.log | sed 's/.*DRIBIT-[A-Z]* //' || echo "(nothing logged)"
           grep -a -q "DRIBIT-TEST done = true" logs/run1.log || { echo "::error::The bridge check did not finish"; tail -n 30 logs/run1.log; exit 1; }
+          grep -a -q "DRIBIT-TEST ads.attribution = {" logs/run1.log || { echo "::error::The Apple Ads attribution call did not answer"; exit 1; }
 
       - name: This branch's web app inside the app
         run: |

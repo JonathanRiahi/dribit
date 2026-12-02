@@ -4366,6 +4366,44 @@
       if (r && r.notification) { track('push_clicked', { app_open: true, kind: r.notification.kind || 'daily' }); reminderLand(); }
     }).catch(function () { /* ignore */ });
   }
+  // 0.45.4 with iPhone app 1.0.1 (Jonathan 2.12: "איך אפשר לדעת אם האנשים האלה איכותיים... ספציפית מהאפל אדס"): once per
+  // device, ask Apple (AdServices, through the app) whether this install came from an Apple Ads ad, and keep the answer
+  // on the person (apple_ads true/false, campaign and keyword ids), so tools/ads-check.js can tell whether ad people
+  // finish lessons and come back. No question to the person; Apple's answer has no personal details. Older app builds
+  // do not know the command, so they are not asked; up to 5 tries over later opens if Apple has no answer yet.
+  var ADS_KEY = 'dribit.adsAttribution.v1', adsBusy = false;
+  function nativeAtLeast(v) {
+    var a = String((NATIVE && NATIVE.appVersion) || '0').split('.'), b = v.split('.');
+    for (var i = 0; i < 3; i++) { var x = +a[i] || 0, y = +b[i] || 0; if (x !== y) return x > y; }
+    return true;
+  }
+  function nativeAdsAttribution() {
+    if (!IS_NATIVE || NATIVE.platform !== 'ios' || !nativeAtLeast('1.0.1') || !S.share || adsBusy) return;
+    var st = null;
+    try { st = JSON.parse(localStorage.getItem(ADS_KEY) || 'null'); } catch (e) { return; }
+    if (st && (st.done || st.tries >= 5)) return;
+    st = st || { tries: 0 };
+    st.tries++;
+    var keep = function () { try { localStorage.setItem(ADS_KEY, JSON.stringify(st)); } catch (e) { /* ignore */ } };
+    keep();
+    adsBusy = true;
+    nativeCall('ads.attribution').then(function (r) {
+      adsBusy = false;
+      if (!r || typeof r.attribution !== 'boolean') {
+        track('install_attribution_failed', { error: String((r && r.error) || 'no answer').slice(0, 40), try_n: st.tries });
+        return;
+      }
+      st.done = dayKey(); keep();
+      var yes = r.attribution, props = { apple_ads: yes, try_n: st.tries };
+      if (yes) {
+        props.campaign_id = r.campaignId || null; props.ad_group_id = r.adGroupId || null; props.keyword_id = r.keywordId || null;
+        props.ad_id = r.adId || null; props.conversion_type = r.conversionType || null; props.claim_type = r.claimType || null;
+        props.click_date = r.clickDate || null;
+      }
+      props.$set_once = { apple_ads: yes, apple_ads_campaign_id: props.campaign_id || null, apple_ads_keyword_id: props.keyword_id || null, apple_ads_day: dayKey() };
+      track('install_attribution', props);
+    }).catch(function () { adsBusy = false; });
+  }
   // at every open and return: the permission may have changed in the phone's settings, and the plan moves a day on
   function nativeReminderSync() {
     var calm = function () { return (view === 'home' || view === 'profile') && !sheetOpen; }; // screens that show the reminder state
@@ -4378,6 +4416,7 @@
       } else if (was !== nativePerm && calm()) render();
     }).catch(function () { /* ignore */ });
     nativeReminderTapped();
+    nativeAdsAttribution();
   }
 
   // Two popups over home (Jonathan, 18.10 and 19.10), at most one per open (a fresh load, or a return after
