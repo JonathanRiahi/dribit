@@ -2106,7 +2106,8 @@
       (u.open ? '' : '<span class="chip">' + ICON.lock + 'נעול</span>') + '</div>';
     if (acctSeen !== (u.open ? 'open' : 'locked')) {
       acctSeen = u.open ? 'open' : 'locked';
-      track('partner_profile_viewed', { open: u.open, partners: ps.length, to_go_band: u.open ? null : pointsBand(u.toGo) });
+      // 0.45.3: the card is open to everyone (config.partner.profile.minXp 0); lessons_done tells who sees it early
+      track('partner_profile_viewed', { open: u.open, partners: ps.length, to_go_band: u.open ? null : pointsBand(u.toGo), lessons_done: doneCount() });
     }
     if (!u.open) {
       var lsn = u.lessons[0], pct = fillPct(S.xp / Math.max(1, C.minXp));
@@ -2120,6 +2121,7 @@
       '<div class="eyebrow">' + esc(P.doneEyebrow || 'לא המלצה') + '</div>' +
       '<p class="lead">' + esc(ps.length > 1 ? C.openLead : P.doneLead) + '</p>' +
       '<span class="chip gold">' + esc(ps.length > 1 && P.paidLineMany ? P.paidLineMany : P.paidLine) + '</span>' +
+      (C.first ? '<p class="offer-caution">' + ICON.info + '<span>' + esc(C.first) + '</span></p>' : '') +
       ps.map(function (p) { return partnerOffer(p, p.optionId, 'profile', true); }).join('') +
       '<p class="fine">' + esc(P.notRanking) + '</p>' +
       '<button class="link" data-act="unit" data-id="' + esc(P.unitId) + '">' + esc(C.compareLink || P.doneBack) + '</button></div></div>';

@@ -1740,7 +1740,7 @@ img { -webkit-user-drag: none; }
 @media (prefers-reduced-motion: reduce) { .fdg-dots i.now { animation: none; } }
 .teaser-sheet h3 { margin: 0; }
 .teaser-sheet > .btn.text { align-self: center; }
-.teaser-sheet > .offer-caution { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 12px 14px; border-radius: var(--r-sm); background: var(--gold-soft); color: var(--ink); font-size: 15px; font-weight: 600; line-height: 1.45; }
+.teaser-sheet > .offer-caution, .acct-card .compare > .offer-caution { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 12px 14px; border-radius: var(--r-sm); background: var(--gold-soft); color: var(--ink); font-size: 15px; font-weight: 600; line-height: 1.45; }
 /* ---------- 0.31: friends and groups ---------- */
 .friends .eyebrow { color: var(--brand); }
 .ref-card h2 { margin-top: -6px; }
