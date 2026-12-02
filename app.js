@@ -2000,13 +2000,13 @@
       (c ? '<button class="link quiet" data-act="partner-check" data-v="undo" ' + d + '>' + esc(c.undo) + '</button>' : '') + '</div>';
   }
   // the open part of an offer: what it takes, the steps, the terms, the self-check and the link, the official terms, regulation
-  function offerBody(p, optionId, place) {
+  function offerBody(p, optionId, place, noTiles) {
     var o = p.offer, d = offerData(p, optionId, place);
     var tile = function (t, cls) {
       return '<div class="offer-tile ' + cls + '"><span>' + offerFill(p, t.label) + '</span><b>' + ltr(offerFill(p, t.value)) + '</b><span>' + offerFill(p, t.note) + '</span></div>';
     };
     var body = '<div class="offer-body">' +
-      (o.need && o.get ? '<div class="offer-tiles">' + tile(o.need, 'need') + tile(o.get, 'get') + '</div>' : '') +
+      (o.need && o.get && !noTiles ? '<div class="offer-tiles">' + tile(o.need, 'need') + tile(o.get, 'get') + '</div>' : '') +
       ((o.steps || []).length ? '<div class="offer-steps-wrap"><b class="offer-sub">' + offerFill(p, o.stepsTitle || 'איך זה עובד') + '</b><ol class="offer-steps">' +
         o.steps.map(function (t, i) { return '<li><span class="offer-step-n" aria-hidden="true">' + (i + 1) + '</span><span>' + offerFill(p, t) + '</span></li>'; }).join('') + '</ol></div>' : '') +
       ((o.terms || []).length ? '<ul class="offer-terms">' + o.terms.map(function (t) { return '<li>' + offerFill(p, t) + '</li>'; }).join('') + '</ul>' : '') +
@@ -2035,40 +2035,21 @@
       ? '<details class="offer fold" ' + d + '><summary class="offer-head" data-act="partner-offer-open" ' + d + '>' + head + '</summary>' + body + '</details>'
       : '<div class="offer open" ' + d + '><div class="offer-head">' + head + '</div>' + body + '</div>';
   }
-  // 0.45.5 (Jonathan 2.12, "תעשה את העמוד של ההשוואה שלנו טוב יותר"): with more than one offer, the offers are one table.
-  // A header row (מתנה, מפקידים לפחות, כמה זמן), then one row per partner in the config order (not a ranking). Each row
-  // is a folded tray: a tap opens that partner's full terms, the self-check and the link right under the row. Above a row,
-  // short tags: facts computed from the numbers (the biggest gift, the smallest deposit) and the partner's own tags
-  // (offer.table.tags, e.g. the regulator). Every number comes from the offer fields that the trays already show.
-  function offerNum(v) { return +String(v || '').replace(/[^0-9]/g, '') || 0; }
+  // 0.45.5 (Jonathan 2.12, "תעשה את העמוד של ההשוואה שלנו טוב יותר", then "תשתמש בכל מה שאתה יודע מבחינת UI UX"): with
+  // more than one offer, one card per partner in the same shape, so the numbers sit in the same place and compare at a glance:
+  // logo and name, then two tiles, what you get and what you need to deposit. No tags and no jargon (a beginner does not know
+  // what a regulator is). A tap opens that partner's terms, self-check and link inside the card. Config order, not a ranking.
   function offerTable(ps, place) {
     var T = (CFG.partner && CFG.partner.table) || {};
-    var bon = ps.map(function (p) { return offerNum(p.offer.bonus); }), dep = ps.map(function (p) { return offerNum(p.offer.deposit); });
-    var maxB = Math.max.apply(null, bon), minD = Math.min.apply(null, dep.filter(Boolean).concat([Infinity]));
-    var cnt = function (a, v) { return a.filter(function (x) { return x === v; }).length; };
-    var head = '<div class="ot-head" aria-hidden="true"><span>' + esc(T.colPartner || '') + '</span><span>' + esc(T.colGet || 'מתנה') + '</span>' +
-      '<span>' + esc(T.colNeed || 'מפקידים לפחות') + '</span><span>' + esc(T.colHold || 'כמה זמן') + '</span><span></span></div>';
-    var rows = ps.map(function (p, i) {
-      var o = p.offer, t = o.table || {}, d = offerData(p, p.optionId, place), tags = [];
-      if (ps.length > 1 && bon[i] && bon[i] === maxB && cnt(bon, maxB) === 1 && T.tagTopGet) tags.push({ c: 'get', t: T.tagTopGet });
-      if (ps.length > 1 && dep[i] && dep[i] === minD && cnt(dep, minD) === 1 && T.tagLowNeed) tags.push({ c: 'need', t: T.tagLowNeed });
-      (t.tags || []).forEach(function (x) { tags.push({ c: 'plain', t: x }); });
-      var cell = function (label, v, cls) {
-        return '<span class="ot-cell ' + cls + '"><span class="ot-k">' + esc(label) + '</span><b>' + v + '</b></span>';
-      };
-      var row = '<span class="ot-row-in">' +
-          '<span class="ot-who">' + partnerLogo(p) + '<span class="ot-name">' + esc(t.short || p.name) + '</span></span>' +
-          cell(T.colGet || 'מתנה', ltr(esc(o.bonus || '—')), 'get') +
-          cell(T.colNeed || 'מפקידים לפחות', ltr(esc(o.deposit || '—')), 'need') +
-          cell(T.colHold || 'כמה זמן', esc(t.hold || '—'), 'hold') +
-          '<span class="ot-chev">' + ICON.chevron + '</span></span>';
-      return '<details class="offer fold ot-row" ' + d + '><summary class="ot-sum" data-act="partner-offer-open" ' + d +
-        ' aria-label="' + esc(p.name + ': ' + (T.colGet || 'מתנה') + ' ' + (o.bonus || '') + ', ' + (T.colNeed || 'מפקידים לפחות') + ' ' + (o.deposit || '') + ', ' + (T.colHold || 'כמה זמן') + ' ' + (t.hold || '') + '. ' + (T.openHint || 'לכל התנאים ולקישור')) + '">' +
-        (tags.length ? '<span class="ot-tags">' + tags.map(function (x) { return '<span class="ot-tag ' + x.c + '">' + esc(x.t) + '</span>'; }).join('') + '</span>' : '') +
-        row + '</summary>' + offerBody(p, p.optionId, place) + '</details>';
-    }).join('');
-    return '<div class="otable">' + head + rows + '</div>' +
-      (T.note ? '<p class="ot-note">' + esc(T.note) + '</p>' : '');
+    return '<div class="otable">' + ps.map(function (p) {
+      var o = p.offer, d = offerData(p, p.optionId, place);
+      var stat = function (cls, label, v) { return '<span class="ot-stat ' + cls + '"><span>' + esc(label) + '</span><b>' + ltr(esc(v)) + '</b></span>'; };
+      return '<details class="offer fold ot-row" ' + d + '><summary class="ot-sum" data-act="partner-offer-open" ' + d + '>' +
+        '<span class="ot-top">' + partnerLogo(p) + '<b class="ot-name">' + esc(p.name) + '</b>' +
+          '<span class="ot-more"><span class="ot-open">' + esc(T.more || 'פרטים') + '</span><span class="ot-close">' + esc(T.less || 'סגירה') + '</span>' + ICON.chevron + '</span></span>' +
+        '<span class="ot-stats">' + stat('get', T.colGet || 'מקבלים', o.bonus || '') + stat('need', T.colNeed || 'צריך להפקיד', o.deposit || '') + '</span>' +
+        '</summary>' + offerBody(p, p.optionId, place, true) + '</details>';
+    }).join('') + '</div>';
   }
   // the offers of several partners: the table when there is more than one and the config has a table; else the trays
   function offerList(ps, place, fold) {
@@ -2167,7 +2148,8 @@
     return '<div class="card acct-card"><div class="compare on-done">' + head +
       '<div class="eyebrow">' + esc(P.doneEyebrow || 'לא המלצה') + '</div>' +
       '<p class="lead">' + esc(ps.length > 1 ? C.openLead : P.doneLead) + '</p>' +
-      '<span class="chip gold">' + esc(ps.length > 1 && P.paidLineMany ? P.paidLineMany : P.paidLine) + '</span>' +
+      // the eyebrow above already says "קישור הפניה · לא המלצה"; the chip repeated it, so the table version leaves it out
+      (ps.length > 1 && P.table && P.table.enabled ? '' : '<span class="chip gold">' + esc(ps.length > 1 && P.paidLineMany ? P.paidLineMany : P.paidLine) + '</span>') +
       offerList(ps, 'profile', true) +
       '<p class="fine">' + esc(P.notRanking) + '</p>' +
       '<button class="link" data-act="unit" data-id="' + esc(P.unitId) + '">' + esc(C.compareLink || P.doneBack) + '</button></div></div>';
