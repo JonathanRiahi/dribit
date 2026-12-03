@@ -153,7 +153,9 @@ function judge(p, td) {
       argMinIf(${P('acquisition_source')}, timestamp, ${P('acquisition_source')} != '' AND ${P('acquisition_source')} != 'null') AS acq,
       any(${PP('first_ref')}) AS fref, any(${PP('first_in_app')}) AS fin, any(${PP('first_utm_source')}) AS futm,
       any(${PP('first_utm_medium')}) AS fmed, any(${PP('first_referring_domain')}) AS fdom,
-      argMinIf(${P('surface')}, timestamp, ${OPENC} AND ${P('surface')} != '') AS sf0,
+      argMinIf(${P('surface')}, timestamp, ${OPENC}) AS sf0,
+      argMinIf(${P('standalone')}, timestamp, ${OPENC}) AS sa0,
+      argMinIf(${P('native')}, timestamp, ${OPENC}) AS nt0,
       argMinIf(${P('platform')}, timestamp, ${OPENC}) AS pf0,
       argMinIf(${P('in_app')}, timestamp, ${OPENC}) AS ia0,
       max(${OPENC} AND (${P('friend_link')} = 'true' OR ${P('group_link')} = 'true')) AS flink,
@@ -174,7 +176,7 @@ function judge(p, td) {
     GROUP BY person_id HAVING countIf(${OPENC}) > 0
     LIMIT 20000`);
   const K = ['pid', 'd0', 'c', 'ds', 'ms', 'ld', 'lids', 'tools', 'calc', 'sim', 'prac', 'v0', 'st', 'st_any', 'acq', 'fref', 'fin', 'futm', 'fmed', 'fdom',
-    'sf0', 'pf0', 'ia0', 'flink', 'grp', 'remOn', 'remDay', 'remEver', 'pushDays', 'pushClicks', 'partner', 'fbShown', 'fbYes', 'fbNo', 'fbWa', 'fbSent', 'rq'];
+    'sf0', 'sa0', 'nt0', 'pf0', 'ia0', 'flink', 'grp', 'remOn', 'remDay', 'remEver', 'pushDays', 'pushClicks', 'partner', 'fbShown', 'fbYes', 'fbNo', 'fbWa', 'fbSent', 'rq'];
   const people = rows.map((r) => { const o = {}; K.forEach((k, i) => { o[k] = r[i]; }); return o; });
   for (const p of people) {
     p.il = p.c === 'IL';
@@ -189,7 +191,9 @@ function judge(p, td) {
     p.after0 = p.ld.filter((x) => x > p.d0).length;
     p.l0 = p.ld.filter((x) => x === p.d0).length;
     p.j = judge(p, td);
-    p.surf = s(p.sf0) || (s(p.ia0) && s(p.ia0) !== 'none' ? 'in_app_browser' : s(p.pf0) ? 'browser(' + s(p.pf0) + ')' : '?');
+    // the surface of the very first open; before 0.41 there was no "surface", so it is worked out from what was there
+    p.surf = s(p.sf0) || (s(p.nt0) === 'ios' ? 'ios_app' : s(p.ia0) && s(p.ia0) !== 'none' ? 'in_app_browser'
+      : s(p.sa0) === 'true' ? 'home_screen' : 'browser');
     p.rem0 = s(p.remDay) && s(p.remDay) !== '1970-01-01' ? dd(p.d0, s(p.remDay)) : null;
   }
   console.log(`\nאנשים (בלי הצוות) שפתחו מאז 1.10: ${people.length}, מהם בישראל: ${people.filter((p) => p.il).length}.`);
@@ -222,7 +226,7 @@ function judge(p, td) {
     ['origin: identifiable organic', (p) => p.cls === 'organic'], ['origin: friends/testers', (p) => p.cls === 'friends'],
     ['origin: ads', (p) => p.cls === 'ads'], ['origin: unknown', (p) => p.cls === 'unknown'],
     ['status sadir (regular service)', (p) => p.status === 'sadir'], ['status pre (before discharge)', (p) => p.status === 'pre'],
-    ['status post (discharged)', (p) => p.status === 'post'], ['status civ / none', (p) => !['sadir', 'pre', 'post'].includes(p.status)],
+    ['status post (discharged)', (p) => p.status === 'post'], ['status civ', (p) => p.status === 'civ'], ['no status chosen', (p) => p.status === 'none'],
     ['first version up to 0.32', (p) => verBucket(p.v0) === 'עד 0.32'], ['first version 0.33-0.44', (p) => ['0.33-0.40', '0.41-0.44'].includes(verBucket(p.v0))],
     ['first version 0.45+', (p) => ['0.45-0.49', '0.50+'].includes(verBucket(p.v0))],
     ['finished 1+ lesson on day 0', (p) => p.l0 >= 1], ['finished 3+ lessons on day 0', (p) => p.l0 >= 3],
@@ -245,7 +249,8 @@ function judge(p, td) {
   const seq = {};
   if (seqPeople.length) {
     const ev = await hogql(`
-      SELECT toString(person_id), ${DAY}, event, coalesce(nullIf(${P('lesson_id')}, ''), nullIf(${P('tool_id')}, ''), nullIf(${P('source')}, ''), nullIf(${P('status')}, ''), '')
+      SELECT toString(person_id), ${DAY}, event, if(event = 'status_set', ${P('status')},
+        coalesce(nullIf(${P('lesson_id')}, ''), nullIf(${P('tool_id')}, ''), nullIf(${P('source')}, ''), ''))
       FROM events WHERE ${SINCE} AND toString(person_id) IN (${pidQ}) AND event IN (${EV.map((x) => `'${x}'`).join(', ')})
       ORDER BY timestamp LIMIT 30000`);
     const code = (e, x) => ({
