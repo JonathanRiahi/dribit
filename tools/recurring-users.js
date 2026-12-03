@@ -53,6 +53,15 @@ function print(title, head, rows, note) {
   for (const r of rows) console.log('  ' + r.map(show).join(' | '));
 }
 const pc = (n, d) => (d ? `${n}/${d} (${Math.round((100 * n) / d)}%)` : `${n}/0`);
+// 3.12 (his ask: always the uncertainty next to a percent): Wilson 95% range, e.g. 2/142 -> 0.4%-5.0%
+const wil = (n, d) => {
+  if (!d) return '-';
+  const z = 1.96, p = n / d, den = 1 + (z * z) / d, c = (p + (z * z) / (2 * d)) / den;
+  const h = (z * Math.sqrt((p * (1 - p)) / d + (z * z) / (4 * d * d))) / den;
+  const f = (x) => (x < 0.1 ? (100 * x).toFixed(1) : Math.round(100 * x)) + '%';
+  return `${f(Math.max(0, c - h))}-${f(Math.min(1, c + h))}`;
+};
+const pcr = (n, d) => (d ? `${pc(n, d)}, range ${wil(n, d)}` : `${n}/0`);
 const s = (x) => (x === null || x === undefined || x === 'null' ? '' : String(x));
 
 const IL = (x) => `toTimeZone(${x || 'timestamp'}, 'Asia/Jerusalem')`;
@@ -115,6 +124,8 @@ function judge(p, td) {
     age, md, met, closed,
     state: met ? 'met' : closed ? 'not met' : 'open',
     three: in14.length >= 3,
+    // early sign (3.12): meaningful actions on 2 different days within days 0-6; known once day 6 is over
+    early: age >= 7 ? md.filter((x) => x <= 6).length >= 2 : null,
     w2open: p.ds.some((x) => { const k = dd(p.d0, x); return k >= 7 && k <= 13; }),
     w3: age >= 21 ? md.some((x) => x >= 14 && x <= 20) : null,
     w4: age >= 28 ? md.some((x) => x >= 21 && x <= 27) : null
@@ -327,16 +338,18 @@ function judge(p, td) {
   const by = (title, keyf, xs) => {
     const g = {};
     for (const p of xs) { const k = keyf(p); (g[k] = g[k] || []).push(p); }
-    print(title, ['group', 'new', 'meaningful action', 'opened 2+ days', '3 meaningful days', 'window closed', 'recurring (met)', 'recurring / closed'],
+    print(title, ['group', 'new', 'meaningful action', 'opened 2+ days', '3 meaningful days', 'window closed', 'recurring (met)', 'recurring / closed (95% range)',
+      'early sign: 2 meaningful days in days 0-6 / 7+ days old'],
       Object.entries(g).sort((a, b) => b[1].length - a[1].length).map(([k, v]) => {
-        const c = v.filter((p) => p.j.closed);
+        const c = v.filter((p) => p.j.closed), e = v.filter((p) => p.j.early !== null);
         return [k, v.length, v.filter((p) => p.ms.length).length, v.filter((p) => p.days >= 2).length, v.filter((p) => p.j.three).length, c.length,
-          v.filter((p) => p.j.met).length, pc(c.filter((p) => p.j.met).length, c.length)];
+          v.filter((p) => p.j.met).length, pcr(c.filter((p) => p.j.met).length, c.length), pcr(e.filter((p) => p.j.early).length, e.length)];
       }));
   };
   by('4א. לפי סוג מקור (לא ידוע אינו אורגני)', (p) => CLASS_HE[p.cls], base);
   by('4ב. לפי מקור מפורט', (p) => p.src, base);
   by('4ג. לפי סטטוס', (p) => p.status, base);
+  by('4ז. לפי סוג מקור, ישראל מאז 1.10 (כאן יש חלונות סגורים)', (p) => CLASS_HE[p.cls], people.filter((p) => p.il));
   by('4ד. לפי גרסה בפתיחה הראשונה', (p) => verBucket(p.v0), base);
   by('4ה. לפי משטח בפתיחה הראשונה', (p) => p.surf, base);
   const recL = {}, recT = {};
@@ -351,6 +364,10 @@ function judge(p, td) {
   const by3 = {}; for (const p of recEver) by3[CLASS_HE[p.cls]] = (by3[CLASS_HE[p.cls]] || 0) + 1;
   print('5. היעד: 20 משתמשים קבועים (ישראל, כל מי שפתח מאז 1.10, בלי הצוות)', ['metric', 'value'], [
     ['recurring users found so far', `${recEver.length} of 20`],
+    ['recurring / window closed (all classes)', pcr(recEver.length, allIL.filter((p) => p.j.closed).length)],
+    ['recurring / window closed, not friends (organic + unknown + ads)', pcr(recEver.filter((p) => p.cls !== 'friends').length, allIL.filter((p) => p.j.closed && p.cls !== 'friends').length)],
+    ['people needed for 20 at this rate (point / range)', (() => { const n = recEver.length, d = allIL.filter((p) => p.j.closed).length; if (!n || !d) return '-';
+      const r = wil(n, d).split('-').map((x) => parseFloat(x) / 100); return `${Math.round(20 * d / n)} (${Math.round(20 / r[1])}-${Math.round(20 / r[0])})`; })()],
     ['  of them with an identifiable organic origin', `${recEver.filter((p) => p.cls === 'organic').length}`],
     ['  by origin class', Object.entries(by3).map(([k, n]) => `${k} ${n}`).join(', ') || '-'],
     ['people who could still make it (window open)', `${allIL.filter((p) => p.j.state === 'open').length}`],
