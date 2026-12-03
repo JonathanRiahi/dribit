@@ -4044,12 +4044,12 @@
     if (sim.step < 0) {
       body = '<div class="kicker">אתגר · אין תשובות נכונות</div>' +
         '<article class="explain-card has-pic flat sim-intro">' + picHtml({ pic: SIM.pic || 'money-with-wings' }) + '<h2>' + esc(SIM.title) + '</h2><p>' + esc(SIM.intro || SIM.what || '') + '</p>' +
-        (SIM.daily > 0 ? '<div class="example"><span class="eyebrow">חשוב לדעת</span><p>בכל יום יורדים מהחשבון בערך ' + nis(SIM.daily) + ' על ' + esc(SIM.dailyLabel || 'דברים קטנים') + '. זה קורה לבד.</p></div>' : '') +
+        (SIM.daily > 0 ? '<div class="example"><span class="eyebrow">חשוב לדעת</span><p>בכל יום יורדים מהחשבון בערך ' + nis(SIM.daily) + ' על ' + esc(SIM.dailyLabel || 'דברים קטנים') + '. זה קורה לבד, גם בימים שבין החלטה להחלטה.</p></div>' : '') +
         '</article>';
       foot = '<div class="player-foot gutter"><button class="btn" data-act="sim-next">מתחילים</button></div>';
     } else {
       var ev = SIM.events[sim.step], o = sim.picked;
-      body = (sim.gap > 0 ? '<p class="sim-gap">' + ICON.clock + '<span>עברו ' + simDays(sim.gap) + '. ירדו ' + nis(sim.gap * SIM.daily) + ' על הוצאות קטנות.</span></p>' : '') +
+      body = (sim.gap > 0 ? '<p class="sim-gap">' + ICON.clock + '<span>עברו ' + simDays(sim.gap) + '. כל יום ' + nis(SIM.daily) + ' על ' + esc(SIM.dailyShort || 'דברים קטנים') + ', ביחד ' + nis(sim.gap * SIM.daily) + '.</span></p>' : '') +
         '<div class="kicker">יום ' + ev.day + ' · החלטה ' + (sim.step + 1) + ' מתוך ' + n + '</div>' +
         '<article class="explain-card has-pic flat sim-event">' + picHtml(ev) + '<h2>' + esc(ev.title) + '</h2><p>' + esc(ev.text) + '</p></article>' +
         '<div class="options sim-opts">' + ev.options.map(function (x, i) {
@@ -4063,7 +4063,7 @@
           : 'נשארו ' + nis(sim.bal) + ' ' + simForDays(left) + ', ' + nis(per) + ' ליום.' + (per < SIM.daily ? ' זה פחות מ-' + nis(SIM.daily) + ' שיוצאים ביום.' : '');
         foot = '<div class="player-foot gutter sim-after' + (neg ? ' bad' : '') + '"><div class="sim-verdict"><h3>' + (cost ? 'ירדו ' + nis(cost) : 'לא ירד שקל') + '</h3>' +
           '<p>' + esc(o.after || '') + '</p><p class="sim-left">' + line + '</p></div>' +
-          '<button class="btn' + (neg ? ' bad' : '') + '" data-act="sim-next">' + (sim.step + 1 === n ? 'לראות איך זה נגמר' : 'המשך') + '</button></div>';
+          '<button class="btn' + (neg ? ' bad' : '') + '" data-act="sim-next">' + (sim.step + 1 === n ? 'לראות איך זה נגמר' : 'המשך ליום ' + SIM.events[sim.step + 1].day) + '</button></div>';
       }
     }
     return '<div class="player sim-view' + (sim.just ? ' just' : '') + '">' + simTop() + simHud() +
