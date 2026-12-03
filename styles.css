@@ -1273,7 +1273,7 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adj
 .tool-link .chip { text-decoration: none; font-size: 12.5px; padding: 1px 8px; }
 .tool-foot { margin-top: 2px; }
 .fine.caveat { font-size: 13px; }
-/* 0.47 how much is left at discharge: one big sum, the share that stays, an optional goal and the lesson it leads to */
+/* 0.49 how much is left at discharge: one big sum, the share that stays, an optional goal and the lesson it leads to */
 .left-sum { font-family: var(--font-display); font-weight: 600; font-size: 40px; line-height: 1.05; color: var(--t-ink); font-variant-numeric: tabular-nums; animation: verdict-in .35s cubic-bezier(.2, .8, .2, 1) both; }
 .left-eq { font-size: 14.5px; font-weight: 700; color: var(--ink-2); }
 .left-bar { display: block; height: 16px; border-radius: 999px; background: var(--ink-3); overflow: hidden; }

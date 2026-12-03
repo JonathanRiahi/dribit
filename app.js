@@ -162,8 +162,6 @@
   // from a TikTok about investing) opens that lesson's card at once, even when it is not the next one on the path. JUMP is
   // that lesson's id for this visit only; GO is the name from the link (it goes with app_opened and the first-screen events).
   var JUMP = null, GO = null;
-  // 0.47: a ?go= name whose config value is 'tool:<id>' opens that tool instead (dribit.app/?go=shekem from a video)
-  var JUMP_TOOL = null;
   var IS_IOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   var IS_ANDROID = /android/i.test(navigator.userAgent);
   // 0.26.1: which app's built-in browser opened us (TikTok sends most new people since 9.11)
@@ -368,7 +366,7 @@
     t = isRec(t) ? t : {};
     var p = isRec(t.plan) ? t.plan : null, lf = isRec(t.left) ? t.left : null;
     return {
-      // 0.47 "כמה יישאר לך בשחרור?": months, ₪ a day, percent taken off, an optional goal in ₪
+      // 0.49 "כמה יישאר לך בשחרור?": months, ₪ a day, percent taken off, an optional goal in ₪
       left: lf ? { months: toolNum(lf.months, 120), daily: toolNum(lf.daily, 1e4), cut: toolNum(lf.cut, 100), goal: toolNum(lf.goal, 1e6), done: lf.done === true } : null,
       seen: Array.isArray(t.seen) ? t.seen.filter(function (x, i, a) { return TOOL_IDS.indexOf(x) >= 0 && a.indexOf(x) === i; }) : [],
       introSeen: t.introSeen !== false,
@@ -4040,7 +4038,7 @@
   // read the screen or left at once. These events say how long the first screen was in front of them.
   var startAt = 0, startTaps = 0, startEnded = false;
   // 'home_link' (0.30): home with a lesson card that a ?go= link opened, kept apart from 'home' so the first-screen comparison stays clean
-  function startScreenName() { return !HOME_FIRST ? 'button' : JUMP || JUMP_TOOL ? 'home_link' : 'home'; }
+  function startScreenName() { return !HOME_FIRST ? 'button' : JUMP ? 'home_link' : 'home'; }
   function onStartScreen() { return startAt && !startEnded; }
   function startSecs() { return Math.round((Date.now() - startAt) / 100) / 10; }
   function startShown() {
@@ -6298,7 +6296,7 @@
   function lessonLink(id, label) { return BY_ID[id] && shown(BY_ID[id]) ? '<button class="link tool-link" data-act="preview" data-id="' + id + '"><span class="u">' + label + '</span></button>' : ''; }
   function toolFoot(text) { return '<p class="fine tool-foot">' + text + ' ' + esc(CFG.disclaimer) + '.</p><button class="btn" data-act="close-sheet">סגירה</button>'; }
 
-  // ----- how much is left at discharge (0.47, open to everyone) -----
+  // ----- how much is left at discharge (0.49, open to everyone) -----
   // The analysis of 2.12 (section 13): months to discharge x 30 x what goes out a day x the share taken off it. No return
   // and no interest: only money that did not leave the pocket. Four numbers are kept on the phone (S.tools.left) and
   // only ranges are measured. A civilian or a discharged soldier gets the same sum with "months ahead" for wording.
@@ -6704,7 +6702,7 @@
       case 'tool': openTool(id, el.getAttribute('data-from') || 'tools', el.getAttribute('data-src'), +el.getAttribute('data-amt') || 0); break;
       case 'tools-go': setView('tools'); toolsViewed(el.getAttribute('data-from') || 'intro'); break;
       case 'tool-lesson': sfx.tap(); startFrom = 'tool_locked'; startLesson(id); startFrom = null; break;
-      // 0.47: the lesson a tool's result leads to starts at once (it stands alone, or it is the person's next one)
+      // 0.49: the lesson a tool's result leads to starts at once (it stands alone, or it is the person's next one)
       case 'tool-next-lesson': {
         var nlTool = el.getAttribute('data-tool'), nlWas = !!(S.inProgress && S.inProgress.lessonId === id), nlFirst = !doneCount() && !S.lessonStartedOnce;
         if (!BY_ID[id] || TOOL_IDS.indexOf(nlTool) < 0) break;
@@ -7448,14 +7446,12 @@
     // 0.30: ?go=<name> (config.deepLinks) opens that lesson's card; the parameter then leaves the address, like ?team=
     if (OPEN.go) {
       var goId = CFG.deepLinks && Object.prototype.hasOwnProperty.call(CFG.deepLinks, OPEN.go) ? CFG.deepLinks[OPEN.go] : null;
-      var goTool = /^tool:/.test(goId || '') ? toolInfo(String(goId).slice(5)) : null;
-      if (goTool && goTool.open) { JUMP_TOOL = goTool.id; GO = OPEN.go; }
-      else if (goId && shown(BY_ID[goId])) { JUMP = goId; GO = OPEN.go; }
+      if (goId && shown(BY_ID[goId])) { JUMP = goId; GO = OPEN.go; }
       try {
         var restGo = (location.search || '').replace(/^\?/, '').split('&').filter(function (x) { return x && !/^go=/.test(x); }).join('&');
         history.replaceState(history.state, '', location.pathname + (restGo ? '?' + restGo : '') + location.hash);
       } catch (e) { /* ignore */ }
-      track('deep_link_opened', { go: OPEN.go, lesson_id: JUMP, tool_id: JUMP_TOOL, known: !!(JUMP || JUMP_TOOL), returning: S.onboarded, lessons_done: doneCount(), done_before: JUMP ? isDone(JUMP) : null });
+      track('deep_link_opened', { go: OPEN.go, lesson_id: JUMP, known: !!JUMP, returning: S.onboarded, lessons_done: doneCount(), done_before: JUMP ? isDone(JUMP) : null });
     }
     if (OPEN_REF && !S.ref) { S.ref = OPEN_REF; save(); }
     // 0.31: a friend's personal link (?r=) counts only on a fresh device; a group link (?g=) waits for lesson 1 on any device
@@ -7521,7 +7517,6 @@
     autoEscape();
     // the lesson card of a ?go= link comes first: no popup over it in this open
     if (JUMP && view === 'home' && !sheetOpen && !carryCode && !exitCode) { openAsked = true; previewSheet(JUMP); }
-    else if (JUMP_TOOL && view === 'home' && !sheetOpen && !carryCode && !exitCode) { openAsked = true; openTool(JUMP_TOOL, 'deep_link'); }
     else if (showIntro && view === 'home' && !sheetOpen) { openAsked = true; daysOffIntro(); }
     else if (OPEN_SOURCE !== 'push') maybeAsk();
     else reminderLand();
