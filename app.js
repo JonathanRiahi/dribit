@@ -192,10 +192,13 @@
       v: 3, onboarded: false, status: null, goalXp: CFG.defaultGoal, sound: true, share: true,
       startUnit: null,   // the unit the path opens with (config.startUnit by status); null = the file order
       uid: hex(12), firstDay: dayKey(), contentV: 0,
+      // 0.53 the moment of the first open (ms), for "time to first value" and "first lesson within 24 hours". Only for
+      // people who start on 0.53+: for everyone before it stays null (unknown is never guessed). Not in transfer codes.
+      firstAt: Date.now(),
       xp: 0, streak: 0, bestStreak: 0, lastDay: null,
       lostStreak: null,  // { value, lastDay } when a long streak broke and can still be rescued
       days: {},          // 'YYYY-MM-DD' -> points that day
-      lessons: {},       // lessonId -> { done, best, plays, fastest, skipped (0.42: opened by a skip test) }
+      lessons: {},       // lessonId -> { done, best, plays, fastest, skipped (0.42: opened by a skip test), day (0.53: the day it was first finished) }
       missions: {},      // lessonId -> { steps: [bool], done: bool }
       mistakes: {},      // questionId -> times answered wrong (goes down when answered right)
       answered: 0, correct: 0,
@@ -218,7 +221,7 @@
       offRetro: 0,       // days off given at the update for levels already passed
       // 0.10 tools: which were opened (the tab badge), the one-time intro, and each tool's last inputs.
       // Which tools are open is derived from xp and the status, never stored.
-      tools: { seen: [], introSeen: true, check: null, growth: null, fees: null, plan: null, left: null },
+      tools: { seen: [], introSeen: true, check: null, growth: null, fees: null, plan: null, left: null, use: {} },
       // 0.12 colors: the chosen one, the open ones already shown (the "חדש" chip and the tab badge; never forest), and
       // the one-time intro. Which colors are open is derived from xp, never stored.
       skins: { id: 'forest', seen: [], introSeen: true },
@@ -261,8 +264,11 @@
     var needsSkins = !('skins' in s);
     // before 0.28 there was no walkthrough: everyone meets it too (Jonathan, 12.11), each screen at its next visit
     var needsTour = !('tour' in s);
+    // before 0.53 the moment of the first open was not kept (and a transfer code never carries it): unknown, not "now"
+    var noFirstAt = !('firstAt' in s);
     var base = freshState();
     for (var k in base) if (!(k in s)) s[k] = base[k];
+    if (noFirstAt) s.firstAt = null;
     if (needsTools) s.tools.introSeen = !(+s.xp > 0);
     if (needsSkins) s.skins = { id: 'forest', seen: [], introSeen: !(+s.xp > 0) };
     if (needsTour) s.tour = { home: false, practice: false, tools: false, profile: false };
@@ -324,6 +330,7 @@
     if (!isDayKey(s.lessonsDay)) s.lessonsDay = null;
     s.lessonStartedOnce = s.lessonStartedOnce === true;
     if (!isDayKey(s.firstDay)) s.firstDay = dayKey();
+    s.firstAt = typeof s.firstAt === 'number' && isFinite(s.firstAt) && s.firstAt > 1.7e12 && s.firstAt <= Date.now() + 864e5 ? s.firstAt : null;
     if (s.lastDay != null && !isDayKey(s.lastDay)) { s.lastDay = null; s.streak = 0; }
     s.lostStreak = isRec(s.lostStreak) && isDayKey(s.lostStreak.lastDay) && num0(s.lostStreak.value) > 0
       ? { value: num0(s.lostStreak.value), lastDay: s.lostStreak.lastDay } : null;
@@ -336,6 +343,7 @@
       if (!isRec(r)) return null;
       var c = { done: r.done === true, best: num0(r.best), plays: num0(r.plays), fastest: num0(r.fastest) || null };
       if (r.skipped === true && c.done) c.skipped = true; // 0.42: opened by a skip test, not learned here
+      if (isDayKey(r.day) && c.done) c.day = r.day; // 0.53: the day it was first finished (how old the material is when a question comes back)
       return c;
     });
     s.missions = cleanMap(s.missions, function (m) {
@@ -394,6 +402,15 @@
       left: lf ? { em: toolNum(lf.em, 12), ey: toolNum(lf.ey, 2100), service: toolNum(lf.service, 120), months: toolNum(lf.months, 120), daily: toolNum(lf.daily, 1e4), cut: toolNum(lf.cut, 1e4),
         goal: toolNum(lf.goal, 1e6), done: lf.done === true } : null,
       seen: Array.isArray(t.seen) ? t.seen.filter(function (x, i, a) { return TOOL_IDS.indexOf(x) >= 0 && a.indexOf(x) === i; }) : [],
+      // 0.53 per tool: times opened, the first and the last day, and on how many days (tool_returned)
+      use: (function (u) {
+        var o = {};
+        if (isRec(u)) TOOL_IDS.forEach(function (id) {
+          var x = u[id];
+          if (isRec(x) && isDayKey(x.first) && isDayKey(x.last)) o[id] = { n: Math.max(1, Math.floor(num0(x.n))), first: x.first, last: x.last, days: Math.max(1, Math.floor(num0(x.days))) };
+        });
+        return o;
+      })(t.use),
       introSeen: t.introSeen !== false,
       check: isRec(t.check) && WISH_IDS.indexOf(t.check.wish) >= 0 ? { wish: t.check.wish } : null,
       growth: cleanAmountPart(t.growth, ['years', 'monthly']),
@@ -1267,6 +1284,11 @@
     p.active_days = S.seenDays || 0;
     if (DATA) { p.lessons_done = doneCount(); p.user_level = levelIndex(S.xp) + 1; }
     p.xp_total = S.xp; p.streak = currentStreak();
+    // 0.53: the path this person is on (the unit their path opens with), the battery right now (null = it does not
+    // count for them now) and whether a daily reminder is on, so every event can be split by them
+    p.path_id = S.startUnit != null ? S.startUnit : null;
+    if (DATA) p.energy_left = enOn() && !enFree() ? enNow() : null;
+    p.reminders_on = !!(S.reminder && S.reminder.on);
     var d = new Date(); p.local_hour = d.getHours(); p.weekday = d.getDay(); // 0 = Sunday
     if (root) p.view = screenName();
     p.$os = UA.os; if (UA.osv) p.$os_version = UA.osv; p.$browser = UA.browser; p.$device_type = UA.device;
@@ -1275,6 +1297,94 @@
     // the address without ?query and #hash (those can carry a progress code or a friend's code)
     p.$current_url = location.origin + location.pathname; p.$host = location.host; p.$pathname = location.pathname;
   }
+  // ---------- 0.53: more of the analysis's measurement list (Jonathan 3.12: "איזה נתונים עוד אפשר להוסיף ותוסיף") ----------
+  // Time to first value and activation within 24 hours: one event, first_value_completed, when the first lesson is
+  // finished. min_since_first_open counts from the first open of the app (known only for people who started on 0.53+).
+  function firstValue(l, s) {
+    var ms = S.firstAt ? Date.now() - S.firstAt : null, min = ms != null && ms >= 0 ? Math.round(ms / 6000) / 10 : null;
+    var in24 = min != null ? min <= 24 * 60 : null;
+    track('first_value_completed', { value: 'lesson', lesson_id: l.id, min_since_first_open: min, within_24h: in24,
+      time_band: min == null ? null : min < 5 ? '<5m' : min < 15 ? '5-15m' : min < 60 ? '15-60m' : min < 24 * 60 ? '1-24h' : '24h+',
+      lesson_sec: Math.round((s.time || 0) / 1000), same_session: SESS ? SESS.n === 1 : null, sessions_before: S.opens || 0, active_days: S.seenDays || 0,
+      $set_once: { first_value_day_n: daysBetween(S.firstDay, dayKey()), first_value_min: min, activated_within_24h: in24 } });
+  }
+  // How old the material is when a question comes back (a review question in a lesson, a practice, the streak rescue):
+  // days since its lesson was first finished. Right answers by this number = what people still know after 3 to 7 days,
+  // next to the accuracy inside the lesson itself. Lessons finished before 0.53 have no day: null.
+  function learnedAgo(q) {
+    var r = q && q.lessonId && S.lessons[q.lessonId], d = r && isDayKey(r.day) ? daysBetween(r.day, dayKey()) : null;
+    return { days: d, band: d == null ? null : d < 1 ? 'same_day' : d < 3 ? '1-2' : d < 8 ? '3-7' : '8+' };
+  }
+  // A tool opened again: S.tools.use keeps, per tool, how many times it was opened, the first and the last day, and on
+  // how many days. tool_returned is sent once a day per tool, when the open before it was on an earlier day.
+  function toolUse(id, from) {
+    var U = S.tools.use = isRec(S.tools.use) ? S.tools.use : {}, today = dayKey();
+    var u = U[id] || { n: 0, first: today, last: null, days: 0 };
+    var back = isDayKey(u.last) && u.last !== today, since = isDayKey(u.last) ? daysBetween(u.last, today) : null;
+    u.n++; if (u.last !== today) u.days++;
+    u.last = today; U[id] = u; save();
+    if (back) track('tool_returned', { tool_id: id, from: from || 'tools', open_n: u.n, tool_days: u.days, days_since_last: since,
+      days_since_first: daysBetween(u.first, today), lessons_done: doneCount(), $set: { tools_returned: true } });
+    return { open_n: u.n, tool_days: u.days, days_since_last: since };
+  }
+  // The lesson card (the sheet with "התחל שיעור") was opened: lesson_viewed. With lesson_started after it, this is how
+  // many people who looked at a lesson went into it. state = what the card offered.
+  function lessonViewed(l, state, from) {
+    var cur = currentLesson();
+    track('lesson_viewed', { lesson_id: l.id, unit_id: l.unit ? l.unit.id : null, lesson_order: LESSONS.indexOf(l) + 1, state: state, from: from || null,
+      is_next: !!(cur && cur.id === l.id), lessons_done: doneCount(), first_ever: !doneCount() && !S.lessonStartedOnce });
+  }
+  // A partner's offer was really on the screen (not only drawn somewhere down the page): at least half of the card for
+  // a second. Once per partner and place in a visit. partner_profile_viewed is sent when the profile is drawn, so it
+  // also counts people who never scrolled down to the card; this one does not.
+  var offerSeenKeys = {}, offerWatcher = null, offerTimers = {};
+  function offerOnScreen(el) {
+    if (!el || !el.isConnected || document.visibilityState === 'hidden') return false;
+    if (sheetOpen && !el.closest('#sheet')) return false; // behind a popup
+    var r = el.getBoundingClientRect(), vh = window.innerHeight || 0;
+    if (!(r.height > 0) || !vh) return false;
+    return Math.min(r.bottom, vh) - Math.max(r.top, 0) >= Math.min(r.height, vh) * 0.5;
+  }
+  function offerEl(id, place) {
+    var all = document.querySelectorAll('.offer[data-id][data-place]');
+    for (var i = 0; i < all.length; i++) if (all[i].getAttribute('data-id') === id && all[i].getAttribute('data-place') === place) return all[i];
+    return null;
+  }
+  function offersWatch() {
+    if (!('IntersectionObserver' in window)) return;
+    var els = document.querySelectorAll('.offer[data-id][data-place]');
+    if (offerWatcher) offerWatcher.disconnect(); // the screen was redrawn: watch the cards that are there now
+    if (!els.length) return;
+    if (!offerWatcher) offerWatcher = new IntersectionObserver(function (list) {
+      list.forEach(function (en) {
+        var id = en.target.getAttribute('data-id'), place = en.target.getAttribute('data-place'), key = id + '@' + place + '@' + (SESS ? SESS.n : 0);
+        if (!en.isIntersecting || offerSeenKeys[key] || offerTimers[key] || !offerOnScreen(en.target)) return;
+        // a second later the card that is on the page then is checked again (the screen may have been redrawn meanwhile)
+        offerTimers[key] = setTimeout(function () {
+          delete offerTimers[key];
+          var el = offerEl(id, place);
+          if (offerSeenKeys[key] || !offerOnScreen(el)) return;
+          offerSeenKeys[key] = true;
+          var all = Array.prototype.filter.call(document.querySelectorAll('.offer[data-id][data-place]'), function (x) { return x.getAttribute('data-place') === place; });
+          track('partner_offer_seen', { partner_id: id, place: place, option_id: el.getAttribute('data-option') || null,
+            position: all.indexOf(el) + 1, partners: all.length, lessons_done: doneCount(), $set: { partner_offer_seen: true } });
+        }, 1000);
+      });
+    }, { threshold: [0, 0.25, 0.5, 0.75, 1] });
+    Array.prototype.forEach.call(els, function (el) { offerWatcher.observe(el); });
+  }
+  // Back in the app after a tap on a partner's link: how long the person stayed on the partner's page. A few seconds
+  // = looked and left; minutes = read, or started to open an account. Nothing about what they did there is known.
+  var partnerOut = null;
+  function partnerBack() {
+    var o = partnerOut;
+    if (!o) return;
+    partnerOut = null;
+    var sec = Math.round((Date.now() - o.at) / 1000);
+    if (sec < 1 || sec > 6 * 3600) return;
+    track('partner_link_returned', { partner_id: o.id, place: o.place, away_sec: sec, away_band: sec < 10 ? '<10s' : sec < 60 ? '10-60s' : sec < 300 ? '1-5m' : '5m+' });
+  }
+
   // a new calendar day with the app open: the plainest return signal (day_n 1 = came back the next day)
   function markActiveDay(source) {
     var today = dayKey();
@@ -1288,6 +1398,7 @@
     var dn = isDayKey(S.firstDay) ? daysBetween(S.firstDay, today) : null;
     track('day_started', { source: source, gap_days: gap, returned: S.seenDays > 1, seeded: seeded, lessons_done_before: DATA ? doneCount() : null,
       streak_alive: currentStreak() > 0, reminders: !!(S.reminder && S.reminder.on), has_lesson_in_progress: !!S.inProgress,
+      goal_due: !!(DATA && paGoalDue()), // 0.53: a goal from the personal step is waiting for its answer today
       $set: { active_days: S.seenDays, last_active_day: today, last_day_n: dn } });
   }
   // since the address was opened (performance.now counts from the start of the page load)
@@ -1603,6 +1714,7 @@
       viewInT = setTimeout(function () { root.classList.remove('view-in'); }, 1500);
     }
     try { trackScreen(); } catch (e) { /* ignore */ }
+    try { offersWatch(); } catch (e) { /* ignore */ }
   }
   function renderInner() {
     if (tour && TOUR_IDS.indexOf(view) < 0) tourEnd('left');
@@ -1917,6 +2029,7 @@
     sheetOpen = true;
     sheetLock(true);
     sheetOpened(inner);
+    try { offersWatch(); } catch (e) { /* ignore */ }
     if (topIsSheet) histReplace({ view: view, sheet: true }); else histEnter({ view: view, sheet: true });
     // not the color preview's look-alike button, and never a partner's link
     var btn = Array.prototype.filter.call(wrap.querySelectorAll('button.btn, a.btn'), function (b) { return !b.closest('.offer'); })[0];
@@ -1945,11 +2058,12 @@
       (bx > 1 ? '<li class="streak-x"><span>' + ICON.flame + 'בזכות הרצף, על הכול</span><b>' + timesText(bx) + '</b></li>' : '') + '</ul>';
   }
 
-  function previewSheet(id) {
+  function previewSheet(id, from) {
     var l = BY_ID[id];
     if (!shown(l)) return;
     if (!isUnlocked(l)) {
       var cur = currentLesson();
+      lessonViewed(l, 'locked', from);
       openSheet('<div class="eyebrow">יחידה ' + l.unit.n + ' · ' + esc(l.unit.title) + '</div>' +
         '<h3>' + esc(l.title) + '</h3>' +
         '<p class="lead">' + esc(l.what) + '</p>' +
@@ -1961,6 +2075,7 @@
     var replay = isDone(l.id), rec = S.lessons[l.id], bx = streakTimes(streakIfLearnToday());
     var ip = S.inProgress && S.inProgress.lessonId === l.id ? S.inProgress : null;
     if (!ip && !enCanStart()) enBlocked(l, 'preview'); // 0.50: the card opens with a timer instead of the start button
+    lessonViewed(l, ip ? 'resume' : !enCanStart() ? 'battery_empty' : replay ? 'replay' : 'start', from); // 0.53
     var main = ip
       ? '<button class="btn" data-act="start" data-id="' + esc(l.id) + '">להמשיך (מסך ' + (resumeAt(ip) + 1) + ' מתוך ' + ip.steps.length + ')</button>' +
         '<button class="btn ghost" data-act="restart" data-id="' + esc(l.id) + '">להתחיל מההתחלה</button>'
@@ -3364,6 +3479,8 @@
       time_sec: answerSec(), step_index: session.idx, step_count: stepCount(), combo: session.combo,
       mistakes_before: Math.max(0, (S.mistakes[st.q.id] || 0) - (right ? 0 : 1))
     };
+    // 0.53: a question that came back (review in a lesson, practice, rescue): which lesson it is from and how many days ago it was learned
+    if (st.review) { var ago = learnedAgo(st.q); props.source_lesson_id = st.q.lessonId || null; props.days_since_learned = ago.days; props.recall_band = ago.band; }
     if (st.q.type === 'order') {
       var fw = -1;
       st.o.picked.forEach(function (x, i) { if (fw < 0 && x !== i) fw = i; });
@@ -3462,6 +3579,7 @@
       var rec = S.lessons[l.id] || { done: false, best: 0, plays: 0 };
       s.firstTime = !rec.done;
       rec.done = true; rec.plays++; delete rec.skipped; // 0.42: learned for real after a skip test
+      if (s.firstTime) rec.day = dayKey(); // 0.53: when it was learned, so a question that comes back later knows how old it is
       rec.best = Math.max(rec.best, acc);
       rec.fastest = rec.fastest ? Math.min(rec.fastest, s.time) : s.time;
       S.lessons[l.id] = rec;
@@ -3548,6 +3666,7 @@
       props.$set = personNow();
       if (s.firstTime && doneCount() === 1) props.$set_once = { first_lesson_done_day: dayKey(), first_lesson_done_id: l.id, first_lesson_done_day_n: daysBetween(S.firstDay, dayKey()) };
       track('lesson_completed', props);
+      if (s.firstTime && doneCount() === 1) firstValue(l, s);
       // 0.50: this lesson used the last bar, so the next new lesson is blocked until a bar comes back
       if (s.energy && !s.energy.free && s.energy.left === 0) track('energy_depleted', { lesson_id: l.id, lessons_today: props.lessons_today, lessons_done: doneCount(),
         next_in_min: Math.ceil(enNextMs() / 60000), has_next_lesson: !!currentLesson() });
@@ -4926,7 +5045,7 @@
     if (!cur || !S.onboarded || !doneCount()) return;
     if (paGoalDue()) { openAsked = true; return; } // 0.50: the goal card at the top of home comes first, with nothing over it
     openAsked = true;
-    setTimeout(function () { if (view === 'home' && !sheetOpen && !tour) previewSheet(cur.id); }, 500);
+    setTimeout(function () { if (view === 'home' && !sheetOpen && !tour) previewSheet(cur.id, 'reminder'); }, 500);
   }
   function nativeReminderPlan() {
     if (!IS_NATIVE || !S.reminder || !S.reminder.on) return;
@@ -6559,7 +6678,8 @@
     if (!t.open) { toolLockedSheet(t, from); return; }
     var first = !toolSeen(id);
     if (S.tools.seen.indexOf(id) < 0) { S.tools.seen.push(id); save(); }
-    track('tool_opened', { tool_id: id, from: from || 'tools', first_open: first, level: levelInfo(S.xp).n });
+    var tu = toolUse(id, from); // 0.53: opened again on another day = tool_returned
+    track('tool_opened', { tool_id: id, from: from || 'tools', first_open: first, level: levelInfo(S.xp).n, open_n: tu.open_n, tool_days: tu.tool_days, days_since_last: tu.days_since_last });
     // a link that carries an amount (the plan's long-term money, the time machine's amount to the fees tool)
     if ((id === 'time_machine' || id === 'fees') && (src === 'grant' || amt > 0)) {
       var key = id === 'fees' ? 'fees' : 'growth', cur = key === 'fees' ? feesState() : growthState(), a = readAmount({ src: src || 'custom', amount: amt });
@@ -7053,6 +7173,8 @@
     p.from = leftFrom; p.first_time = !(S.tools.left && S.tools.left.done); p.lessons_done = doneCount();
     if (S.tools.left && !S.tools.left.done) { S.tools.left.done = true; save(); }
     p.$set = { left_tool_done: true };
+    // 0.53: how far the discharge is, as a range on the person (never the date), so return can be read by stage of service
+    if (leftSoldier()) p.$set.months_to_discharge_band = p.months_band;
     track('tool_completed', p);
   }
 
@@ -7442,7 +7564,7 @@
         });
         break;
       }
-      case 'preview': sfx.tap(); previewSheet(id); break;
+      case 'preview': sfx.tap(); previewSheet(id, el.getAttribute('data-from') || (el.closest('#sheet') ? 'sheet' : view)); break;
       case 'teaser': sfx.tap(); teaserSheet(id); break;
       case 'unit': unitSheet(id); break;
       case 'explain': explainSheet(el.getAttribute('data-what')); break;
@@ -7477,7 +7599,7 @@
         var tv = el.getAttribute('data-v');
         track('thanks_tapped', { thanks_id: el.getAttribute('data-tid'), choice: tv });
         if (tv === 'write') feedbackSheet('thanks', id);
-        else if (tv === 'lesson' && id) { closeSheet(); previewSheet(id); }
+        else if (tv === 'lesson' && id) { closeSheet(); previewSheet(id, 'thanks'); }
         else closeSheet();
         break;
       }
@@ -7800,6 +7922,7 @@
       case 'partner-link': {
         var pp = partnerById(id);
         track('partner_link_clicked', { option_id: el.getAttribute('data-option'), partner_id: id, partner: pp ? pp.name : null, place: el.getAttribute('data-place') || null, referral: !!(pp && pp.friendReferral), selfcheck: offerCheckAns[id] || null, unit_id: CFG.partner && CFG.partner.unitId, lesson_id: view === 'done' && session && session.lesson ? session.lesson.id : null, $set: { partner_link_clicked: true } });
+        partnerOut = { id: id, place: el.getAttribute('data-place') || null, at: Date.now() }; // 0.53: partner_link_returned when the person is back
         flush();
         break; // no preventDefault: the link opens
       }
@@ -7993,6 +8116,7 @@
     hiddenAt = 0; outByApp = false;
     sheetWake();
     if (SESS && !SESS.shownAt) { SESS.shownAt = Date.now(); sessionTouch(); }
+    partnerBack(); // 0.53: back from a partner's page
     if (away >= OPEN_AWAY_MS) {
       newOpen();
       sessionNew('resume');
@@ -8196,7 +8320,8 @@
       $set: openSet(),
       $set_once: { first_day: S.firstDay, first_ref: S.ref || 'none', first_surface: surface(), first_app_version: CFG.version, first_source: OPEN_SOURCE,
         first_in_app: IN_APP, first_referring_domain: refDomain(REFERRER) || '$direct', first_os: UA.os, first_go: GO || 'none',
-        first_acquisition_source: S.acq && !S.acq.back ? S.acq.s : undefined, first_utm_source: UTM.utm_source || undefined, first_utm_campaign: UTM.utm_campaign || undefined }
+        first_acquisition_source: S.acq && !S.acq.back ? S.acq.s : undefined, first_utm_source: UTM.utm_source || undefined, first_utm_campaign: UTM.utm_campaign || undefined,
+        first_utm_medium: UTM.utm_medium || undefined, first_utm_content: UTM.utm_content || undefined } // 0.53: the medium and the creative of the link
     });
     if (!RELOAD_KIND) abandonedCheck(); // 0.50: a lesson left in the middle on an earlier visit (a reload is the same visit)
     if (FRESH_LOAD && !hasProgress()) {
@@ -8240,7 +8365,7 @@
     carrySoon();
     autoEscape();
     // the lesson card of a ?go= link comes first: no popup over it in this open
-    if (JUMP && view === 'home' && !sheetOpen && !carryCode && !exitCode) { openAsked = true; previewSheet(JUMP); }
+    if (JUMP && view === 'home' && !sheetOpen && !carryCode && !exitCode) { openAsked = true; previewSheet(JUMP, 'deep_link'); }
     else if (showIntro && view === 'home' && !sheetOpen) { openAsked = true; daysOffIntro(); }
     else if (OPEN_SOURCE !== 'push') maybeAsk();
     else reminderLand();

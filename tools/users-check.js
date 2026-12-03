@@ -3,7 +3,11 @@
    Team devices are left out (tools/team.js). Same secrets as the other reports.
    2.12.2026 (app 0.50): "came back" (D1, D7, week 1) has one definition, in tools/retention-def.js, and this report
    also reads the new events: where people came from (acquisition_source), the reminder ask and how it ended, where
-   lessons are left in the middle, the battery wall, and the personal step at the end of lesson 1. */
+   lessons are left in the middle, the battery wall, and the personal step at the end of lesson 1.
+   3.12.2026 (app 0.53): the KPI list of the analysis document (section 14): activation within 24 hours, time to first
+   value, D30 (exact day and rolling), the weekly "north star", invites and the viral K, what people still know when a
+   question comes back days later, tools opened again, the lesson card, and the partner offers that were really on the
+   screen. The definitions are in tools/retention-def.js. */
 'use strict';
 
 const API_KEY = (process.env.POSTHOG_API_KEY || '').trim();
@@ -45,6 +49,10 @@ const SINCE = "timestamp >= toDateTime('2026-10-01 00:00:00')";
 const P = (k) => `toString(properties.${k})`;
 // app 0.50 and later (the version that added the personal step and the new events)
 const V50 = (v) => `match(${v}, '^(0\\\\.[5-9][0-9]|[1-9])')`;
+// app 0.52 and later (the card at the end of lesson 1 that opens the release calculator)
+const V52 = (v) => `match(${v}, '^(0\\\\.(5[2-9]|[6-9][0-9])|[1-9])')`;
+// app 0.53 and later (the version that added lesson_viewed, first_value_completed, tool_returned, partner_offer_seen...)
+const V53 = (v) => `match(${v}, '^(0\\\\.(5[3-9]|[6-9][0-9])|[1-9])')`;
 
 (async () => {
   if (!API_KEY) throw new Error('POSTHOG_API_KEY is missing.');
@@ -264,6 +272,134 @@ const V50 = (v) => `match(${v}, '^(0\\\\.[5-9][0-9]|[1-9])')`;
       count(), ${R.cols()}
     FROM (${PA}) GROUP BY k ORDER BY k`);
 
+
+  // ---------- 0.53: the KPI list of the analysis document (section 14) ----------
+  // activation within 24 hours and time to first value, from the timestamps themselves (so it works for every version)
+  const FV = `
+    SELECT person_id, minIf(timestamp, ${OPEN}) AS t0, argMinIf(${CTRY}, timestamp, ${OPEN}) AS c, countIf(event = 'lesson_completed') > 0 AS fin,
+      greatest(0, dateDiff('minute', minIf(timestamp, ${OPEN}), minIf(timestamp, event = 'lesson_completed'))) AS mins
+    FROM events WHERE (${OPEN} OR event = 'lesson_completed') AND ${SINCE} AND ${T} GROUP BY person_id HAVING countIf(${OPEN}) > 0`;
+  await section('מדדי המסמך: הפעלה תוך 24 שעות וזמן עד ערך ראשון. חדשים מישראל מאז 19.11 לפי שבוע (ראשון עד שבת) של הפתיחה הראשונה',
+    ['week from', 'new IL', 'finished a first lesson', 'within 24 hours (activation)', 'activation %', 'median minutes to the end of lesson 1',
+      'within 10 min', '10-60 min', '1-24 hours', 'later than 24 hours'], `
+    SELECT toString(toStartOfWeek(toDate(toTimeZone(t0, 'Asia/Jerusalem')), 0)) AS w, count(), countIf(fin), countIf(fin AND mins <= 1440),
+      ${R.pct('countIf(fin AND mins <= 1440)', 'count()')}, round(medianIf(mins, fin)),
+      countIf(fin AND mins <= 10), countIf(fin AND mins > 10 AND mins <= 60), countIf(fin AND mins > 60 AND mins <= 1440), countIf(fin AND mins > 1440)
+    FROM (${FV}) WHERE c = 'IL' AND toDate(toTimeZone(t0, 'Asia/Jerusalem')) >= toDate('2026-11-19') GROUP BY w ORDER BY w`);
+  await section('first_value_completed מגרסה 0.53: כמה זמן מהפתיחה הראשונה עד סוף השיעור הראשון (נמדד במכשיר; "-" = פתחו לראשונה לפני 0.53)',
+    ['time from first open', 'people', 'in the first visit'], `
+    SELECT ${P('time_band')}, uniq(person_id), uniqIf(person_id, ${P('same_session')} = 'true')
+    FROM events WHERE event = 'first_value_completed' AND ${SINCE19} AND ${T} AND ${ILP} GROUP BY 1 ORDER BY 2 DESC`);
+
+  // D30: the exact day and rolling, for everyone new from Israel since 1.10, by the month of the first open
+  await section('D30 (יום 30 בדיוק, ולצידו "יום 30 ומעלה"). חדשים מישראל מאז 1.10 לפי חודש הפתיחה הראשונה',
+    ['first open in', 'new IL', ...R.HEAD30], `
+    SELECT toString(toStartOfMonth(d0)) AS m, count(), ${R.cols30()}
+    FROM (
+      SELECT person_id, toDate(toTimeZone(min(timestamp), 'Asia/Jerusalem')) AS d0, argMin(${CTRY}, timestamp) AS c,
+        groupUniqArray(toDate(${IL})) AS ds, ${R.TODAY} AS td
+      FROM events WHERE ${OPEN} AND ${SINCE} AND ${T} GROUP BY person_id
+    ) WHERE c = 'IL' GROUP BY m ORDER BY m`);
+
+  // the weekly "north star": people with 2+ meaningful actions on 2+ different days (opening the app is not one)
+  await section('המדד השבועי (North Star): אנשים מישראל עם 2+ פעולות משמעותיות ב-2+ ימים שונים, לפי שבוע (ראשון עד שבת). השבוע האחרון עוד לא נגמר',
+    ['week from', 'opened the app', 'did 1+ meaningful action', 'finished 1+ lesson', '2+ actions on 2+ days (north star)', '% of those who opened'], `
+    SELECT toString(wk), count(), countIf(acts >= 1), countIf(lessons >= 1), countIf(acts >= 2 AND days >= 2), ${R.pct('countIf(acts >= 2 AND days >= 2)', 'count()')}
+    FROM (
+      SELECT person_id, toStartOfWeek(toDate(${IL}), 0) AS wk, countIf(event IN ${R.MEANINGFUL}) AS acts,
+        uniqIf(toDate(${IL}), event IN ${R.MEANINGFUL}) AS days, countIf(event = 'lesson_completed') AS lessons
+      FROM events WHERE (${OPEN} OR event IN ${R.MEANINGFUL}) AND timestamp >= now() - INTERVAL 63 DAY AND ${T} AND ${ILP}
+      GROUP BY person_id, wk
+    ) GROUP BY wk ORDER BY wk`);
+
+  // return by segment: the status people picked (it is asked after the first lesson, so everyone here finished one)
+  await section('חזרה לפי סטטוס (מי שבחרו סטטוס; חדשים מישראל מאז 19.11)', ['status', 'people', ...R.HEAD], `
+    SELECT st, count(), ${R.cols()} FROM (
+      SELECT p.d0 AS d0, p.ds AS ds, ${R.TODAY} AS td, s.st AS st FROM (
+        SELECT person_id, toDate(toTimeZone(min(timestamp), 'Asia/Jerusalem')) AS d0, argMin(${CTRY}, timestamp) AS c, groupUniqArray(toDate(${IL})) AS ds
+        FROM events WHERE ${OPEN} AND ${SINCE} AND ${T} GROUP BY person_id
+      ) p JOIN (
+        SELECT person_id, argMax(${P('status')}, timestamp) AS st FROM events WHERE event = 'status_set' AND ${SINCE} AND ${T} GROUP BY person_id
+      ) s ON p.person_id = s.person_id
+      WHERE p.c = 'IL' AND p.d0 >= toDate('2026-11-19')
+    ) GROUP BY st ORDER BY count() DESC`);
+
+  // invites and the viral K: K = new people who came through an invite and finished a lesson / people who were active
+  await section('הזמנות ו-K ויראלי (ישראל, מאז 19.11). K = חדשים שהגיעו מהזמנה וסיימו שיעור, חלקי כל מי שפתח את האפליקציה בתקופה',
+    ['opened the app', 'tapped "send to a friend"', 'sent an invite', 'invites sent', 'new people who came from an invite', 'of them finished a lesson', 'invites per active person', 'K'], `
+    SELECT count(), countIf(tapped), countIf(sent > 0), sum(sent), countIf(isnew AND invited), countIf(isnew AND invited AND fin),
+      round(sum(sent) / count(), 2), round(countIf(isnew AND invited AND fin) / count(), 3)
+    FROM (
+      SELECT person_id, argMin(${CTRY}, timestamp) AS c, countIf(event = 'share_clicked') > 0 AS tapped, countIf(event = 'invite_reward') AS sent,
+        countIf(event = 'lesson_completed') > 0 AS fin,
+        countIf(${P('acquisition_source')} IN ('friend_invite', 'group_invite') OR (event = 'first_open' AND (${P('friend_link')} = 'true' OR ${P('group_link')} = 'true' OR ${P('ref')} = 'share'))) > 0 AS invited
+      FROM events WHERE ${SINCE19} AND ${T} AND (${OPEN} OR event IN ('share_clicked', 'invite_reward', 'lesson_completed', 'first_open')) GROUP BY person_id
+    ) a JOIN (
+      SELECT person_id, toDate(toTimeZone(min(timestamp), 'Asia/Jerusalem')) >= toDate('2026-11-19') AS isnew FROM events WHERE ${OPEN} AND ${SINCE} AND ${T} GROUP BY person_id
+    ) n ON a.person_id = n.person_id
+    WHERE c = 'IL'`);
+
+  // what people still know: right answers inside the lesson, next to questions that came back days later (0.53+ knows
+  // the day a lesson was learned; a question from a lesson learned before 0.53 has no age)
+  await section('זכירה: אחוז תשובות נכונות בשיעור עצמו, מול שאלות שחזרו אחרי כמה ימים (ישראל, מאז 19.11, בלי ניסיון חוזר באותו שיעור)',
+    ['when the question was asked', 'answers', 'people', '% right'], `
+    SELECT k, count(), uniq(person_id), round(100 * countIf(ok) / count()) FROM (
+      SELECT person_id, ${P('correct')} = 'true' AS ok, multiIf(${P('review')} != 'true', '0 in the lesson, first time',
+        ${P('recall_band')} = 'same_day', '1 came back the same day', ${P('recall_band')} = '1-2', '2 came back after 1-2 days',
+        ${P('recall_band')} = '3-7', '3 came back after 3-7 days', ${P('recall_band')} = '8+', '4 came back after 8+ days',
+        '5 came back, age unknown (learned before 0.53)') AS k
+      FROM events WHERE event = 'question_answered' AND ${SINCE19} AND ${T} AND ${ILP} AND ${P('retry')} != 'true' AND ${P('guess')} != 'true'
+        AND (${P('review')} = 'true' OR ${P('is_first_try')} = 'true')
+    ) GROUP BY k ORDER BY k`);
+
+  // tools as a reason to come back: opened on 2+ different days (all versions), and tool_returned (0.53+)
+  await section('כלים: מי חזר לאותו כלי ביום אחר (ישראל, מאז 19.11)',
+    ['tool', 'people who opened it', 'opens', 'opened it on 2+ days', '% on 2+ days', 'went on to a lesson from it'], `
+    SELECT o.tool, o.people, o.opens, o.back, ${R.pct('o.back', 'o.people')}, coalesce(l.n, 0) FROM (
+      SELECT tool, count() AS people, sum(n) AS opens, countIf(days >= 2) AS back FROM (
+        SELECT person_id, ${P('tool_id')} AS tool, count() AS n, uniq(toDate(${IL})) AS days
+        FROM events WHERE event = 'tool_opened' AND ${SINCE19} AND ${T} AND ${ILP} GROUP BY person_id, tool
+      ) GROUP BY tool
+    ) o LEFT JOIN (
+      SELECT ${P('tool_id')} AS tool, uniq(person_id) AS n FROM events WHERE event = 'lesson_started_from_tool' AND ${SINCE19} AND ${T} AND ${ILP} GROUP BY tool
+    ) l ON o.tool = l.tool ORDER BY o.people DESC`);
+
+  // the lesson card: of the people who opened a lesson's card, how many went into the lesson (0.53+)
+  await section('כרטיס השיעור מגרסה 0.53: מי פתח את הכרטיס ומי נכנס לשיעור (ישראל)',
+    ['lesson', 'opened the card', 'card offered to start', 'card was locked', 'card showed an empty battery', 'started the lesson', '% started of those offered'], `
+    SELECT lid, uniqIf(person_id, ev = 'lesson_viewed'), uniqIf(person_id, ev = 'lesson_viewed' AND st IN ('start', 'resume', 'replay')),
+      uniqIf(person_id, ev = 'lesson_viewed' AND st = 'locked'), uniqIf(person_id, ev = 'lesson_viewed' AND st = 'battery_empty'),
+      uniqIf(person_id, ev != 'lesson_viewed'),
+      ${R.pct("uniqIf(person_id, ev != 'lesson_viewed')", "uniqIf(person_id, ev = 'lesson_viewed' AND st IN ('start', 'resume', 'replay'))")}
+    FROM (
+      SELECT person_id, event AS ev, ${P('lesson_id')} AS lid, ${P('state')} AS st
+      FROM events WHERE event IN ('lesson_viewed', 'lesson_started', 'lesson_resumed') AND ${SINCE19} AND ${T} AND ${ILP} AND ${V53(P('app_version'))}
+    ) GROUP BY lid ORDER BY 2 DESC LIMIT 15`);
+
+  // 0.52's card on the done screen of lesson 1: from the personal step's answer to the release calculator
+  await section('הכרטיס בסוף שיעור 1 שפותח את המחשבון, מגרסה 0.52 (ישראל)',
+    ['step', 'people'], `
+    SELECT k, uniq(person_id) FROM (
+      SELECT person_id, multiIf(event = 'practical_action_answered', '1 answered the personal step (the card is offered after it)',
+        event = 'tool_opened', '2 opened the calculator from the card',
+        event = 'tool_completed', '3 reached a result in the calculator',
+        '4 went on to a lesson from the calculator') AS k
+      FROM events WHERE ${SINCE19} AND ${T} AND ${ILP} AND ${V52(P('app_version'))} AND (event = 'practical_action_answered'
+        OR (event = 'tool_opened' AND ${P('from')} = 'lesson1_step') OR (event = 'tool_completed' AND ${P('from')} = 'lesson1_step')
+        OR (event = 'lesson_started_from_tool' AND ${P('tool_from')} = 'lesson1_step'))
+    ) GROUP BY k ORDER BY k`);
+
+  // 0.51's simulation "לשרוד עד המשכורת": offered, started, finished, and how it ended
+  await section('הסימולציה, מגרסה 0.51: הוצעה, התחילו, סיימו (ישראל)',
+    ['step', 'people', 'times'], `
+    SELECT k, uniq(person_id), count() FROM (
+      SELECT person_id, multiIf(event = 'simulation_offered', '1 saw the circle on the path', event = 'simulation_started', '2 started',
+        event = 'simulation_completed', concat('3 finished: ', ${P('outcome')}), event = 'simulation_exited', '4 left in the middle',
+        concat('5 rated: ', ${P('v')})) AS k
+      FROM events WHERE event IN ('simulation_offered', 'simulation_started', 'simulation_completed', 'simulation_exited', 'simulation_rated')
+        AND ${SINCE19} AND ${T} AND ${ILP}
+    ) GROUP BY k ORDER BY k`);
+
   // the partner (broker) funnel: who reached a place where the referral offers are visible, and who tapped a link
   const PEV = "('lesson_completed', 'partner_profile_viewed', 'partner_teaser_viewed', 'partner_teaser_tapped', 'partner_card_viewed', 'partner_offer_viewed', 'partner_offer_opened', 'partner_more_opened', 'partner_link_clicked', 'partner_terms_clicked', 'partner_selfcheck', 'invest_intent')";
   const OPENP = "toString(properties.open) IN ('true', '1')";
@@ -302,4 +438,16 @@ const V50 = (v) => `match(${v}, '^(0\\\\.[5-9][0-9]|[1-9])')`;
         event = 'invest_intent', toString(properties.answer), event IN ('partner_offer_opened', 'partner_more_opened', 'partner_terms_clicked', 'partner_selfcheck'), concat(toString(properties.partner_id), ' @ ', toString(properties.place)), '') AS d,
       count(), uniq(person_id), countIf(timestamp >= toDateTime('2026-11-19 00:00:00', 'Asia/Jerusalem')), uniqIf(person_id, timestamp >= toDateTime('2026-11-19 00:00:00', 'Asia/Jerusalem'))
     FROM events WHERE event IN ${PEV} AND event != 'lesson_completed' AND event != 'partner_link_clicked' AND ${SINCE} AND ${T} GROUP BY event, d ORDER BY event, 3 DESC`));
+  // 0.53: the offers that were really on the screen (half of the card for a second), and what happened after a tap on
+  // a link: back in the app after how long. partner_profile_viewed above counts the profile being drawn, also for
+  // people who never scrolled down to the card.
+  await section('שותפים מגרסה 0.53: ההצעה באמת הייתה על המסך, נפתחה, נלחצה, וכמה זמן נשארו בדף של השותף (בלי הצוות)',
+    ['place', 'partner', 'offer was on screen (people)', 'opened the card', 'answered the self-check', 'tapped the link', 'came back to the app',
+      'back within 10 s', 'back in 10-60 s', 'back in 1-5 min', 'back after 5+ min'], `
+    SELECT ${P('place')}, ${P('partner_id')}, uniqIf(person_id, event = 'partner_offer_seen'), uniqIf(person_id, event IN ('partner_offer_opened', 'partner_more_opened')),
+      uniqIf(person_id, event = 'partner_selfcheck'), uniqIf(person_id, event = 'partner_link_clicked'), uniqIf(person_id, event = 'partner_link_returned'),
+      countIf(event = 'partner_link_returned' AND ${P('away_band')} = '<10s'), countIf(event = 'partner_link_returned' AND ${P('away_band')} = '10-60s'),
+      countIf(event = 'partner_link_returned' AND ${P('away_band')} = '1-5m'), countIf(event = 'partner_link_returned' AND ${P('away_band')} = '5m+')
+    FROM events WHERE event IN ('partner_offer_seen', 'partner_offer_opened', 'partner_more_opened', 'partner_selfcheck', 'partner_link_clicked', 'partner_link_returned')
+      AND ${SINCE19} AND ${T} AND ${V53(P('app_version'))} GROUP BY 1, 2 ORDER BY 1, 3 DESC`);
 })().catch((e) => { console.error(e.message); process.exit(1); });
