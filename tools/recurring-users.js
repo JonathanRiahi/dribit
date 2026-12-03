@@ -405,12 +405,12 @@ function judge(p, td) {
 
   // ---------- 8. how lessons are left in the middle (sizes the "why did you stop?" question; a quit button vs just closing) ----------
   const ex = await hogql(`
-    SELECT ${P('reason')}, count(), uniqExact(person_id), countIf(${P('first_time')} = 'true'), countIf(${P('lesson_order')} = '1')
-    FROM events WHERE timestamp >= toDateTime('${FROM} 00:00:00') AND ${T} AND event = 'lesson_abandoned' AND properties.$geoip_country_code = 'IL'
+    SELECT ${P('reason')}, count(), uniqExact(person_id), countIf(${P('first_time')} = 'true'), countIf(${P('lesson_id')} = '0.2')
+    FROM events WHERE timestamp >= toDateTime('${FROM} 00:00:00') AND ${T} AND event = 'lesson_exited' AND properties.$geoip_country_code = 'IL'
     GROUP BY 1 ORDER BY 2 DESC LIMIT 20`);
-  print(`8. שיעורים שנעזבו באמצע (ישראל, מאז ${FROM}, lesson_abandoned לפי סיבה)`, ['reason', 'times', 'people', 'first time in that lesson', 'in lesson 1'],
+  print(`8. יציאה משיעור באמצע (ישראל, מאז ${FROM}, lesson_exited לפי סיבה; lesson_abandoned קיים רק מ-0.50)`, ['reason', 'times', 'people', 'first time in that lesson', 'in lesson 1 (0.2)'],
     ex.map((r) => [s(r[0]) || '-', r[1], r[2], r[3], r[4]]),
-    'quit = כפתור היציאה בשיעור (שם תופיע השאלה). left = האפליקציה נסגרה באמצע ונפתחה שוב. מי שסגר ולא חזר לא נספר כאן בכלל.');
+    'quit = כפתור היציאה בשיעור (שם תופיע השאלה). back = כפתור החזרה של הטלפון. מי שפשוט סגר את האפליקציה לא נספר כאן.');
 
   // ---------- 9. the strategic question (3.12): do people come back for learning, or for tools that solve their own money problem? ----------
   // Every meaningful day of an IL person with meaningful actions on 2+ days, split by what was done that day.
