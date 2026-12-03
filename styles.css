@@ -1688,6 +1688,9 @@ img { -webkit-user-drag: none; }
 /* ---------- 0.21: add to the home screen in one tap (Jonathan, 3.11: "אך ורק כפתור אחד") ---------- */
 .sheet.ask-install { text-align: center; }
 .sheet.ask-install .nudge { justify-content: center; margin-top: 0; }
+/* 0.54 the feedback invitation (config.feedbackInvite): same look as the other home asks */
+.sheet.ask-fbinv { text-align: center; }
+.sheet.ask-fbinv .fbinv-write { align-self: center; margin: -2px auto 0; }
 /* the pointer: two big lines and an arrow at the browser's button (iPhone: the share button under the page; Android: the
    menu above it) */
 .sheet.pointer { gap: 8px; text-align: center; padding-top: 26px; }

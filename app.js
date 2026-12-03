@@ -246,7 +246,12 @@
       acq: null,
       // 0.50 the personal step at the end of lesson 1 (config.practicalAction) and its goal for tomorrow. The amount stays
       // on this device only: it is never sent with the usage data, and a transfer code carries the goal without it.
-      pa: null
+      pa: null,
+      // 0.54 the days with a meaningful action (a finished lesson, practice, simulation, a tool that gave a result, the
+      // personal step...: tools/retention-def.js MEANINGFUL), 'YYYY-MM-DD', the last 60. Only days, never what or how much.
+      // They open the feedback invitation (config.feedbackInvite) and mark a "recurring user" (recQ = the day it was met).
+      mDays: [], recQ: null,
+      fbInv: null        // 0.54 the feedback invitation: { n: times shown, last: the day, yes: agreed (WhatsApp or the form) }
     };
   }
   // what a transfer code carries to another browser or phone. Never the reminder (it belongs to this browser),
@@ -266,9 +271,17 @@
     var needsTour = !('tour' in s);
     // before 0.53 the moment of the first open was not kept (and a transfer code never carries it): unknown, not "now"
     var noFirstAt = !('firstAt' in s);
+    // before 0.54 meaningful days were not kept: the days with points are the floor (points come from lessons, practice,
+    // checks and missions), marked seeded so the qualified event says so
+    var noMDays = !('mDays' in s);
     var base = freshState();
     for (var k in base) if (!(k in s)) s[k] = base[k];
     if (noFirstAt) s.firstAt = null;
+    if (noMDays) {
+      s.mDays = Object.keys(s.days || {}).filter(function (k) { return isDayKey(k) && +s.days[k] > 0; }).sort().slice(-60);
+      s.mSeeded = s.mDays.length > 0;
+    }
+    if (!Array.isArray(s.mDays)) s.mDays = [];
     if (needsTools) s.tools.introSeen = !(+s.xp > 0);
     if (needsSkins) s.skins = { id: 'forest', seen: [], introSeen: !(+s.xp > 0) };
     if (needsTour) s.tour = { home: false, practice: false, tools: false, profile: false };
@@ -1103,7 +1116,8 @@
   var flushTimer = null, flushing = false;
   function saveQueue() { try { localStorage.setItem(QUEUE_KEY, JSON.stringify(EQ)); } catch (e) { /* ignore */ } }
   function track(event, props) {
-    if (!S.share) return;
+    var mean = !!(MEAN_EV && MEAN_EV.hasOwnProperty(event)); // counted on the device even when usage data is off (it never leaves it)
+    if (!S.share) { if (mean) noteMeaningful(); return; }
     var p = {
       distinct_id: S.uid, app_version: CFG.version, content_version: DATA ? DATA.version : null,
       status: S.status, standalone: isStandalone(), platform: IS_IOS ? 'ios' : IS_ANDROID ? 'android' : 'other', in_app: IN_APP
@@ -1117,6 +1131,74 @@
     saveQueue();
     clearTimeout(flushTimer);
     flushTimer = setTimeout(flush, 2000);
+    if (mean) noteMeaningful();
+  }
+  // ---------- 0.54 meaningful days, the recurring user and the feedback invitation ----------
+  // Jonathan, 3.12: find 20 people who choose to come back without being asked. The same list as MEANINGFUL in
+  // tools/retention-def.js (opening the app, looking at screens or collecting points alone are not on it).
+  var MEAN_EV = { lesson_completed: 1, practice_completed: 1, repair_completed: 1, skip_test_passed: 1, tool_completed: 1, tool_used: 1,
+    calculator_used: 1, practical_action_completed: 1, practical_goal_checked: 1, simulation_completed: 1, daily_check_done: 1, mission_completed: 1 };
+  function noteMeaningful() {
+    var today = dayKey();
+    if (!Array.isArray(S.mDays)) S.mDays = [];
+    if (S.mDays.indexOf(today) >= 0) return;
+    S.mDays.push(today); S.mDays = S.mDays.filter(isDayKey).sort().slice(-60);
+    save();
+    recurringCheck();
+  }
+  // a recurring user (the experiment's definition): a meaningful action on 3 different days within the first 14 days
+  // (day 0 to 13), at least one of them in week 2 (day 7 to 13). Sent once; tools/recurring-users.js is the source of truth.
+  function recurringCheck() {
+    if (S.recQ || !isDayKey(S.firstDay)) return;
+    var ns = S.mDays.map(function (k) { return daysBetween(S.firstDay, k); }).filter(function (n) { return n >= 0 && n <= 13; });
+    if (ns.length < 3 || !ns.some(function (n) { return n >= 7; })) return;
+    S.recQ = dayKey(); save();
+    var dn = daysBetween(S.firstDay, S.recQ);
+    track('recurring_user_qualified', { meaningful_days: ns.length, qualified_day_n: dn, seeded: !!S.mSeeded,
+      $set: { recurring_user: true }, $set_once: { recurring_qualified_day_n: dn } });
+  }
+  var FI = CFG.feedbackInvite || {};
+  var fbInvOpen = false;
+  // on home only (maybeAsk), after a meaningful action today, never with a lesson waiting in the middle
+  function fbInviteDue() {
+    if (!FI.enabled || !(waNumber() || feedbackMailUrl() || S.share)) return false;
+    var st = S.fbInv || {}, today = dayKey();
+    if (st.yes || (st.n || 0) >= (FI.maxShows || 2)) return false;
+    if (isDayKey(st.last) && daysBetween(st.last, today) < (FI.everyDays || 30)) return false;
+    var md = Array.isArray(S.mDays) ? S.mDays : [];
+    return md.length >= (FI.minDays || 3) && md.indexOf(today) >= 0 && !S.inProgress;
+  }
+  function fbInviteHref() {
+    var wa = waNumber();
+    return wa ? 'https://wa.me/' + wa + '?text=' + encodeURIComponent(FI.waText || '') : '';
+  }
+  function fbInviteSheet() {
+    if (!fbInviteDue()) return;
+    openAsked = true;
+    var st = S.fbInv || {};
+    S.fbInv = { n: (st.n || 0) + 1, last: dayKey(), yes: false };
+    save();
+    track('user_feedback_prompt_shown', { n: S.fbInv.n, meaningful_days: S.mDays.length, recurring: !!S.recQ, lessons_done: doneCount(),
+      $set: { feedback_invite_shown: S.fbInv.n } });
+    flush();
+    askOpenedAt = Date.now();
+    var wa = fbInviteHref();
+    openSheet('<div class="ask-ic" data-fbinv="1">' + ICON.chat + '</div>' +
+      '<h3>' + esc(FI.title) + '</h3><p class="lead">' + esc(FI.body) + '</p>' +
+      (wa ? '<a class="btn gold" href="' + esc(wa) + '" target="_blank" rel="noopener" data-act="fbinv-yes">' + ICON.whatsapp + esc(FI.yes) + '</a>'
+        : '<button class="btn gold" data-act="fbinv-write">' + esc(FI.yes) + '</button>') +
+      (wa && FI.writeHere ? '<button class="link fbinv-write" data-act="fbinv-write">' + esc(FI.writeHere) + '</button>' : '') +
+      '<button class="btn text" data-act="fbinv-later">' + esc(FI.later) + '</button>', 'ask-fbinv');
+    fbInvOpen = true;
+  }
+  function fbInviteAnswer(how, channel) {
+    fbInvOpen = false;
+    if (how === 'dismissed') { track('user_feedback_prompt_dismissed', { how: channel, n: (S.fbInv || {}).n || 1 }); flush(); return; }
+    S.fbInv = S.fbInv || { n: 1, last: dayKey() };
+    S.fbInv.yes = true; save();
+    track('user_feedback_prompt_accepted', { channel: channel, n: S.fbInv.n, $set: { feedback_invite_accepted: channel } });
+    if (channel === 'whatsapp') track('user_feedback_whatsapp_clicked', { from: 'feedback_invite' });
+    flush();
   }
   function flush() {
     var key = CFG.analytics && CFG.analytics.posthogKey;
@@ -2043,6 +2125,7 @@
     sheetOpen = false;
     sheetLock(false);
     if (was) sheetClosed();
+    if (was && fbInvOpen) fbInviteAnswer('dismissed', 'closed');
     if (was && s && s.querySelector('.tool[data-tool="left_at_discharge"]')) leftDoneRefresh();
     if (was && !keepEntry && topIsSheet) { topIsSheet = false; histBack(1); }
     // 0.28: a screen whose walkthrough waited for this popup gets it now
@@ -5444,7 +5527,7 @@
   var askTimer = null, lastTouchAt = 0, askOpenedAt = 0;
   function maybeAsk() {
     clearTimeout(askTimer);
-    if (openAsked || view !== 'home' || sheetOpen || tour || tourDue('home') || !doneCount() || !S.status || !(thanksDue() || socAskDue() || toolsIntroDue() || skinsIntroDue() || installAskState() || notifAskState())) return;
+    if (openAsked || view !== 'home' || sheetOpen || tour || tourDue('home') || !doneCount() || !S.status || !(thanksDue() || socAskDue() || toolsIntroDue() || skinsIntroDue() || installAskState() || notifAskState() || fbInviteDue())) return;
     askTimer = setTimeout(function tick() {
       var quiet = Date.now() - lastTouchAt;
       if (quiet < 700) { askTimer = setTimeout(tick, 700 - quiet); return; }
@@ -5454,6 +5537,7 @@
       else if (isStandalone() && notifAskState()) notifAskSheet(); // 0.21: in the home-screen app notifications come first
       else if (toolsIntroDue()) { openAsked = true; toolsIntro(); } else if (skinsIntroDue()) { openAsked = true; skinsIntro(); }
       else if (installAskState()) installAskSheet(); else if (notifAskState()) notifAskSheet();
+      else if (fbInviteDue()) fbInviteSheet(); // 0.54: last, so it never pushes another ask aside
     }, 700);
   }
   function installAskSheet(stage) {
@@ -7794,6 +7878,20 @@
         if (el.getAttribute('data-from') === 'install_popup') enableReminder('install_popup', true);
         else { closeSheet(); enableReminder('popup', true); }
         break;
+      case 'fbinv-yes': {
+        // the link itself opens WhatsApp with the ready text; the sheet changes a moment later (a link removed while it is
+        // being tapped does not open)
+        fbInviteAnswer('accepted', 'whatsapp');
+        markStepOut();
+        setTimeout(function () {
+          if (!sheetOpen || !document.querySelector('#sheet [data-fbinv]')) return;
+          openSheet('<div class="ask-ic">' + ICON.check + '</div><h3>תודה!</h3><p class="lead">' + esc(FI.thanks || '') + '</p>' +
+            '<button class="btn" data-act="close-sheet">סגירה</button>');
+        }, 400);
+        break;
+      }
+      case 'fbinv-write': fbInviteAnswer('accepted', 'in_app'); feedbackSheet('recurring_invite'); break;
+      case 'fbinv-later': fbInviteAnswer('dismissed', 'later'); closeSheet(); break;
       case 'popup-later': closeSheet(); track('push_declined', { count: S.reminderNo ? S.reminderNo.count : 1, from: 'popup' }); askResult('not_now', 'popup'); render(); break;
       case 'install-popup-go': {
         var ipPlace = el.getAttribute('data-stage') === 'welcome' ? 'welcome_popup' : 'open_popup';
@@ -7855,13 +7953,15 @@
         var ta = document.getElementById('fb-text'), text = ta ? ta.value.trim() : '';
         if (!fbRating && !text) { if (ta) { ta.classList.add('shake'); setTimeout(function () { ta.classList.remove('shake'); }, 400); } break; }
         var ctx = el.getAttribute('data-ctx'), lid = el.getAttribute('data-id'), via = feedbackViaWhatsApp();
+        // 0.54: the short form from the feedback invitation (received for real, unlike a tap on WhatsApp)
+        if (ctx === 'recurring_invite') track('user_feedback_submitted', { channel: 'in_app', rating: fbRating || null, has_text: !!text });
         fbMessage = 'משוב על ' + CFG.appName + ' ' + CFG.version + (fbRating ? ' (' + fbRating + '/5)' : '') + (lid && BY_ID[lid] ? ' · שיעור "' + BY_ID[lid].title + '"' : '') + ':\n' + text;
         if (feedbackMailUrl()) {
           // email first; PostHog too when sharing is on. If the email can't go, the old way takes over.
           var mailRating = fbRating;
           openSheet('<h3>שולחים…</h3><p class="lead">רגע אחד.</p>');
           mailFeedback({ kind: 'feedback', rating: mailRating || 0, text: text, context: ctx || '', lesson: lid ? lid + (BY_ID[lid] ? ' ' + BY_ID[lid].title : '') : '',
-            status: S.status || '', v: CFG.version, uid: S.share ? S.uid : '' }).then(function (ok) {
+            status: S.status || '', v: CFG.version, uid: S.share && ctx !== 'recurring_invite' ? S.uid : '' }).then(function (ok) {
             // track() sends nothing when sharing is off
             track('feedback_sent', { rating: mailRating || null, text: text, context: ctx, lesson_id: lid || null, channel: ok ? 'email' : 'posthog' });
             flush();
