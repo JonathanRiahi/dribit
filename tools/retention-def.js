@@ -19,7 +19,7 @@
    D1 percentage, and it is smaller than "new" while the latest days are still open.
    Always say which group: country by first open, the first-day range, and the surface (iPhone app / web).
 
-   3.12.2026 (app 0.52), the KPI list of the analysis document (section 14):
+   3.12.2026 (app 0.53), the KPI list of the analysis document (section 14):
      D30           = opened on day 0 + 30, that day exactly ("exact day")
      day 30+       = opened on day 30 or on any later day ("rolling"; it only grows with time, so it is always printed
                      next to D30 and never instead of it)

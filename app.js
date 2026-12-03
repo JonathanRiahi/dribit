@@ -192,13 +192,13 @@
       v: 3, onboarded: false, status: null, goalXp: CFG.defaultGoal, sound: true, share: true,
       startUnit: null,   // the unit the path opens with (config.startUnit by status); null = the file order
       uid: hex(12), firstDay: dayKey(), contentV: 0,
-      // 0.52 the moment of the first open (ms), for "time to first value" and "first lesson within 24 hours". Only for
-      // people who start on 0.52+: for everyone before it stays null (unknown is never guessed). Not in transfer codes.
+      // 0.53 the moment of the first open (ms), for "time to first value" and "first lesson within 24 hours". Only for
+      // people who start on 0.53+: for everyone before it stays null (unknown is never guessed). Not in transfer codes.
       firstAt: Date.now(),
       xp: 0, streak: 0, bestStreak: 0, lastDay: null,
       lostStreak: null,  // { value, lastDay } when a long streak broke and can still be rescued
       days: {},          // 'YYYY-MM-DD' -> points that day
-      lessons: {},       // lessonId -> { done, best, plays, fastest, skipped (0.42: opened by a skip test), day (0.52: the day it was first finished) }
+      lessons: {},       // lessonId -> { done, best, plays, fastest, skipped (0.42: opened by a skip test), day (0.53: the day it was first finished) }
       missions: {},      // lessonId -> { steps: [bool], done: bool }
       mistakes: {},      // questionId -> times answered wrong (goes down when answered right)
       answered: 0, correct: 0,
@@ -264,7 +264,7 @@
     var needsSkins = !('skins' in s);
     // before 0.28 there was no walkthrough: everyone meets it too (Jonathan, 12.11), each screen at its next visit
     var needsTour = !('tour' in s);
-    // before 0.52 the moment of the first open was not kept (and a transfer code never carries it): unknown, not "now"
+    // before 0.53 the moment of the first open was not kept (and a transfer code never carries it): unknown, not "now"
     var noFirstAt = !('firstAt' in s);
     var base = freshState();
     for (var k in base) if (!(k in s)) s[k] = base[k];
@@ -343,7 +343,7 @@
       if (!isRec(r)) return null;
       var c = { done: r.done === true, best: num0(r.best), plays: num0(r.plays), fastest: num0(r.fastest) || null };
       if (r.skipped === true && c.done) c.skipped = true; // 0.42: opened by a skip test, not learned here
-      if (isDayKey(r.day) && c.done) c.day = r.day; // 0.52: the day it was first finished (how old the material is when a question comes back)
+      if (isDayKey(r.day) && c.done) c.day = r.day; // 0.53: the day it was first finished (how old the material is when a question comes back)
       return c;
     });
     s.missions = cleanMap(s.missions, function (m) {
@@ -402,7 +402,7 @@
       left: lf ? { em: toolNum(lf.em, 12), ey: toolNum(lf.ey, 2100), service: toolNum(lf.service, 120), months: toolNum(lf.months, 120), daily: toolNum(lf.daily, 1e4), cut: toolNum(lf.cut, 1e4),
         goal: toolNum(lf.goal, 1e6), done: lf.done === true } : null,
       seen: Array.isArray(t.seen) ? t.seen.filter(function (x, i, a) { return TOOL_IDS.indexOf(x) >= 0 && a.indexOf(x) === i; }) : [],
-      // 0.52 per tool: times opened, the first and the last day, and on how many days (tool_returned)
+      // 0.53 per tool: times opened, the first and the last day, and on how many days (tool_returned)
       use: (function (u) {
         var o = {};
         if (isRec(u)) TOOL_IDS.forEach(function (id) {
@@ -1284,7 +1284,7 @@
     p.active_days = S.seenDays || 0;
     if (DATA) { p.lessons_done = doneCount(); p.user_level = levelIndex(S.xp) + 1; }
     p.xp_total = S.xp; p.streak = currentStreak();
-    // 0.52: the path this person is on (the unit their path opens with), the battery right now (null = it does not
+    // 0.53: the path this person is on (the unit their path opens with), the battery right now (null = it does not
     // count for them now) and whether a daily reminder is on, so every event can be split by them
     p.path_id = S.startUnit != null ? S.startUnit : null;
     if (DATA) p.energy_left = enOn() && !enFree() ? enNow() : null;
@@ -1297,9 +1297,9 @@
     // the address without ?query and #hash (those can carry a progress code or a friend's code)
     p.$current_url = location.origin + location.pathname; p.$host = location.host; p.$pathname = location.pathname;
   }
-  // ---------- 0.52: more of the analysis's measurement list (Jonathan 3.12: "איזה נתונים עוד אפשר להוסיף ותוסיף") ----------
+  // ---------- 0.53: more of the analysis's measurement list (Jonathan 3.12: "איזה נתונים עוד אפשר להוסיף ותוסיף") ----------
   // Time to first value and activation within 24 hours: one event, first_value_completed, when the first lesson is
-  // finished. min_since_first_open counts from the first open of the app (known only for people who started on 0.52+).
+  // finished. min_since_first_open counts from the first open of the app (known only for people who started on 0.53+).
   function firstValue(l, s) {
     var ms = S.firstAt ? Date.now() - S.firstAt : null, min = ms != null && ms >= 0 ? Math.round(ms / 6000) / 10 : null;
     var in24 = min != null ? min <= 24 * 60 : null;
@@ -1310,7 +1310,7 @@
   }
   // How old the material is when a question comes back (a review question in a lesson, a practice, the streak rescue):
   // days since its lesson was first finished. Right answers by this number = what people still know after 3 to 7 days,
-  // next to the accuracy inside the lesson itself. Lessons finished before 0.52 have no day: null.
+  // next to the accuracy inside the lesson itself. Lessons finished before 0.53 have no day: null.
   function learnedAgo(q) {
     var r = q && q.lessonId && S.lessons[q.lessonId], d = r && isDayKey(r.day) ? daysBetween(r.day, dayKey()) : null;
     return { days: d, band: d == null ? null : d < 1 ? 'same_day' : d < 3 ? '1-2' : d < 8 ? '3-7' : '8+' };
@@ -1398,7 +1398,7 @@
     var dn = isDayKey(S.firstDay) ? daysBetween(S.firstDay, today) : null;
     track('day_started', { source: source, gap_days: gap, returned: S.seenDays > 1, seeded: seeded, lessons_done_before: DATA ? doneCount() : null,
       streak_alive: currentStreak() > 0, reminders: !!(S.reminder && S.reminder.on), has_lesson_in_progress: !!S.inProgress,
-      goal_due: !!(DATA && paGoalDue()), // 0.52: a goal from the personal step is waiting for its answer today
+      goal_due: !!(DATA && paGoalDue()), // 0.53: a goal from the personal step is waiting for its answer today
       $set: { active_days: S.seenDays, last_active_day: today, last_day_n: dn } });
   }
   // since the address was opened (performance.now counts from the start of the page load)
@@ -2043,6 +2043,7 @@
     sheetOpen = false;
     sheetLock(false);
     if (was) sheetClosed();
+    if (was && s && s.querySelector('.tool[data-tool="left_at_discharge"]')) leftDoneRefresh();
     if (was && !keepEntry && topIsSheet) { topIsSheet = false; histBack(1); }
     // 0.28: a screen whose walkthrough waited for this popup gets it now
     if (was && !tour) tourAfterRender();
@@ -2074,7 +2075,7 @@
     var replay = isDone(l.id), rec = S.lessons[l.id], bx = streakTimes(streakIfLearnToday());
     var ip = S.inProgress && S.inProgress.lessonId === l.id ? S.inProgress : null;
     if (!ip && !enCanStart()) enBlocked(l, 'preview'); // 0.50: the card opens with a timer instead of the start button
-    lessonViewed(l, ip ? 'resume' : !enCanStart() ? 'battery_empty' : replay ? 'replay' : 'start', from); // 0.52
+    lessonViewed(l, ip ? 'resume' : !enCanStart() ? 'battery_empty' : replay ? 'replay' : 'start', from); // 0.53
     var main = ip
       ? '<button class="btn" data-act="start" data-id="' + esc(l.id) + '">להמשיך (מסך ' + (resumeAt(ip) + 1) + ' מתוך ' + ip.steps.length + ')</button>' +
         '<button class="btn ghost" data-act="restart" data-id="' + esc(l.id) + '">להתחיל מההתחלה</button>'
@@ -3478,7 +3479,7 @@
       time_sec: answerSec(), step_index: session.idx, step_count: stepCount(), combo: session.combo,
       mistakes_before: Math.max(0, (S.mistakes[st.q.id] || 0) - (right ? 0 : 1))
     };
-    // 0.52: a question that came back (review in a lesson, practice, rescue): which lesson it is from and how many days ago it was learned
+    // 0.53: a question that came back (review in a lesson, practice, rescue): which lesson it is from and how many days ago it was learned
     if (st.review) { var ago = learnedAgo(st.q); props.source_lesson_id = st.q.lessonId || null; props.days_since_learned = ago.days; props.recall_band = ago.band; }
     if (st.q.type === 'order') {
       var fw = -1;
@@ -3578,7 +3579,7 @@
       var rec = S.lessons[l.id] || { done: false, best: 0, plays: 0 };
       s.firstTime = !rec.done;
       rec.done = true; rec.plays++; delete rec.skipped; // 0.42: learned for real after a skip test
-      if (s.firstTime) rec.day = dayKey(); // 0.52: when it was learned, so a question that comes back later knows how old it is
+      if (s.firstTime) rec.day = dayKey(); // 0.53: when it was learned, so a question that comes back later knows how old it is
       rec.best = Math.max(rec.best, acc);
       rec.fastest = rec.fastest ? Math.min(rec.fastest, s.time) : s.time;
       S.lessons[l.id] = rec;
@@ -4008,6 +4009,7 @@
         '<div class="tile time"><div class="t-label">זמן</div><div class="t-val">' + ltr(clock(s.time)) + '</div></div>' +
       '</div>' +
       paDoneCard(s) + // 0.50: the goal for tomorrow, right after the personal step
+      leftDoneCard(s) + // 0.51: and the way from that step's number to the release calculator
       (fdg ? firstDayCard(s, fdg, fdgN) : '') +
       // 0.45: the offer card sits right under the tiles (before, it came after five other cards, under the fold)
       (l ? doneTeaser(s, l) : '') +
@@ -6676,7 +6678,7 @@
     if (!t.open) { toolLockedSheet(t, from); return; }
     var first = !toolSeen(id);
     if (S.tools.seen.indexOf(id) < 0) { S.tools.seen.push(id); save(); }
-    var tu = toolUse(id, from); // 0.52: opened again on another day = tool_returned
+    var tu = toolUse(id, from); // 0.53: opened again on another day = tool_returned
     track('tool_opened', { tool_id: id, from: from || 'tools', first_open: first, level: levelInfo(S.xp).n, open_n: tu.open_n, tool_days: tu.tool_days, days_since_last: tu.days_since_last });
     // a link that carries an amount (the plan's long-term money, the time machine's amount to the fees tool)
     if ((id === 'time_machine' || id === 'fees') && (src === 'grant' || amt > 0)) {
@@ -7015,14 +7017,18 @@
     return out;
   }
   // what is stored: only what the person set (a default that was never touched stays null, so it can follow other numbers)
+  // the answer to the personal step of lesson 1, when it fits the slider (it stays on the phone, like every sum here)
+  function leftPaAmount() { var C = leftCfg(), a = S.pa && Math.round(+S.pa.amount); return a >= C.dailyMin && a <= Math.max(C.dailyMax, a) && a > 0 ? a : null; }
   function leftRaw() { var r = S.tools.left || {}; return { em: r.em, ey: r.ey, service: r.service, months: r.months, daily: r.daily, cut: r.cut, goal: r.goal, done: r.done === true }; }
   function leftState() {
     var r = S.tools.left || {}, C = leftCfg(), whole = function (v, min, max) { if (v == null || v === '') return null; v = Math.round(+v); return v >= min && v <= max ? v : null; };
     // the service length starts from the grant calculator's months when the person already set them there
     var calcM = S.calc && S.calc.at ? calcState().months : null;
-    var daily = whole(r.daily, 1, 1e4) || C.dailyDefault, cut = whole(r.cut, 0, 1e4);
+    // 0.51: the daily sum starts from the answer at the end of lesson 1 (S.pa.amount) until the person moves it here
+    var own = whole(r.daily, 1, 1e4), pa = own == null ? leftPaAmount() : null;
+    var daily = own || pa || C.dailyDefault, cut = whole(r.cut, 0, 1e4);
     return { em: whole(r.em, 1, 12), ey: whole(r.ey, 2000, 2100), service: whole(r.service, C.serviceMin, C.serviceMax) || (C.service.indexOf(calcM) >= 0 ? calcM : C.service[0]),
-      months: whole(r.months, 1, C.monthsMax) || C.monthsDefault, daily: daily, dailySet: whole(r.daily, 1, 1e4) != null,
+      months: whole(r.months, 1, C.monthsMax) || C.monthsDefault, daily: daily, dailySet: own != null, dailyFrom: own != null ? 'tool' : pa ? 'step' : 'default',
       // until the person moves it, what comes off follows the daily sum (cutShare of it, at least 1 ₪)
       cut: cut != null ? Math.min(cut, daily) : Math.max(1, Math.round(daily * C.cutShare)), cutSet: cut != null, goal: whole(r.goal, 1, 1e6), done: r.done === true };
   }
@@ -7110,7 +7116,7 @@
       leftWhen(st) +
       '<div class="calc-field left-slide"><div class="left-q"><span class="eyebrow">' + (sol ? 'כמה יוצא לך ביום בשק״ם, בערך' : 'כמה יוצא לך ביום, בערך') + '</span><b>' + leftShek(st.daily) + '</b></div>' +
         leftRange('daily', st.daily, C.dailyMin, Math.max(C.dailyMax, st.daily), C.dailyStep, 'כמה שקלים יוצאים ביום') +
-        '<p class="fine">' + (sol ? 'ביום רגיל בבסיס: שק״ם, משלוחים, קפה, סיגריות. מחשבים ' + C.daysPerWeek + ' ימים בשבוע, כי בשישי ושבת השק״ם סגור ולא תמיד נשארים.' : 'הכול ביחד: קפה, משלוחים, סיגריות. ממוצע ליום.') + '</p></div>' +
+        '<p class="fine">' + (st.dailyFrom === 'step' ? 'זה המספר שענית בסוף השיעור. אפשר להזיז. ' : '') + (sol ? 'ביום רגיל בבסיס: שק״ם, משלוחים, קפה, סיגריות. מחשבים ' + C.daysPerWeek + ' ימים בשבוע, כי בשישי ושבת השק״ם סגור ולא תמיד נשארים.' : 'הכול ביחד: קפה, משלוחים, סיגריות. ממוצע ליום.') + '</p></div>' +
       result +
       (c ? '<div class="calc-field">' + moneyField('left', 'goal', st.goal, 'יש לך יעד? לא חובה', 'למשל 5,000') + '</div>' + leftGoal(st, c) : '') +
       next +
@@ -7129,14 +7135,34 @@
     if (box) box.classList.add('redraw'); // nothing grows or pops again on every step of the thumb
     toolSet('left', function (c) { c[k] = v; if (k === 'daily' && c.cut != null && c.cut > v) c.cut = v; }, el);
   }
+  // 0.51 (Jonathan picked "מסוף שיעור 1", 3.12): the done screen right after the personal step of lesson 1 leads to the
+  // calculator, which already holds the daily sum from that step. It opens as a sheet over the done screen, so the
+  // screen's own buttons (and the reminder ask behind them) are still the way out.
+  function leftDoneCard(s) {
+    var t = toolInfo('left_at_discharge'), a = leftPaAmount();
+    if (!t || !t.open || !a || !paOn() || !s || s.mode !== 'lesson' || !s.firstTime || !S.pa || S.pa.id !== PA.id || S.pa.day !== dayKey()) return '';
+    var st = leftState(), same = st.daily === a, sol = leftSoldier(), c = st.done ? leftCalc(st) : null;
+    return '<button class="card tight left-entry" data-act="tool" data-id="left_at_discharge" data-from="lesson1_step"><span class="rc-ic">' + ICON.piggy + '</span><span class="fdg-txt">' +
+      // after the calculator was used, the card carries its answer
+      (c && c.saving ? '<b>' + (sol ? 'ביום השחרור יכולים לחכות לך ' : 'בצד יכולים להישאר לך ') + leftShek(c.saving) + '</b><span>לפתוח שוב את המחשבון</span>'
+        : '<b>' + (same ? leftShek(a) + ' ביום. ' : '') + (sol ? 'כמה מזה יישאר לך בשחרור?' : 'כמה מזה יישאר לך בצד?') + '</b>' +
+          '<span>' + (same ? 'המספר שלך כבר במחשבון.' + (sol && !(st.em && st.ey) ? ' נשאר רק תאריך הגיוס.' : '') : 'חצי דקה ב' + esc(toolShort('left_at_discharge')) + '.') + '</span>') +
+      '</span>' + ICON.chevron + '</button>';
+  }
+  // the card follows the calculator once its sheet closes (the done screen itself is not drawn again)
+  function leftDoneRefresh() {
+    var e = view === 'done' && session && root.querySelector('.left-entry'), h = e ? leftDoneCard(session) : '';
+    if (e && h) e.outerHTML = h;
+  }
   // what the measurement gets: ranges and choices, never a sum or a date
   function leftProps() {
     var st = leftState(), c = leftCalc(st), sh = c && st.daily ? st.cut / st.daily : 0;
     if (!c) return null;
     return { tool_id: 'left_at_discharge', months_band: c.months < 6 ? '<6' : c.months < 12 ? '6-11' : c.months < 18 ? '12-17' : c.months < 24 ? '18-23' : '24+',
-      daily_band: st.daily < 20 ? '<20' : st.daily < 30 ? '20-29' : st.daily < 50 ? '30-49' : '50+', daily_set: st.dailySet, cut_set: st.cutSet,
+      // the step promises "המספר נשאר בטלפון שלך": while the daily sum is still that answer, not even its range is sent
+      daily_band: st.dailyFrom === 'step' ? null : st.daily < 20 ? '<20' : st.daily < 30 ? '20-29' : st.daily < 50 ? '30-49' : '50+', daily_set: st.dailySet, daily_from: st.dailyFrom, cut_set: st.cutSet,
       cut_share_band: sh <= 0 ? '0' : sh < 0.25 ? '<25' : sh < 0.5 ? '25-49' : sh < 0.75 ? '50-74' : '75+',
-      saving_band: toolBand(c.saving), goal_set: !!st.goal, goal_reached: st.goal ? c.saving >= st.goal : null, status: S.status };
+      saving_band: st.dailyFrom === 'step' ? null : toolBand(c.saving), goal_set: !!st.goal, goal_reached: st.goal ? c.saving >= st.goal : null, status: S.status };
   }
   // once per open of the sheet, the first time a result is on the screen
   var leftFrom = null, leftSent = false;
@@ -7147,7 +7173,7 @@
     p.from = leftFrom; p.first_time = !(S.tools.left && S.tools.left.done); p.lessons_done = doneCount();
     if (S.tools.left && !S.tools.left.done) { S.tools.left.done = true; save(); }
     p.$set = { left_tool_done: true };
-    // 0.52: how far the discharge is, as a range on the person (never the date), so return can be read by stage of service
+    // 0.53: how far the discharge is, as a range on the person (never the date), so return can be read by stage of service
     if (leftSoldier()) p.$set.months_to_discharge_band = p.months_band;
     track('tool_completed', p);
   }
@@ -7470,9 +7496,15 @@
       case 'tool-next-lesson': {
         var nlTool = el.getAttribute('data-tool'), nlWas = !!(S.inProgress && S.inProgress.lessonId === id), nlFirst = !doneCount() && !S.lessonStartedOnce;
         if (!BY_ID[id] || TOOL_IDS.indexOf(nlTool) < 0) break;
-        sfx.tap(); startFrom = 'tool'; startLesson(id); startFrom = null;
-        if (view === 'lesson' && session && session.lesson && session.lesson.id === id)
-          track('lesson_started_from_tool', { tool_id: nlTool, lesson_id: id, resumed: nlWas, first_ever: nlFirst, lessons_done: doneCount(), tool_from: leftFrom });
+        sfx.tap();
+        var nlGo = function () {
+          startFrom = 'tool'; startLesson(id); startFrom = null;
+          if (view === 'lesson' && session && session.lesson && session.lesson.id === id)
+            track('lesson_started_from_tool', { tool_id: nlTool, lesson_id: id, resumed: nlWas, first_ever: nlFirst, lessons_done: doneCount(), tool_from: leftFrom });
+        };
+        // 0.51: over a done screen (the entry from lesson 1) the lesson starts through the screen's own exit, so the
+        // one reminder ask of lesson 1 is not skipped
+        if (view === 'done' && session) { closeSheet(); doneAsk(nlGo); } else nlGo();
         break;
       }
       // 0.12 colors
@@ -7890,7 +7922,7 @@
       case 'partner-link': {
         var pp = partnerById(id);
         track('partner_link_clicked', { option_id: el.getAttribute('data-option'), partner_id: id, partner: pp ? pp.name : null, place: el.getAttribute('data-place') || null, referral: !!(pp && pp.friendReferral), selfcheck: offerCheckAns[id] || null, unit_id: CFG.partner && CFG.partner.unitId, lesson_id: view === 'done' && session && session.lesson ? session.lesson.id : null, $set: { partner_link_clicked: true } });
-        partnerOut = { id: id, place: el.getAttribute('data-place') || null, at: Date.now() }; // 0.52: partner_link_returned when the person is back
+        partnerOut = { id: id, place: el.getAttribute('data-place') || null, at: Date.now() }; // 0.53: partner_link_returned when the person is back
         flush();
         break; // no preventDefault: the link opens
       }
@@ -8084,7 +8116,7 @@
     hiddenAt = 0; outByApp = false;
     sheetWake();
     if (SESS && !SESS.shownAt) { SESS.shownAt = Date.now(); sessionTouch(); }
-    partnerBack(); // 0.52: back from a partner's page
+    partnerBack(); // 0.53: back from a partner's page
     if (away >= OPEN_AWAY_MS) {
       newOpen();
       sessionNew('resume');
@@ -8289,7 +8321,7 @@
       $set_once: { first_day: S.firstDay, first_ref: S.ref || 'none', first_surface: surface(), first_app_version: CFG.version, first_source: OPEN_SOURCE,
         first_in_app: IN_APP, first_referring_domain: refDomain(REFERRER) || '$direct', first_os: UA.os, first_go: GO || 'none',
         first_acquisition_source: S.acq && !S.acq.back ? S.acq.s : undefined, first_utm_source: UTM.utm_source || undefined, first_utm_campaign: UTM.utm_campaign || undefined,
-        first_utm_medium: UTM.utm_medium || undefined, first_utm_content: UTM.utm_content || undefined } // 0.52: the medium and the creative of the link
+        first_utm_medium: UTM.utm_medium || undefined, first_utm_content: UTM.utm_content || undefined } // 0.53: the medium and the creative of the link
     });
     if (!RELOAD_KIND) abandonedCheck(); // 0.50: a lesson left in the middle on an earlier visit (a reload is the same visit)
     if (FRESH_LOAD && !hasProgress()) {
