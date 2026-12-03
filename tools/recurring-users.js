@@ -411,4 +411,27 @@ function judge(p, td) {
   print(`8. שיעורים שנעזבו באמצע (ישראל, מאז ${FROM}, lesson_abandoned לפי סיבה)`, ['reason', 'times', 'people', 'first time in that lesson', 'in lesson 1'],
     ex.map((r) => [s(r[0]) || '-', r[1], r[2], r[3], r[4]]),
     'quit = כפתור היציאה בשיעור (שם תופיע השאלה). left = האפליקציה נסגרה באמצע ונפתחה שוב. מי שסגר ולא חזר לא נספר כאן בכלל.');
+
+  // ---------- 9. the strategic question (3.12): do people come back for learning, or for tools that solve their own money problem? ----------
+  // Every meaningful day of an IL person with meaningful actions on 2+ days, split by what was done that day.
+  const multi = people.filter((p) => p.il && p.ms.length >= 2);
+  if (multi.length) {
+    const q9 = multi.map((p) => `'${p.pid}'`).join(', ');
+    const dd9 = await hogql(`
+      SELECT toString(person_id), ${DAY},
+        countIf(event IN ('lesson_completed', 'practice_completed', 'repair_completed', 'skip_test_passed')) > 0,
+        countIf(event IN ('tool_completed', 'tool_used', 'calculator_used', 'simulation_completed', 'practical_action_completed', 'practical_goal_checked')) > 0
+      FROM events WHERE ${SINCE} AND toString(person_id) IN (${q9}) AND ${MEAN} GROUP BY 1, 2 LIMIT 50000`);
+    const per = {};
+    for (const r of dd9) { const o = (per[r[0]] = per[r[0]] || { L: 0, T: 0, B: 0 }); const l = !!Number(r[2]), t = !!Number(r[3]); if (l && t) o.B++; else if (t) o.T++; else o.L++; }
+    const rowsOf = (xs, label) => {
+      const t = xs.reduce((a, p) => { const o = per[p.pid] || { L: 0, T: 0, B: 0 }; a.L += o.L; a.T += o.T; a.B += o.B; if (o.T + o.B > 0) a.anyT += 1; if (o.T > 0) a.toolOnly += 1; return a; }, { L: 0, T: 0, B: 0, anyT: 0, toolOnly: 0 });
+      const n = t.L + t.T + t.B;
+      return [label, xs.length, n, pc(t.L, n), pc(t.T, n), pc(t.B, n), pc(t.anyT, xs.length), pc(t.toolOnly, xs.length)];
+    };
+    print('9. בשביל מה חוזרים? כל יום עם פעולה משמעותית (ישראל, מי שעשו פעולה משמעותית ב-2+ ימים, מאז 1.10)',
+      ['group', 'people', 'meaningful days', 'learning only', 'tool / simulation / personal step only', 'both', 'people with a tool day', 'people with a tool-only day'],
+      [rowsOf(multi, 'meaningful on 2+ days'), rowsOf(multi.filter((p) => p.ms.length >= 3), 'meaningful on 3+ days'), rowsOf(multi.filter((p) => p.j.met), 'recurring (E15)')],
+      'כלים = מחשבונים, סימולציה, צעד אישי ובדיקת יעד. אם ימי "כלי בלבד" נשארים נדירים גם אחרי הגיוס, ההשערה שהכלים הם הסיבה לחזור נחלשת.');
+  }
 })().catch((e) => { console.error(e.message || e); process.exit(1); });
