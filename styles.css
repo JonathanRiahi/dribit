@@ -2083,7 +2083,7 @@ details.faq p { padding: 0 14px 12px; color: var(--ink-2); font-size: 15px; line
 @keyframes heart-lost { 0% { color: var(--bad); transform: none; } 30% { color: var(--bad); transform: scale(1.35); } 100% { transform: none; } }
 .node-wrap.just-open .node { position: relative; }
 
-/* ---------- 0.50: the decision simulation ("לשרוד עד המשכורת", app.js renderSim) ---------- */
+/* ---------- 0.51: the decision simulation ("לשרוד עד המשכורת", app.js renderSim) ---------- */
 /* its circle on the path: a rounded square in violet, so it reads as a bonus and not as one more lesson; gold once played.
    No opacity anywhere on it (0.45.1: opacity over the 3D shadow drew a dark band on iPhone). */
 .node.sim { border-radius: 24px; background: var(--q-violet); color: #fff; box-shadow: 0 7px 0 var(--q-violet-deep); }
@@ -2184,3 +2184,50 @@ details.faq p { padding: 0 14px 12px; color: var(--ink-2); font-size: 15px; line
 .sim-more { display: flex; justify-content: center; gap: 8px; }
 .sim-more .btn { width: auto; flex: 1; }
 @media (prefers-reduced-motion: reduce) { .sim-hud-in.hit, .sim-float, .sim-hero .pic { animation: none; } }
+
+/* ---------- 0.50: the personal step at the end of lesson 1 (config.practicalAction) ---------- */
+.pa-wrap { min-height: 100%; display: flex; flex-direction: column; gap: 16px; padding-block: 18px calc(24px + env(safe-area-inset-bottom, 0px)); }
+.pa-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.pa-top .eyebrow { color: var(--brand); font-size: 13px; }
+.pa-top .link { color: var(--ink-3); font-weight: 600; font-size: 15px; text-decoration: none; padding: 10px 0 10px 4px; }
+.pa-card { align-items: center; text-align: center; padding-block: 26px 22px; gap: 14px; }
+.pa-card h2 { text-wrap: balance; }
+.pa-card .lead-line { color: var(--ink-2); font-weight: 500; text-wrap: balance; }
+.pa-amounts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; margin-top: 4px; }
+.pa-amounts .tile-btn { min-height: 68px; font-family: var(--font-display); font-weight: 600; font-size: 22px; color: var(--ink); }
+.pa-amounts .tile-btn:active { transform: translateY(3px); box-shadow: none; border-color: var(--brand); background: var(--brand-soft); }
+.pa-card .fine { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13.5px; line-height: 1.5; color: var(--ink-3); }
+.pa-card .fine svg { width: 14px; height: 14px; flex: none; }
+.pa-result {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center;
+  background: var(--gold-soft); border-radius: var(--r-lg); padding: 22px 16px 18px;
+}
+.pa-eq { font-weight: 700; font-size: 15px; color: var(--gold-ink); }
+.pa-big { font-family: var(--font-display); font-weight: 600; font-size: 38px; line-height: 1.15; color: var(--ink); font-variant-numeric: tabular-nums; }
+.pa-year { font-family: var(--font-display); font-weight: 600; font-size: 21px; color: var(--ink); }
+.pa-result .fine { margin-top: 4px; color: var(--ink-2); }
+.pa-note { font-size: 17px; line-height: 1.55; color: var(--ink-2); text-align: center; text-wrap: balance; padding-inline: 6px; }
+.pa-goal-title { display: flex; align-items: center; gap: 8px; font-size: 22px; margin-top: 4px; }
+.pa-goal-title svg { width: 24px; height: 24px; color: var(--brand); flex: none; }
+.pa-goals { display: flex; flex-direction: column; gap: 10px; }
+.pa-goal {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: right; cursor: pointer;
+  border: 2px solid var(--line); border-radius: var(--r-md); background: var(--surface); color: var(--ink);
+  box-shadow: 0 3px 0 var(--line); padding: 13px 16px; min-height: 66px; transition: transform .06s, box-shadow .06s;
+}
+.pa-goal:active { transform: translateY(3px); box-shadow: none; border-color: var(--brand); background: var(--brand-soft); }
+.pa-goal > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; line-height: 1.35; }
+.pa-goal b { font-family: var(--font-display); font-weight: 600; font-size: 18px; }
+.pa-goal span span { font-size: 14.5px; color: var(--ink-2); }
+.pa-goal > svg { width: 18px; height: 18px; color: var(--ink-3); flex: none; }
+#app.view-in .pa-wrap > * { animation: rise .38s cubic-bezier(.2, .9, .3, 1) backwards; }
+#app.view-in .pa-wrap > :nth-child(2) { animation-delay: .06s; }
+#app.view-in .pa-wrap > :nth-child(3) { animation-delay: .12s; }
+#app.view-in .pa-wrap > :nth-child(4) { animation-delay: .18s; }
+#app.view-in .pa-wrap > :nth-child(5) { animation-delay: .24s; }
+.pa-done { flex-direction: row; align-items: center; gap: 14px; border-color: var(--brand); background: var(--brand-soft); }
+.pa-done .rc-ic { background: var(--surface); }
+.pa-check { border-color: var(--brand); box-shadow: 0 3px 0 var(--brand); }
+.pa-check .row { display: flex; gap: 10px; }
+.pa-check .row .btn { flex: 1; padding-inline: 8px; }
+@media (prefers-reduced-motion: reduce) { #app.view-in .pa-wrap > * { animation: none; } }
