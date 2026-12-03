@@ -251,7 +251,8 @@
       // personal step...: tools/retention-def.js MEANINGFUL), 'YYYY-MM-DD', the last 60. Only days, never what or how much.
       // They open the feedback invitation (config.feedbackInvite) and mark a "recurring user" (recQ = the day it was met).
       mDays: [], recQ: null,
-      fbInv: null        // 0.54 the feedback invitation: { n: times shown, last: the day, yes: agreed (WhatsApp or the form) }
+      fbInv: null,       // 0.54 the feedback invitation: { n: times shown, last: the day, yes: agreed (WhatsApp or the form) }
+      exitAsk: null      // 0.54 'why did you stop the lesson?' after the quit button: { n: times shown, last: the day }
     };
   }
   // what a transfer code carries to another browser or phone. Never the reminder (it belongs to this browser),
@@ -1200,6 +1201,36 @@
     if (channel === 'whatsapp') track('user_feedback_whatsapp_clicked', { from: 'feedback_invite' });
     flush();
   }
+  // ---------- 0.54: "why did you stop the lesson?" (Jonathan, 3.12: understand the people who leave, not only the ones who return) ----------
+  // Only after the quit button's "לצאת", on home, never blocking: any answer, "דלג" or closing it goes on. The first time, then at most
+  // once in config.exitAsk.everyDays and never more than maxShows; not on a day the feedback invitation showed. People who just close
+  // the app never see it, so the answers are a partial sample. No text field: one tap, nothing personal.
+  var XA = CFG.exitAsk || {}, exitAskCtx = null;
+  function exitAskDue() {
+    if (!XA.enabled || !Array.isArray(XA.options) || !XA.options.length) return false;
+    var st = S.exitAsk || {}, today = dayKey();
+    if ((st.n || 0) >= (XA.maxShows || 3)) return false;
+    if (isDayKey(st.last) && daysBetween(st.last, today) < (XA.everyDays || 14)) return false;
+    if (S.fbInv && S.fbInv.last === today) return false;
+    return view === 'home' && !sheetOpen && !tourActive();
+  }
+  function exitAskSheet(ctx) {
+    if (!ctx || !exitAskDue()) return;
+    var st = S.exitAsk || {};
+    S.exitAsk = { n: (st.n || 0) + 1, last: dayKey() }; save();
+    exitAskCtx = ctx; ctx.n = S.exitAsk.n;
+    track('lesson_exit_reason_shown', ctx);
+    openSheet('<h3>' + esc(XA.title) + '</h3><div class="xa-opts">' + XA.options.map(function (o) {
+      return '<button class="btn ghost xa-opt" data-act="xa-pick" data-v="' + esc(o.id) + '">' + esc(o.label) + '</button>';
+    }).join('') + '</div><button class="btn text" data-act="xa-skip">' + esc(XA.skip || 'דלג') + '</button>', 'ask-exit');
+  }
+  function exitAskAnswer(reason, how) {
+    var ctx = exitAskCtx; exitAskCtx = null;
+    if (!ctx) return;
+    var p = {}; for (var k in ctx) p[k] = ctx[k];
+    if (reason) { p.reason = reason; track('lesson_exit_reason_answered', p); } else { p.how = how; track('lesson_exit_reason_skipped', p); }
+    flush();
+  }
   function flush() {
     var key = CFG.analytics && CFG.analytics.posthogKey;
     if (!key || !EQ.length || flushing || navigator.onLine === false) return;
@@ -2126,6 +2157,7 @@
     sheetLock(false);
     if (was) sheetClosed();
     if (was && fbInvOpen) fbInviteAnswer('dismissed', 'closed');
+    if (was && exitAskCtx) exitAskAnswer(null, 'closed');
     if (was && s && s.querySelector('.tool[data-tool="left_at_discharge"]')) leftDoneRefresh();
     if (was && !keepEntry && topIsSheet) { topIsSheet = false; histBack(1); }
     // 0.28: a screen whose walkthrough waited for this popup gets it now
@@ -7762,10 +7794,24 @@
         if (view !== 'lesson') setView('home');
         break;
       }
-      case 'quit-confirm':
+      case 'quit-confirm': {
+        // 0.54: what the exit question reports (read before the session is gone)
+        var xc = session && session.mode === 'lesson' ? { lesson_id: session.lesson.id, step_index: session.idx, step_count: stepCount(),
+          pct: stepCount() ? Math.round(100 * session.idx / stepCount()) : null, first_time: !isDone(session.lesson.id), lessons_done: doneCount() } : null;
         leaveSession('quit');
         setView('home');
+        // home's history step back (history.go) lands a moment later; a sheet opened before it would be popped with it
+        if (xc) (function wait(tries) { if (ignorePops > 0 && tries < 20) { setTimeout(function () { wait(tries + 1); }, 50); return; } exitAskSheet(xc); })(0);
         break;
+      }
+      case 'xa-pick': {
+        var xv = el.getAttribute('data-v');
+        exitAskAnswer(xv, null);
+        closeSheet();
+        if (XA.thanks) toast(esc(XA.thanks));
+        break;
+      }
+      case 'xa-skip': exitAskAnswer(null, 'skip'); closeSheet(); break;
       case 'home': session = null; setView('home'); break;
       case 'pa-amount': paAmount(+el.getAttribute('data-v')); break;
       case 'pa-goal': paPick(el.getAttribute('data-v')); break;

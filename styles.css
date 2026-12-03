@@ -2240,3 +2240,7 @@ details.faq p { padding: 0 14px 12px; color: var(--ink-2); font-size: 15px; line
 .pa-check .row { display: flex; gap: 10px; }
 .pa-check .row .btn { flex: 1; padding-inline: 8px; }
 @media (prefers-reduced-motion: reduce) { #app.view-in .pa-wrap > * { animation: none; } }
+/* 0.54: "why did you stop the lesson?" */
+.sheet.ask-exit h3 { text-align: center; }
+.sheet.ask-exit .xa-opts { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 2px; }
+.sheet.ask-exit .xa-opt { text-align: right; justify-content: flex-start; font-weight: 600; }
