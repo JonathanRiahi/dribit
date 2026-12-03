@@ -245,7 +245,7 @@ const q90 = (xs) => { if (!xs.length) return null; const s = xs.slice().sort((a,
     const SHORT = { app_opened: 'OPEN', start_screen_shown: 'first', start_screen_still: null, start_screen_left: 'left', start_screen_tapped: 'tapStart', onboarding_done: null, lesson_started: 'L+', step_viewed: null,
       question_answered: null, lesson_completed: 'L✓', lesson_paused: 'pause', lesson_exited: 'exit', lesson_resumed: 'resume', status_set: 'status', push_popup_shown: 'remAsk', push_declined: 'remNo',
       push_asked: 'remYes?', native_reminder_on: 'remON', push_subscribed: 'remON', push_denied: 'remDenied', push_clicked: 'NOTIF-TAP', tour_started: 'tour', tour_finished: null, social_registered: null,
-      tools_viewed: 'tools', friends_viewed: 'friends', partner_profile_viewed: 'profile', about_opened: 'about', tool_opened: 'tool', tool_used: null, done_next_shown: null, done_next_tapped: 'next',
+      tools_viewed: 'tools', friends_viewed: 'friends', partner_profile_viewed: 'profile', about_opened: 'about', tool_opened: 'tool', tool_used: null, tool_completed: 'toolDone', lesson_started_from_tool: null, done_next_shown: null, done_next_tapped: 'next',
       level_up: 'lvl', skin_unlocked: null, tool_unlocked: null, day_off_earned: null, app_installed: null, calculator_opened: 'calc', calculator_used: null, calculator_official_clicked: null,
       partner_teaser_viewed: 'offer', partner_teaser_tapped: 'offerTap', partner_link_clicked: 'LINK', share_clicked: 'share', lesson_rated: null, term_opened: null, energy_empty: 'EMPTY' };
     const people = {};

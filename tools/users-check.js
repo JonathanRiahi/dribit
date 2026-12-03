@@ -1,7 +1,7 @@
 /* Users check (29.11.2026): how many people use the app in total, how many on the Android app,
    and how many open it each day (Israel time). Counts only (the Actions log of this repository is public).
    Team devices are left out (tools/team.js). Same secrets as the other reports.
-   2.12.2026 (app 0.47): "came back" (D1, D7, week 1) has one definition, in tools/retention-def.js, and this report
+   2.12.2026 (app 0.50): "came back" (D1, D7, week 1) has one definition, in tools/retention-def.js, and this report
    also reads the new events: where people came from (acquisition_source), the reminder ask and how it ended, where
    lessons are left in the middle, the battery wall, and the personal step at the end of lesson 1. */
 'use strict';
@@ -43,8 +43,8 @@ const ANDROID_WEB = `(toString(properties.$os) = 'Android' AND NOT ${ANDROID_APP
 const OPEN = R.OPEN; // the one definition of an open (tools/retention-def.js)
 const SINCE = "timestamp >= toDateTime('2026-10-01 00:00:00')";
 const P = (k) => `toString(properties.${k})`;
-// app 0.47 and later (the version that added the personal step and the new events)
-const V47 = (v) => `match(${v}, '^(0\\\\.(4[7-9]|[5-9][0-9])|[1-9])')`;
+// app 0.50 and later (the version that added the personal step and the new events)
+const V50 = (v) => `match(${v}, '^(0\\\\.[5-9][0-9]|[1-9])')`;
 
 (async () => {
   if (!API_KEY) throw new Error('POSTHOG_API_KEY is missing.');
@@ -131,12 +131,12 @@ const V47 = (v) => `match(${v}, '^(0\\\\.(4[7-9]|[5-9][0-9])|[1-9])')`;
     GROUP BY w ORDER BY w`));
 
   // cohorts since the App Store launch (19.11): people whose first open is on or after 19.11, by period and segment
-  // v0 = the app version of the first open; src = where the person came from (acquisition_source, 0.47+; someone from
-  // before gets what the app could still tell when they next opened it, or '(before 0.47)')
+  // v0 = the app version of the first open; src = where the person came from (acquisition_source, 0.50+; someone from
+  // before gets what the app could still tell when they next opened it, or '(before 0.50)')
   const COH = `
     SELECT p.d0 AS d0, p.c AS c, p.ia AS ia, p.ds AS ds, p.v0 AS v0, coalesce(l.st, 0) AS st, coalesce(l.fin, 0) AS fin, coalesce(l.nfin, 0) AS nfin,
       coalesce(l.fl, toDate('1970-01-01')) = p.d0 AS fin0,
-      multiIf(coalesce(a.ads, '') = 'true', 'apple_ads', coalesce(s.src, '') != '', s.src, '(before 0.47)') AS src,
+      multiIf(coalesce(a.ads, '') = 'true', 'apple_ads', coalesce(s.src, '') != '', s.src, '(before 0.50)') AS src,
       ${R.TODAY} AS td
     FROM (
       SELECT person_id, toDate(toTimeZone(min(timestamp), 'Asia/Jerusalem')) AS d0, argMin(${CTRY}, timestamp) AS c,
@@ -165,10 +165,10 @@ const V47 = (v) => `match(${v}, '^(0\\\\.(4[7-9]|[5-9][0-9])|[1-9])')`;
       WHERE g != '1 IL all' OR c = 'IL'
     ) ARRAY JOIN arrayFilter(x -> x != '', ['1 all 19.11+', if(d0 >= toDate('2026-11-21'), '2 month goal 21.11+', ''),
         if(d0 <= toDate('2026-11-25'), '3 week 19-25.11', ''), if(d0 >= toDate('2026-11-26') AND d0 <= toDate('2026-12-02'), '4 week 26.11-2.12', ''),
-        if(d0 >= toDate('2026-12-03'), '5 from 3.12 (reminder ask after lesson 1)', ''), if(${V47('v0')}, '6 first open on app 0.47+', '')]) AS b
+        if(d0 >= toDate('2026-12-03'), '5 from 3.12 (reminder ask after lesson 1)', ''), if(${V50('v0')}, '6 first open on app 0.50+', '')]) AS b
     GROUP BY b, g ORDER BY b, g`);
 
-  await section('מאיפה הגיעו (acquisition_source), חדשים מישראל מאז 19.11. (before 0.47) = עוד לא פתחו את האפליקציה בגרסה 0.47 ומעלה',
+  await section('מאיפה הגיעו (acquisition_source), חדשים מישראל מאז 19.11. (before 0.50) = עוד לא פתחו את האפליקציה בגרסה 0.50 ומעלה',
     ['source', 'new', 'started a lesson', 'finished 1+', 'activation (lesson on day 0)', 'finished 3+', ...R.HEAD], `
     SELECT src, count(), countIf(st), countIf(fin), countIf(fin0), countIf(nfin >= 3), ${R.cols()}
     FROM (${COH}) WHERE c = 'IL' GROUP BY src ORDER BY count() DESC`);
@@ -177,12 +177,12 @@ const V47 = (v) => `match(${v}, '^(0\\\\.(4[7-9]|[5-9][0-9])|[1-9])')`;
     SELECT d0, count(), countIf(ia), countIf(st), countIf(fin), countIf(has(ds, addDays(d0, 1))), countIf(length(ds) >= 2)
     FROM (${COH}) WHERE c = 'IL' GROUP BY d0 ORDER BY d0`));
 
-  // ---------- 0.47: the new events ----------
+  // ---------- 0.50: the new events ----------
   const SINCE19 = "timestamp >= toDateTime('2026-11-19 00:00:00', 'Asia/Jerusalem')";
   const ILP = `person_id IN (SELECT person_id FROM (SELECT person_id, argMin(${CTRY}, timestamp) AS c FROM events WHERE ${OPEN} AND ${SINCE} AND ${T} GROUP BY person_id) WHERE c = 'IL')`;
 
   // the reminder ask: who saw it, who tapped "on", and how it ended. The old events (since 19.11) and the new single
-  // one (reminder_ask_result, 0.47+)
+  // one (reminder_ask_result, 0.50+)
   await section('בקשת התזכורת מאז 19.11 (אנשים מישראל): הוצגה, לחצו להדליק, ומה יצא',
     ['where it was shown', 'saw the ask', 'tapped to turn on', 'reminder on', 'the phone refused', 'tapped "not now"', '% on of those who saw'], `
     SELECT pl, count(), countIf(asked), countIf(ison), countIf(denied AND NOT ison), countIf(declined AND NOT ison), ${R.pct('countIf(ison)', 'count()')} FROM (
@@ -194,7 +194,7 @@ const V47 = (v) => `match(${v}, '^(0\\\\.(4[7-9]|[5-9][0-9])|[1-9])')`;
       FROM events WHERE event IN ('push_asked', 'push_subscribed', 'native_reminder_on', 'push_denied', 'push_declined') AND ${SINCE19} AND ${T} GROUP BY person_id
     ) r ON s.person_id = r.person_id
     GROUP BY pl ORDER BY count() DESC`);
-  await section('בקשת התזכורת מגרסה 0.47: איך כל בקשה נגמרה (reminder_ask_result)',
+  await section('בקשת התזכורת מגרסה 0.50: איך כל בקשה נגמרה (reminder_ask_result)',
     ['asked from', 'result', 'with a goal for tomorrow', 'times', 'people'], `
     SELECT ${P('from')}, ${P('result')}, ${P('goal_set')}, count(), uniq(person_id)
     FROM events WHERE event = 'reminder_ask_result' AND ${SINCE19} AND ${T} AND ${ILP} GROUP BY 1, 2, 3 ORDER BY 4 DESC`);
@@ -218,25 +218,25 @@ const V47 = (v) => `match(${v}, '^(0\\\\.(4[7-9]|[5-9][0-9])|[1-9])')`;
   await section('שיעור 1 (0.2): באיזה מסך עצרו מי שלא סיים (מאז 19.11, ישראל). המסך הראשון = 1',
     ['stopped on screen', 'of', 'kind', 'card or question', 'people'], `
     SELECT last_step + 1, max(steps), any(kind), any(what), count() FROM (${LEFT}) WHERE lid = '0.2' GROUP BY last_step ORDER BY last_step`);
-  await section('lesson_abandoned מגרסה 0.47 (נשלח כשיוצאים בכפתור, או בפתיחה הבאה אם שיעור נשאר פתוח)',
+  await section('lesson_abandoned מגרסה 0.50 (נשלח כשיוצאים בכפתור, או בפתיחה הבאה אם שיעור נשאר פתוח)',
     ['lesson', 'reason', 'stopped on a', 'times', 'people', 'median % seen', 'came back the same day'], `
     SELECT ${P('lesson_id')}, ${P('reason')}, ${P('step_kind')}, count(), uniq(person_id), round(median(toInt(properties.pct))), countIf(${P('same_day')} = 'true')
     FROM events WHERE event = 'lesson_abandoned' AND ${SINCE19} AND ${T} AND ${ILP} GROUP BY 1, 2, 3 ORDER BY 4 DESC LIMIT 30`);
 
   // the battery: who it stopped. energy_depleted = a lesson used the last bar; energy_empty_seen = the empty card on
-  // home; lesson_blocked_by_energy = a lesson card opened with a timer instead of the start button (0.47+).
-  // Before 0.47 only lesson_completed with energy_left 0 tells that a battery ran out.
+  // home; lesson_blocked_by_energy = a lesson card opened with a timer instead of the start button (0.50+).
+  // Before 0.50 only lesson_completed with energy_left 0 tells that a battery ran out.
   await section('סוללה: את מי היא עצרה (ישראל, מאז 19.11)',
     ['what happened', 'times', 'people', 'first day', 'last day'], `
     SELECT k, count(), uniq(person_id), toString(min(toDate(${IL}))), toString(max(toDate(${IL}))) FROM (
-      SELECT person_id, timestamp, multiIf(event = 'lesson_completed', '1 a lesson used the last bar (all versions)', event = 'energy_depleted', '2 energy_depleted (0.47+)',
-        event = 'energy_empty_seen', '3 saw the empty card on home (0.47+)', event = 'lesson_blocked_by_energy', concat('4 lesson blocked: ', ${P('place')}, ' (0.47+)'),
+      SELECT person_id, timestamp, multiIf(event = 'lesson_completed', '1 a lesson used the last bar (all versions)', event = 'energy_depleted', '2 energy_depleted (0.50+)',
+        event = 'energy_empty_seen', '3 saw the empty card on home (0.50+)', event = 'lesson_blocked_by_energy', concat('4 lesson blocked: ', ${P('place')}, ' (0.50+)'),
         '5 the "battery is empty" sheet (energy_empty)') AS k
       FROM events WHERE ${SINCE19} AND ${T} AND ${ILP} AND (event IN ('energy_depleted', 'energy_empty_seen', 'lesson_blocked_by_energy', 'energy_empty')
         OR (event = 'lesson_completed' AND ${P('energy_free')} = 'false' AND ${P('energy_left')} = '0'))
     ) GROUP BY k ORDER BY k`);
 
-  // the personal step at the end of lesson 1 (0.47): the funnel, and whether those who set a goal came back
+  // the personal step at the end of lesson 1 (0.50): the funnel, and whether those who set a goal came back
   const PA = `
     SELECT p.person_id AS person_id, p.d0 AS d0, p.ds AS ds, ${R.TODAY} AS td, coalesce(e.shown, 0) AS shown, coalesce(e.ans, 0) AS ans, coalesce(e.done, 0) AS done,
       coalesce(e.skip, 0) AS skip, coalesce(e.gshown, 0) AS gshown, coalesce(e.gcheck, 0) AS gcheck, coalesce(e.gok, 0) AS gok, coalesce(e.again, 0) AS again,
@@ -254,9 +254,9 @@ const V47 = (v) => `match(${v}, '^(0\\\\.(4[7-9]|[5-9][0-9])|[1-9])')`;
       FROM events WHERE ${SINCE19} AND ${T} AND event IN ('lesson_completed', 'practical_action_shown', 'practical_action_answered', 'practical_action_completed',
         'practical_action_skipped', 'practical_goal_shown', 'practical_goal_checked', 'practical_goal_again') GROUP BY person_id
     ) e ON p.person_id = e.person_id
-    WHERE p.c = 'IL' AND ${V47('p.v0')}`;
-  await section('הצעד האישי בסוף שיעור 1 (חדשים מישראל שפתחו לראשונה בגרסה 0.47+): המשפך',
-    ['new on 0.47+', 'finished a lesson', 'saw the step', 'tapped an amount', 'set a goal for tomorrow', 'skipped', 'saw the goal card on a later day', 'answered how it went', 'said they met it', 'set the goal again'], `
+    WHERE p.c = 'IL' AND ${V50('p.v0')}`;
+  await section('הצעד האישי בסוף שיעור 1 (חדשים מישראל שפתחו לראשונה בגרסה 0.50+): המשפך',
+    ['new on 0.50+', 'finished a lesson', 'saw the step', 'tapped an amount', 'set a goal for tomorrow', 'skipped', 'saw the goal card on a later day', 'answered how it went', 'said they met it', 'set the goal again'], `
     SELECT count(), countIf(fin), countIf(shown), countIf(ans), countIf(done), countIf(skip AND NOT done), countIf(gshown), countIf(gcheck), countIf(gok), countIf(again) FROM (${PA})`);
   await section('הצעד האישי: איזה יעד נבחר, ומי חזר (אותה הגדרה של D1 / D7)',
     ['group', 'people', ...R.HEAD], `
