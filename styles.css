@@ -1688,6 +1688,9 @@ img { -webkit-user-drag: none; }
 /* ---------- 0.21: add to the home screen in one tap (Jonathan, 3.11: "אך ורק כפתור אחד") ---------- */
 .sheet.ask-install { text-align: center; }
 .sheet.ask-install .nudge { justify-content: center; margin-top: 0; }
+/* 0.54 the feedback invitation (config.feedbackInvite): same look as the other home asks */
+.sheet.ask-fbinv { text-align: center; }
+.sheet.ask-fbinv .fbinv-write { align-self: center; margin: -2px auto 0; }
 /* the pointer: two big lines and an arrow at the browser's button (iPhone: the share button under the page; Android: the
    menu above it) */
 .sheet.pointer { gap: 8px; text-align: center; padding-top: 26px; }
@@ -2237,3 +2240,7 @@ details.faq p { padding: 0 14px 12px; color: var(--ink-2); font-size: 15px; line
 .pa-check .row { display: flex; gap: 10px; }
 .pa-check .row .btn { flex: 1; padding-inline: 8px; }
 @media (prefers-reduced-motion: reduce) { #app.view-in .pa-wrap > * { animation: none; } }
+/* 0.54: "why did you stop the lesson?" */
+.sheet.ask-exit h3 { text-align: center; }
+.sheet.ask-exit .xa-opts { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 2px; }
+.sheet.ask-exit .xa-opt { text-align: right; justify-content: flex-start; font-weight: 600; }

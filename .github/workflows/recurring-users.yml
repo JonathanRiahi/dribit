@@ -1,0 +1,36 @@
+# Recurring Users Report (3.12.2026): who comes back, the "recurring user" definition (meaningful action on 3 different
+# days within 14 days, one of them in week 2), by origin / status / version, and the feedback invitation. Counts and
+# numbered rows only, never a person id (this repository's Actions log is public). Team devices are left out.
+# Runs on a push to its branch that touches these files, or Actions > Recurring users report > Run workflow.
+name: Recurring users report
+
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: 'First day of the main period, YYYY-MM-DD (default 2026-11-19, the App Store launch)'
+        type: string
+        required: false
+        default: ''
+  push:
+    branches: ['claude/project-thread-ckhc3m']
+    paths: ['tools/recurring-users.js', 'tools/retention-def.js', '.github/workflows/recurring-users.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node tools/recurring-users.js
+        env:
+          POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
+          POSTHOG_PROJECT_ID: ${{ secrets.POSTHOG_PROJECT_ID }}
+          TEAM_IDS: ${{ secrets.TEAM_IDS }}
+          FROM: ${{ inputs.from }}

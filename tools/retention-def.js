@@ -31,6 +31,13 @@
                      Opening the app is not one.
      north star    = people in a week (Sunday to Saturday) with 2+ meaningful actions on 2+ different days
 
+   3.12.2026 (app 0.54), experiment "Finding 20 Genuine Recurring Users" (tools/recurring-users.js):
+     recurring user = a meaningful action on 3 different days within the first 14 days (day 0 to day 13), and at least
+                     one of those days in week 2 (day 7 to day 13). Judged once day 13 is over; before that a person is
+                     "still open", never "not met", unless they already made it (possible from day 7).
+     week 3 / week 4 = a meaningful action on days 14-20 / 21-27 (does the habit last after the first excitement)
+     The north star above stays the weekly number; this one names the people the experiment looks for.
+
    Keep in mind when reading (Jonathan, 2.12): many iPhone installs are friends who were asked to install and rate.
    They cannot be told apart from video or ad people, so start and return rates are pulled down by them. */
 'use strict';
@@ -68,6 +75,8 @@ const HEAD30 = ['D30 eligible', 'D30 back (that day)', 'D30 %', 'day 30 or later
 // what counts as a meaningful action (see the definition above)
 const MEANINGFUL = "('lesson_completed', 'practice_completed', 'repair_completed', 'skip_test_passed', 'tool_completed', 'tool_used', 'calculator_used', " +
   "'practical_action_completed', 'practical_goal_checked', 'simulation_completed', 'daily_check_done', 'mission_completed')";
+// the recurring-user window (see above): days 0..13, one of them 7..13, 3 different days
+const RECURRING = { days: 3, window: 14, week2From: 7 };
 const HEAD = ['D1 eligible', 'D1 back', 'D1 %', 'D7 eligible', 'D7 back (that day)', 'D7 %', 'week 1 back (days 1-7)', 'week 1 %'];
 
 const LINES = [
@@ -78,7 +87,8 @@ const LINES = [
   '  לזכור: חלק מההתקנות באייפון הן חברים שהתבקשו להתקין ולדרג, ואי אפשר להפריד אותם. הם מורידים את האחוזים.',
   '  D30 = פתחו ביום 0 + 30 בדיוק. "יום 30 ומעלה" = פתחו ביום 30 או אחריו (רק גדל עם הזמן). נספרים אחרי 31 ימים.',
   '  הפעלה תוך 24 שעות = סיימו שיעור ראשון עד 24 שעות מהפתיחה הראשונה. פעולה משמעותית = שיעור, תרגול, כלי שנתן תוצאה,',
-  '  הצעד האישי, סימולציה, בדיקה יומית, משימה (פתיחה לבדה לא נספרת).'
+  '  הצעד האישי, סימולציה, בדיקה יומית, משימה (פתיחה לבדה לא נספרת).',
+  '  משתמש קבוע = פעולה משמעותית ב-3 ימים שונים בימים 0-13, ולפחות אחד מהם בימים 7-13 (tools/recurring-users.js).'
 ];
 
-module.exports = { OPEN, IL, DAY, TODAY, can1, can7, d1, d7, w1, pct, cols, HEAD, LINES, can30, d30, r30, cols30, HEAD30, MEANINGFUL };
+module.exports = { RECURRING, OPEN, IL, DAY, TODAY, can1, can7, d1, d7, w1, pct, cols, HEAD, LINES, can30, d30, r30, cols30, HEAD30, MEANINGFUL };
