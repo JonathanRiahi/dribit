@@ -3584,9 +3584,11 @@
   var PA = CFG.practicalAction || { enabled: false };
   function paOn() { return !!(PA.enabled && okWord(PA.id) && Array.isArray(PA.amounts) && PA.amounts.length && Array.isArray(PA.goals) && PA.goals.length); }
   function paGoal(id) { return (PA.goals || []).filter(function (g) { return g && g.id === id && g.label; })[0] || null; }
-  function paDays() { return +PA.daysPerMonth > 0 ? +PA.daysPerMonth : 22; }
-  function paMonth(a) { return Math.round(a * paDays()); }
-  function paYear(a) { var y = paMonth(a) * 12; return y >= 2000 ? Math.round(y / 100) * 100 : y; }
+  // Jonathan 3.12: not 30 days and not 22. The שק"ם is closed on Friday and Saturday and people are not on base every
+  // day, so a week counts 4 days (Sunday to Wednesday), the same number as the release calculator. A year is 52 weeks.
+  function paWeekDays() { return +PA.daysPerWeek > 0 ? +PA.daysPerWeek : 4; }
+  function paMonth(a) { return Math.round(a * paWeekDays() * 52 / 12 / 10) * 10; }
+  function paYear(a) { var y = a * paWeekDays() * 52; return y >= 2000 ? Math.round(y / 100) * 100 : Math.round(y / 10) * 10; }
   function shekels(n) { return ltr(fmt(n) + ' ₪'); }
   // what a goal leaves in the pocket on its day (0 = nothing to count: the "just count" goal, or no amount known)
   function paSaved(g, amount) { return g && amount > 0 && g.share > 0 ? Math.round(amount * g.share) : 0; }
@@ -3620,7 +3622,7 @@
       '<div class="pa-result"><span class="pa-eq">' + shekels(a) + ' ביום</span>' +
         '<b class="pa-big">כ-<bdi dir="ltr"><span data-pa-count="' + m + '">' + fmt(m) + '</span> ₪</bdi> בחודש</b>' +
         '<span class="pa-year">וכ-' + shekels(paYear(a)) + ' בשנה</span>' +
-        '<span class="fine">לפי ' + paDays() + ' ימים בחודש</span></div>' +
+        '<span class="fine">לפי ' + paWeekDays() + ' ימים בשבוע</span></div>' +
       (PA.resultNote ? '<p class="pa-note">' + esc(PA.resultNote) + '</p>' : '') +
       '<h2 class="pa-goal-title">' + ICON.target + esc(PA.goalTitle || 'מה היעד שלך למחר?') + '</h2>' +
       '<div class="pa-goals">' + PA.goals.map(function (g) {

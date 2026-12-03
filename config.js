@@ -280,14 +280,15 @@ window.DRIBIT_CONFIG = {
   // הסכום נשאר בטלפון בלבד: שום אירוע לא נושא אותו (רק שענו, ואיזה יעד נבחר). אירועים: practical_action_shown /
   // _answered / _completed / _skipped, practical_goal_shown / _checked / _again / _ended. enabled: false = בלי, כמו קודם.
   // id: משנים רק כשמחליפים את השאלה (מי שכבר ראה את הקודמת לא נשאל שוב). afterLessons: אחרי איזה שיעור.
-  // daysPerMonth: ימי שגרה בחודש (לא 30: יש סופי שבוע ויציאות). amounts: הכפתורים, ב-₪ ליום.
+  // daysPerWeek: כמה ימים בשבוע סופרים (יהונתן 3.12: 4, ראשון עד רביעי. השק"ם סגור בשישי ובשבת ולא תמיד בבסיס),
+  // אותו מספר כמו במחשבון השחרור. amounts: הכפתורים, ב-₪ ליום.
   // goals: share = איזה חלק מהסכום היומי נשאר בכיס ביום של היעד (1 = הכול, 0.5 = חצי, 0 = רק סופרים).
   // maxGoals: כמה פעמים אפשר לקבוע את היעד שוב. expireDays: אחרי כמה ימים בלי תשובה הכרטיס נעלם.
   practicalAction: {
     enabled: true,
     id: 'small',
     afterLessons: 1,
-    daysPerMonth: 22,
+    daysPerWeek: 4,
     amounts: [10, 20, 30, 50],
     pic: 'money-with-wings',
     eyebrow: 'ועכשיו אצלך',
