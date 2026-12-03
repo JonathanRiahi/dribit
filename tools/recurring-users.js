@@ -90,7 +90,7 @@ function channel(p) {
     else src = 'direct';
   }
   let cls;
-  if (src === 'apple_ads' || /^(cpc|paid|ads?|promo|ppc)$/.test(med)) cls = 'ads';
+  if (src === 'apple_ads' || /^(cpc|paid|ads?|promo|ppc)$/.test(med) || p.paidLp) cls = 'ads';
   else if (['friend_invite', 'group_invite', 'play_store', 'whatsapp'].includes(src) || p.grp) cls = 'friends';
   else if (SOCIAL.includes(src)) cls = 'organic';
   else cls = 'unknown';
@@ -171,13 +171,17 @@ function judge(p, td) {
       countIf(event = 'user_feedback_prompt_dismissed') AS fbNo,
       countIf(event = 'user_feedback_whatsapp_clicked') AS fbWa,
       countIf(event = 'user_feedback_submitted') AS fbSent,
-      countIf(event = 'recurring_user_qualified') AS rq
+      countIf(event = 'recurring_user_qualified') AS rq,
+      argMinIf(${P('landing_id')}, timestamp, ${P('landing_id')} != '' AND ${P('landing_id')} != 'null') AS lpid
     FROM events WHERE ${SINCE} AND ${T}
     GROUP BY person_id HAVING countIf(${OPENC}) > 0
     LIMIT 20000`);
   const K = ['pid', 'd0', 'c', 'ds', 'ms', 'ld', 'lids', 'tools', 'calc', 'sim', 'prac', 'v0', 'st', 'st_any', 'acq', 'fref', 'fin', 'futm', 'fmed', 'fdom',
-    'sf0', 'sa0', 'nt0', 'pf0', 'ia0', 'flink', 'grp', 'remOn', 'remDay', 'remEver', 'pushDays', 'pushClicks', 'partner', 'fbShown', 'fbYes', 'fbNo', 'fbWa', 'fbSent', 'rq'];
+    'sf0', 'sa0', 'nt0', 'pf0', 'ia0', 'flink', 'grp', 'remOn', 'remDay', 'remEver', 'pushDays', 'pushClicks', 'partner', 'fbShown', 'fbYes', 'fbNo', 'fbWa', 'fbSent', 'rq', 'lpid'];
   const people = rows.map((r) => { const o = {}; K.forEach((k, i) => { o[k] = r[i]; }); return o; });
+  // 3.12 fix: a dribit.app visit from a paid TikTok promo (ttclid / utm_) marks landing_view paid=true; the app's first_open
+  // carries that visit's id (landing_id), so such people are "ads", not organic TikTok (24-25.11 promo, 0.41 era)
+  const paidLp = new Set((await hogql(`SELECT DISTINCT toString(distinct_id) FROM events WHERE ${SINCE} AND event = 'landing_view' AND ${P('paid')} = 'true' LIMIT 50000`)).map((r) => String(r[0])));
   for (const p of people) {
     p.il = p.c === 'IL';
     p.ds = (p.ds || []).map(String); p.ms = (p.ms || []).map(String); p.ld = (p.ld || []).map(String);
@@ -185,6 +189,7 @@ function judge(p, td) {
     if (p.calc > 0) p.tools.push('calculator');
     p.flink = !!Number(p.flink); p.grp = !!Number(p.grp); p.remEver = !!Number(p.remEver);
     p.status = s(p.st) || s(p.st_any) || 'none';
+    p.paidLp = !!(s(p.lpid) && paidLp.has(s(p.lpid)));
     const ch = channel(p); p.src = ch.src; p.cls = ch.cls;
     p.days = p.ds.length;
     p.lessons = p.ld.length;
@@ -383,13 +388,18 @@ function judge(p, td) {
       SELECT toString(person_id), groupArray(event) FROM (
         SELECT person_id, event FROM events WHERE ${SINCE} AND toString(person_id) IN (${q}) ORDER BY timestamp LIMIT 100000)
       GROUP BY person_id`);
+    // all events inside 5 seconds, 10 or fewer, nothing tapped: the same 8-event burst the Play test devices left (2.12)
+    const bot = (r) => r.length && Number(r[1]) <= 10 && Number(r[2]) <= 5 && !Number(r[5]) && !(r[4] || []).includes('app_hidden');
     const fe = {}; for (const r of firstEv) fe[r[0]] = (r[1] || []).filter((e) => !/^\$/.test(e)).slice(0, 14).join(' > ');
     print(`7. נכנסו לראשונה מהדפדפן של טיקטוק (n=${tt.length}, מאז 1.10, כל המדינות; שורה לאדם, בלי מזהים)`,
       ['#', 'from', 'IL', 'os', 'ver', 'events', 'secs', 'days', 'lesson started', 'answers', 'lessons done', 'exited lesson', 'errors', 'last error',
-        'tapped open-in-browser', 'auto-escape stayed', 'surfaces', 'status', 'meaningful days'],
+        'tapped open-in-browser', 'auto-escape stayed', 'surfaces', 'status', 'meaningful days', 'paid promo visit', 'viewport h', 'looks automated'],
       tt.map((p, i) => { const r = m[p.pid] || []; return [i + 1, p.d0 >= FROM ? 'new' : 'old', p.il ? 'IL' : p.c, `${s(r[15])} ${s(r[16])}`, s(p.v0), r[1], r[2], r[3],
-        r[5], r[6], r[7], r[8], r[9], s(r[10]).slice(0, 40), r[11], r[12], (r[14] || []).filter(Boolean).join('/'), p.status, p.ms.length]; }),
+        r[5], r[6], r[7], r[8], r[9], s(r[10]).slice(0, 40), r[11], r[12], (r[14] || []).filter(Boolean).join('/'), p.status, p.ms.length,
+        p.paidLp ? 'yes' : '', s(r[18]), bot(r) ? 'yes' : '']; }),
       'secs = שניות בין האירוע הראשון לאחרון. surfaces = כל המשטחים שבהם האדם נראה (browser = עבר לדפדפן עם אותו מזהה).');
+    const ilNew = tt.filter((p) => p.il && p.d0 >= FROM), hum = ilNew.filter((p) => !bot(m[p.pid] || []));
+    console.log(`  ישראל מאז ${FROM}: ${ilNew.length}; נראים אוטומטיים ${ilNew.length - hum.length}; אנשים: ${hum.length}, מהם התחילו שיעור ${hum.filter((p) => Number((m[p.pid] || [])[5]) > 0).length}, הגיעו מקידום ממומן ${hum.filter((p) => p.paidLp).length}.`);
     print('7א. רצף האירועים הראשונים (14 ראשונים, בלי אירועי מערכת)', ['#', 'first events'], tt.map((p, i) => [i + 1, fe[p.pid] || '-']));
   }
 })().catch((e) => { console.error(e.message || e); process.exit(1); });
