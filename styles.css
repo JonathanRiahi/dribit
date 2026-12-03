@@ -2083,6 +2083,108 @@ details.faq p { padding: 0 14px 12px; color: var(--ink-2); font-size: 15px; line
 @keyframes heart-lost { 0% { color: var(--bad); transform: none; } 30% { color: var(--bad); transform: scale(1.35); } 100% { transform: none; } }
 .node-wrap.just-open .node { position: relative; }
 
+/* ---------- 0.51: the decision simulation ("לשרוד עד המשכורת", app.js renderSim) ---------- */
+/* its circle on the path: a rounded square in violet, so it reads as a bonus and not as one more lesson; gold once played.
+   No opacity anywhere on it (0.45.1: opacity over the 3D shadow drew a dark band on iPhone). */
+.node.sim { border-radius: 24px; background: var(--q-violet); color: #fff; box-shadow: 0 7px 0 var(--q-violet-deep); }
+.node.sim:active { box-shadow: 0 1px 0 var(--q-violet-deep); }
+.node.sim.played { background: var(--gold); color: #5A3D00; box-shadow: 0 7px 0 var(--gold-deep); }
+.node.sim.played:active { box-shadow: 0 1px 0 var(--gold-deep); }
+.node.sim svg { width: 34px; height: 34px; }
+.sim-node .node-label { max-width: 132px; color: var(--q-violet-ink); font-weight: 700; }
+.sim-node.played .node-label { color: var(--ink-2); font-weight: 400; }
+.sim-node .chip-new { display: table; margin: 0 auto 4px; background: var(--q-violet); color: #fff; }
+
+/* the account, always on the screen while deciding: the sum, the days left, and the days as a strip that ends in the salary */
+.sim-hud { position: sticky; top: 0; z-index: 4; background: var(--bg); padding-block: 4px 8px; }
+.sim-hud-in {
+  display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 8px 12px;
+  background: var(--surface); border: 2px solid var(--line); border-radius: var(--r-lg);
+  padding: 8px 16px 10px; box-shadow: 0 3px 0 var(--line);
+  transition: border-color .2s, box-shadow .2s, background .2s;
+}
+.sim-hud-in.neg { border-color: var(--bad); box-shadow: 0 3px 0 var(--bad); background: var(--bad-bg); }
+.sh-col { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+.sh-col.end { align-items: flex-end; }
+.sh-l { font-size: 12.5px; font-weight: 700; letter-spacing: .04em; color: var(--ink-3); }
+.sh-n { font-family: var(--font-display); font-weight: 600; font-size: 32px; font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
+.neg .sh-n, .neg .sh-l[data-sim-label] { color: var(--bad-ink); }
+.sh-d { font-family: var(--font-display); font-weight: 600; font-size: 19px; color: var(--brand); white-space: nowrap; padding-bottom: 5px; }
+.sim-days { grid-column: 1 / -1; display: flex; align-items: center; gap: 4px; }
+.sim-days i { flex: 1; height: 8px; border-radius: 999px; background: var(--surface-2); transition: background .3s; }
+.sim-days i.past { background: var(--ink-3); }
+.sim-days i.today { background: var(--brand); }
+.sim-days i.pay { flex: none; width: 22px; height: 22px; display: grid; place-items: center; background: var(--gold); color: #2A1E00; font-style: normal; font-size: 13px; font-weight: 700; line-height: 1; }
+.sim-hud-in.neg .sim-days i:not(.past):not(.today):not(.pay) { background: var(--surface); }
+.sim-hud-in.hit { animation: sim-hit .45s ease; }
+@keyframes sim-hit { 30% { transform: scale(.975); } 60% { transform: scale(1.01); } }
+.sim-float {
+  position: fixed; z-index: 40; pointer-events: none; white-space: nowrap;
+  font-family: var(--font-display); font-weight: 700; font-size: 26px; color: var(--bad);
+  transform: translate(-50%, -50%); animation: sim-float 1.1s ease-out forwards;
+}
+@keyframes sim-float {
+  0% { transform: translate(-50%, -30%) scale(.6); opacity: 0; }
+  20% { transform: translate(-50%, 30%) scale(1.15); opacity: 1; }
+  100% { transform: translate(-50%, 210%) scale(1); opacity: 0; }
+}
+
+.sim-view { --u: var(--q-violet); --u-deep: var(--q-violet-deep); }
+.sim-view .stage { padding-top: 6px; gap: 10px; }
+.sim-view .explain-card { padding: 16px 18px; gap: 8px; }
+.sim-view .explain-card.flat .pic { width: 56px; height: 56px; }
+.sim-view .explain-card.flat .pic img { width: 38px; height: 38px; }
+.sim-intro p { font-size: 17px; line-height: 1.6; }
+.sim-intro .example p { font-size: 15.5px; line-height: 1.5; }
+.sim-view .kicker { color: var(--q-violet-ink); }
+.sim-view .explain-card .pic { background: var(--q-violet-soft); }
+.sim-event h2 { font-size: 22px; }
+.sim-event p { font-size: 16.5px; line-height: 1.55; }
+.sim-opts { gap: 8px; }
+.sim-opts .opt { padding-block: 11px; }
+.sim-gap { display: flex; align-items: center; gap: 8px; background: var(--gold-soft); color: var(--gold-ink); border-radius: var(--r-md); padding: 7px 12px; font-size: 14.5px; font-weight: 700; line-height: 1.4; }
+.sim-gap svg { width: 18px; height: 18px; flex: none; }
+/* a choice: what you do, and what it takes out of the account */
+.sim-opts .so-l { flex: 1; font-weight: 600; }
+.sim-opts .so-c { flex: none; font-family: var(--font-display); font-weight: 600; font-size: 15px; background: var(--surface-2); color: var(--ink-2); border-radius: 999px; padding: 3px 11px; white-space: nowrap; }
+.sim-opts .so-c.free { background: var(--ok-bg); color: var(--ok-ink); }
+.sim-opts .opt.sel { border-color: var(--q-violet); background: var(--q-violet-soft); box-shadow: 0 3px 0 var(--q-violet); }
+.sim-opts .opt.sel .so-c { background: var(--surface); }
+.sim-opts .opt.dim { box-shadow: none; color: var(--ink-3); background: transparent; }
+.sim-opts .opt.dim .so-c { background: transparent; color: var(--ink-3); }
+.sim-hint { margin-top: -2px; }
+.sim-after { gap: 12px; }
+.sim-verdict { display: flex; flex-direction: column; gap: 2px; }
+.sim-verdict h3 { font-size: 21px; }
+.sim-verdict p { font-size: 16px; line-height: 1.5; color: var(--ink); }
+.sim-verdict .sim-left { font-weight: 700; color: var(--ink-2); }
+.sim-after.bad h3, .sim-after.bad .sim-left { color: var(--bad-ink); }
+.sim-view.just .sim-after { animation: foot-up .28s cubic-bezier(.2, .9, .3, 1) backwards; }
+.sim-view.just .opt.sel { animation: hop .5s cubic-bezier(.3, 1.6, .5, 1); }
+
+/* the end: what is left on salary day, then the receipt */
+.sim-hero .pic { width: 92px; height: 92px; border-radius: 50%; display: grid; place-items: center; background: var(--q-violet-soft); animation: pop .45s cubic-bezier(.2, 1.5, .4, 1); }
+.sim-hero .pic img { width: 60px; height: 60px; display: block; }
+.sim-hero .sh-n { font-size: 54px; line-height: 1.1; color: var(--ok-ink); }
+.sim-hero.neg .sh-n { color: var(--bad-ink); }
+.sim-hero h1 { font-size: 26px; color: var(--ink); }
+.sim-hero p { font-size: 16.5px; line-height: 1.55; max-width: 34ch; }
+.sim-receipt { gap: 4px; padding-bottom: 12px; }
+.sim-receipt li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px dashed var(--line); font-size: 15px; }
+.sim-receipt li > span { display: flex; flex-direction: column; color: var(--ink-2); line-height: 1.3; min-width: 0; }
+.sim-receipt li > span b { color: var(--ink); font-weight: 700; }
+.sim-receipt li > span small { font-size: 14px; }
+.sim-receipt li > b { flex: none; font-family: var(--font-display); font-weight: 600; font-size: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sim-receipt li.zero > b { color: var(--ok-ink); }
+.sim-receipt li.sum { border-bottom: 0; border-top: 2px solid var(--line); margin-top: -1px; padding-bottom: 0; font-size: 16.5px; }
+.sim-receipt li.sum > span { color: var(--ink); font-weight: 700; }
+.sim-receipt li.sum > b { font-size: 21px; color: var(--ok-ink); }
+.sim-receipt li.sum.neg > b { color: var(--bad-ink); }
+.sim-insight { border-inline-start-color: var(--q-violet); gap: 6px; }
+.sim-more { display: flex; justify-content: center; gap: 8px; }
+.sim-more .btn { width: auto; flex: 1; }
+@media (prefers-reduced-motion: reduce) { .sim-hud-in.hit, .sim-float, .sim-hero .pic { animation: none; } }
+
 /* ---------- 0.50: the personal step at the end of lesson 1 (config.practicalAction) ---------- */
 .pa-wrap { min-height: 100%; display: flex; flex-direction: column; gap: 16px; padding-block: 18px calc(24px + env(safe-area-inset-bottom, 0px)); }
 .pa-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }

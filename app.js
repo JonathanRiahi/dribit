@@ -103,6 +103,8 @@
     sk_diamond: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 4h8l4.5 5L12 20.5 3.5 9z"/><path d="M3.5 9h17M8 4l1.8 5L12 20.5 14.2 9 16 4" fill="none" stroke="rgba(0,0,0,.28)" stroke-width="1.2" stroke-linejoin="round"/><path d="M19.5 1.5l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6z"/></svg>',
     users: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="8" r="3.6"/><path d="M2 20c.6-3.8 3.4-6 7-6s6.4 2.2 7 6z"/><circle cx="17" cy="9" r="2.8" opacity=".7"/><path d="M15.6 14.2c3.3-.4 5.8 1.6 6.4 5.3h-4.4c-.3-2-1-3.8-2-5.3z" opacity=".7"/></svg>',
   };
+  // 0.51: the decision simulation's circle on the path
+  ICON.wallet = '<svg viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M6 3h11a2 2 0 012 2v1H6a1 1 0 000 2h13a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V6a3 3 0 013-3zm10.5 9.4a1.6 1.6 0 100 3.2 1.6 1.6 0 000-3.2z"/></svg>';
   var SKIN_ICON = { forest: ICON.sk_forest, sea: ICON.sk_sea, sunset: ICON.sk_sunset, galaxy: ICON.sk_galaxy, raspberry: ICON.sk_raspberry, neon: ICON.sk_neon, gold: ICON.sk_gold, bronze: ICON.sk_bronze, diamond: ICON.sk_diamond };
 
   // ---------- Utils ----------
@@ -234,6 +236,8 @@
       // ones already rewarded (seen), my groups as last seen, a friend's code (from) or group (group) from a link waiting
       // for lesson 1, and all = every lesson open (3 friends). Travels in transfer codes.
       social: cleanSocial({}),
+      // 0.51 the decision simulation (config.simulation): counters only. The sums on its screens are the story's, never the person's.
+      sim: cleanSim(null),
       // 0.50 where this person came from (acquisition_source on every event): { s: the source, d: a detail, day, back:
       // true when it was worked out later for someone from before 0.50 }. Travels in transfer codes (the same person).
       acq: null,
@@ -342,6 +346,7 @@
     s.tools = cleanTools(s.tools);
     s.skins = cleanSkins(s.skins);
     s.social = cleanSocial(s.social);
+    s.sim = cleanSim(s.sim);
     s.checks = isRec(s.checks) ? { start: isDayKey(s.checks.start) ? s.checks.start : null,
       done: cleanMap(s.checks.done, function (v) { return isDayKey(v) ? v : null; }) } : { start: null, done: {} };
     var en = isRec(s.energy) ? s.energy : {}, enCap = EN.max > 0 ? Math.floor(EN.max) : 5;
@@ -1187,6 +1192,7 @@
     if (!HOME_FIRST && (!S.onboarded || !(DATA && doneCount()))) return 'start';
     if (view === 'lesson' && session) return session.mode; // lesson, practice or repair
     if (view === 'done' && session) return session.pa ? 'practical_action' : 'done_' + session.mode;
+    if (view === 'sim' && sim) return sim.end ? 'sim_done' : 'sim';
     if (DATA && doneCount() && !S.status) return 'status_pick';
     return view;
   }
@@ -1563,8 +1569,10 @@
     var v = st.view || 'home';
     if (v === 'notes' && !(notesId && BY_ID[notesId])) v = 'home';
     if ((v === 'lesson' || v === 'done') && !session) v = 'home';
+    if (v === 'sim' && !sim) v = 'home';
     if (v === view) return; // only a sheet was closed
     if (view === 'lesson' && session) leaveSession('back');
+    if (view === 'sim') simLeave('back');
     if (view === 'done') session = null;
     viewIn = true;
     view = v;
@@ -1578,7 +1586,7 @@
     view = v;
     closeSheet(true);
     if (v === 'home') { topIsSheet = false; histBack(histDepth); } else histEnter({ view: v });
-    if (pendingReload && !pushBusy && v !== 'lesson' && v !== 'done') { reloadForUpdate(); return; }
+    if (pendingReload && !pushBusy && v !== 'lesson' && v !== 'done' && v !== 'sim') { reloadForUpdate(); return; }
     render();
     if (v !== 'home') window.scrollTo(0, 0); else maybeAsk();
   }
@@ -1600,6 +1608,7 @@
     if (tour && TOUR_IDS.indexOf(view) < 0) tourEnd('left');
     if (S.onboarded && view === 'lesson' && session) { root.innerHTML = renderPlayer(); afterPlayerRender(); return; }
     if (S.onboarded && view === 'done' && session) { root.innerHTML = renderDone(); return; }
+    if (view === 'sim' && sim) { root.innerHTML = renderSim(); afterSimRender(); return; }
     // 0.22: before the first finished lesson, one screen with one button; then the status question, once.
     // 0.29: by default that first screen is home itself (HOME_FIRST), and the status question still waits for lesson 1
     var fresh = !doneCount();
@@ -1811,7 +1820,7 @@
       '<span class="rank-txt"><b>' + esc(levelLabel(r)) + '</b><span>' + nextLevelLine(r) + '</span></span>' +
       '<span class="bar gold"><i style="width:' + fillPct(r.pct) + '%"></i></span>' +
       (nsk ? '<i class="pr-skin" data-skin="' + nsk.id + '" aria-hidden="true"></i>' : '') + '</button>';
-    var st = currentStreak(), today = todayXp();
+    var st = currentStreak(), today = todayXp(), slot = simSlot();
     if (cur && st > 0 && today === 0) {
       var tx = streakTimes(streakIfLearnToday());
       // 0.23: with an empty battery a lesson can't start today, but practice keeps the streak too, so say that
@@ -1838,6 +1847,7 @@
       u.vis.forEach(function (l, i) {
         var state = isDone(l.id) ? 'done' : (cur && cur.id === l.id ? 'current' : allOpen() || JUMP === l.id ? 'open' : 'locked');
         var dx = Math.round(Math.sin(i * 1.1) * 70);
+        if (slot && slot.before && slot.id === l.id) html += simNode(i - 0.5);
         var icon = state === 'done' ? ICON.check : state === 'current' ? ICON.star : state === 'open' ? ICON.play : ICON.lock;
         var tip = S.inProgress && S.inProgress.lessonId === l.id ? 'להמשיך' : !enCanStart() ? batteryIcon(0, enMax()) + enTimer('next') : doneCount() ? 'המשך כאן' : 'מתחילים';
         var jm = mapAnim(l, state);
@@ -1845,6 +1855,7 @@
           (state === 'current' ? '<div class="start-tip' + (tip.indexOf('etimer') >= 0 ? ' wait' : '') + '">' + tip + '</div>' : '') +
           '<button class="node ' + state + '" data-act="preview" data-id="' + esc(l.id) + '" aria-label="' + esc(l.title) + '">' + icon + '</button>' +
           '<div class="node-label">' + esc(l.title) + '</div></div>';
+        if (slot && !slot.before && slot.id === l.id) html += simNode(i + 0.5);
       });
       var unitDone = done === u.vis.length;
       html += '<div class="unit-end' + (unitDone ? ' won' : '') + '">' + ICON.trophy + '<span>' + (unitDone ? 'סיימת את היחידה' : 'סוף יחידה ' + u.n) + '</span></div>';
@@ -4178,6 +4189,258 @@
       (lesson ? 'ההתקדמות נשמרת. בפעם הבאה ממשיכים מאותו מסך.' : session.mode === 'repair' || session.mode === 'skip' ? 'המבחן לא יישמר, ואפשר להתחיל אותו שוב.' : 'התרגול הזה לא יישמר.') + '</p>' +
       '<div class="row"><button class="btn" data-act="close-sheet">להמשיך ללמוד</button>' +
       '<button class="btn ghost" data-act="quit-confirm">לצאת</button></div>');
+  }
+
+  // ---------- 0.51: the decision simulation ("לשרוד עד המשכורת") ----------
+  // Jonathan's analysis doc (2.12, section 10): one small simulation, to test whether decisions hold people better than
+  // quiz questions. The story lives in config.simulation. It is a view of its own ('sim') with its own state (`sim`), never
+  // a lesson session: no battery, nothing saved mid-way, no lesson locked behind it. S.sim holds counters only.
+  // Where it shows: a bonus circle on the path. Until it was played once the circle sits right before the next lesson
+  // (for a new person: right after the first lesson), so it is always on the screen the path opens on; after that it
+  // stays after the first lesson of the first unit, for another go.
+  // Events: simulation_offered (once per person), simulation_started, simulation_choice, simulation_completed,
+  // simulation_exited, simulation_rated, simulation_next. Choice ids and the story's sums only, nothing personal.
+  var SIM = (function () {
+    var c = CFG.simulation;
+    return c && c.enabled !== false && Array.isArray(c.events) && c.events.length && c.start > 0 && c.days > 0 && c.daily >= 0 ? c : null;
+  })();
+  var sim = null, simAnim = 0;
+  function cleanSim(x) {
+    x = isRec(x) ? x : {};
+    return { plays: Math.floor(num0(x.plays)), done: Math.floor(num0(x.done)), last: typeof x.last === 'number' && isFinite(x.last) ? Math.round(x.last) : null,
+      paid: x.paid === true, rated: okWord(x.rated) ? x.rated : null, offered: x.offered === true };
+  }
+  // "250 ₪" in the Hebrew order (like the lesson texts); a minus stays glued to its number
+  function nis(n) { n = Math.round(n); return ltr((n < 0 ? '\u2212' : '') + fmt(Math.abs(n))) + '\u00A0₪'; }
+  function simDays(n) { return n === 1 ? 'יום אחד' : n === 2 ? 'יומיים' : n + ' ימים'; }
+  function simForDays(n) { return n === 1 ? 'ליום אחד' : n === 2 ? 'ליומיים' : 'ל-' + n + ' ימים'; }
+  // days that already went by when this step is on the screen (-1 = the opening card, events.length = the end)
+  function simPassed(step) { return step < 0 ? 0 : step >= SIM.events.length ? SIM.days : Math.max(0, Math.min(SIM.days, SIM.events[step].day - 1)); }
+  function simSlot() {
+    if (!SIM || !UNITS.length || !UNITS[0].vis.length) return null;
+    var cur = currentLesson();
+    if (!S.sim.done && cur && doneCount()) return { id: cur.id, before: true };
+    return { id: UNITS[0].vis[0].id, before: false };
+  }
+  function simNode(i) {
+    var played = S.sim.done > 0;
+    if (!S.sim.offered) {
+      S.sim.offered = true; save();
+      track('simulation_offered', { sim_id: SIM.id, where: 'path', lessons_done: doneCount() });
+    }
+    return '<div class="node-wrap sim-node' + (played ? ' played' : '') + '" style="--dx:' + Math.round(Math.sin(i * 1.1) * 70) + 'px">' +
+      '<button class="node sim' + (played ? ' played' : '') + '" data-act="sim-preview" data-from="path" aria-label="אתגר: ' + esc(SIM.title) + '">' + ICON.wallet + '</button>' +
+      '<div class="node-label">' + (played ? '' : '<i class="chip-new">חדש</i>') + 'אתגר: ' + esc(SIM.title) + '</div></div>';
+  }
+  function simSheet(from) {
+    if (!SIM) return;
+    var played = S.sim.done > 0, last = S.sim.last;
+    openSheet('<div class="eyebrow">אתגר · בונוס</div><h3>' + esc(SIM.title) + '</h3><p class="lead">' + esc(SIM.what) + '</p>' +
+      '<div class="chips"><span class="chip">' + ICON.clock + 'כ-2 דקות</span><span class="chip">' + SIM.events.length + ' החלטות</span>' +
+      // like the lesson card: before the first finished lesson, no talk of points
+      (doneCount() && !S.sim.paid && SIM.points > 0 ? '<span class="chip pts">' + ICON.coin + Math.floor(SIM.points) + ' נקודות</span>' : '') +
+      (played && last != null ? '<span class="chip ok">' + ICON.check + 'בפעם הקודמת: ' + (last < 0 ? 'מינוס ' + nis(-last) : 'נשארו ' + nis(last)) + '</span>' : '') + '</div>' +
+      '<button class="btn' + (played ? ' gold' : '') + '" data-act="sim-start" data-from="' + esc(from) + '">' + (played ? 'לשחק שוב' : 'להתחיל') + '</button>', 'tall');
+  }
+  function simStart(from) {
+    if (!SIM) return;
+    var again = S.sim.plays > 0;
+    S.sim.plays++; save();
+    sim = { step: -1, bal: SIM.start, hud: SIM.start, picks: [], picked: null, gap: 0, from: from || null, replay: again, t0: Date.now(), at: Date.now(), shown: null, barW: null, just: false, end: null };
+    track('simulation_started', { sim_id: SIM.id, from: sim.from, replay: again, plays: S.sim.plays, lessons_done: doneCount(), $set_once: { first_simulation_day: dayKey() } });
+    setView('sim');
+  }
+  function simSec() { return Math.round((Date.now() - sim.t0) / 1000); }
+  // leaving before the end counts as an exit; after the end it only clears the state
+  function simLeave(reason) {
+    if (!sim) return;
+    if (!sim.end) track('simulation_exited', { sim_id: SIM.id, step: sim.step + 1, step_count: SIM.events.length, reason: reason, sec: simSec(), picked: !!sim.picked, replay: sim.replay });
+    simAnim++;
+    sim = null;
+  }
+  function simQuitSheet() {
+    openSheet('<h3>לצאת מהאתגר?</h3><p class="lead">ההחלטות לא נשמרות, ואפשר להתחיל אותו שוב מתי שרוצים.</p>' +
+      '<div class="row"><button class="btn" data-act="close-sheet">להמשיך</button><button class="btn ghost" data-act="sim-quit-confirm">לצאת</button></div>');
+  }
+  function simPick(oid) {
+    var ev = sim && !sim.end && SIM.events[sim.step];
+    if (!ev || sim.picked) return;
+    var o = ev.options.filter(function (x) { return x.id === oid; })[0];
+    if (!o) return;
+    var cost = Math.max(0, Math.round(+o.cost || 0));
+    sim.picked = o;
+    sim.bal -= cost;
+    sim.picks.push({ ev: ev, o: o, cost: cost });
+    sim.just = true;
+    track('simulation_choice', { sim_id: SIM.id, step: sim.step + 1, event_id: ev.id, choice_id: o.id, cost: cost, balance_after: sim.bal,
+      sec: Math.round((Date.now() - sim.at) / 1000), replay: sim.replay });
+    if (cost) { sfx.coin(); buzz(18, 'light'); } else sfx.pair();
+    render();
+  }
+  function simNext() {
+    if (!sim || sim.end || (sim.step >= 0 && !sim.picked)) return;
+    var was = simPassed(sim.step);
+    sim.step++;
+    sim.gap = simPassed(sim.step) - was; // the days between two decisions take their small daily spending
+    sim.bal -= sim.gap * SIM.daily;
+    sim.picked = null;
+    sim.at = Date.now();
+    sfx.tap();
+    if (sim.step >= SIM.events.length) { simFinish(); return; }
+    render();
+    window.scrollTo(0, 0);
+  }
+  function simFinish() {
+    var ends = Array.isArray(SIM.endings) && SIM.endings.length ? SIM.endings : [{ id: 'end', min: -Infinity, title: 'יום המשכורת הגיע', text: '' }];
+    var end = ends.filter(function (e) { return sim.bal >= e.min; })[0] || ends[ends.length - 1];
+    var first = !S.sim.done, before = levelIndex(S.xp), grant = null, pts = 0, spent = 0;
+    S.sim.done++; S.sim.last = sim.bal;
+    // points once, and only for someone who already met points in a lesson (a new person's first screens stay about the lesson)
+    if (!S.sim.paid && doneCount() && SIM.points > 0) { pts = Math.floor(SIM.points); S.sim.paid = true; grant = awardXp(pts); }
+    save();
+    sim.end = { e: end, pts: pts, first: first };
+    var props = { sim_id: SIM.id, outcome: end.id, end_balance: sim.bal, sec: simSec(), replay: sim.replay, first_time: first, points: pts, from: sim.from,
+      lessons_done: doneCount(), choices: sim.picks.map(function (p) { return p.ev.id + ':' + p.o.id; }).join(','),
+      $set: { simulation_done: S.sim.done, simulation_outcome: end.id } };
+    sim.picks.forEach(function (p) { spent += p.cost; props['choice_' + p.ev.id] = p.o.id; });
+    props.spent = spent;
+    track('simulation_completed', props);
+    viewIn = true;
+    render();
+    window.scrollTo(0, 0);
+    if (pts && levelIndex(S.xp) > before) {
+      toolsUnlocked(toolsCrossed(before, levelIndex(S.xp)), 'level_up'); skinsLevelUp(before, levelIndex(S.xp)); save();
+      track('level_up', levelUpProps(grant, before));
+      levelUpSheet(grant, before); return;
+    }
+    if (sim.bal >= 0) { sfx.done(); confetti(); }
+  }
+  function simRate(v) {
+    if (!sim || !sim.end || !okWord(v) || S.sim.rated) return;
+    S.sim.rated = v; save();
+    sim.ratedNow = true;
+    sfx.tap();
+    track('simulation_rated', { sim_id: SIM.id, v: v, outcome: sim.end.e.id, replay: sim.replay, lessons_done: doneCount() });
+    render();
+  }
+  function simTop() {
+    var n = SIM.events.length, frac = Math.max(0, sim.step + (sim.picked ? 1 : 0)) / n, pct = Math.round(frac * 100);
+    return '<div class="player-top gutter"><button class="icon-btn" data-act="sim-quit" aria-label="יציאה">' + ICON.x + '</button>' +
+      '<div class="progress" role="progressbar" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100"><i data-w="' + fillPct(frac) + '" style="width:' +
+      (sim.barW != null ? sim.barW : fillPct(frac)) + '%"></i></div><div class="combo"></div></div>';
+  }
+  // the account: what is in it now, how long until the salary, and the days as a strip (the last mark is the salary)
+  function simHud() {
+    var passed = simPassed(sim.step), left = SIM.days - passed, neg = sim.hud < 0, dots = '';
+    for (var d = 1; d <= SIM.days; d++) dots += '<i class="' + (d <= passed ? 'past' : d === passed + 1 && sim.step >= 0 ? 'today' : '') + '"></i>';
+    return '<div class="sim-hud gutter"><div class="sim-hud-in' + (neg ? ' neg' : '') + '" data-sim-box>' +
+      '<div class="sh-col"><span class="sh-l" data-sim-label>' + (neg ? 'בחשבון · מינוס' : 'בחשבון') + '</span><b class="sh-n" data-sim-bal>' + nis(sim.hud) + '</b></div>' +
+      '<div class="sh-col end"><span class="sh-l">עד המשכורת</span><b class="sh-d">' + simDays(left) + '</b></div>' +
+      '<div class="sim-days" aria-hidden="true">' + dots + '<i class="pay">₪</i></div></div></div>';
+  }
+  function renderSim() {
+    if (sim.end) return simDone();
+    var n = SIM.events.length, enter = sim.shown === sim.step ? '' : ' in-l', body, foot = '';
+    if (sim.step < 0) {
+      body = '<div class="kicker">אתגר · אין תשובות נכונות</div>' +
+        '<article class="explain-card has-pic flat sim-intro">' + picHtml({ pic: SIM.pic || 'money-with-wings' }) + '<h2>' + esc(SIM.title) + '</h2><p>' + esc(SIM.intro || SIM.what || '') + '</p>' +
+        (SIM.daily > 0 ? '<div class="example"><span class="eyebrow">חשוב לדעת</span><p>בכל יום יורדים מהחשבון בערך ' + nis(SIM.daily) + ' על ' + esc(SIM.dailyLabel || 'דברים קטנים') + '. זה קורה לבד, גם בימים שבין החלטה להחלטה.</p></div>' : '') +
+        '</article>';
+      foot = '<div class="player-foot gutter"><button class="btn" data-act="sim-next">מתחילים</button></div>';
+    } else {
+      var ev = SIM.events[sim.step], o = sim.picked;
+      body = (sim.gap > 0 ? '<p class="sim-gap">' + ICON.clock + '<span>עברו ' + simDays(sim.gap) + '. כל יום ' + nis(SIM.daily) + ' על ' + esc(SIM.dailyShort || 'דברים קטנים') + ', ביחד ' + nis(sim.gap * SIM.daily) + '.</span></p>' : '') +
+        '<div class="kicker">יום ' + ev.day + ' · החלטה ' + (sim.step + 1) + ' מתוך ' + n + '</div>' +
+        '<article class="explain-card has-pic flat sim-event">' + picHtml(ev) + '<h2>' + esc(ev.title) + '</h2><p>' + esc(ev.text) + '</p></article>' +
+        '<div class="options sim-opts">' + ev.options.map(function (x, i) {
+          return '<button class="opt' + (o ? (o === x ? ' sel' : ' dim') : '') + '" style="--i:' + i + '" data-act="sim-pick" data-id="' + esc(x.id) + '"' + (o ? ' disabled' : '') + '>' +
+            '<span class="so-l">' + esc(x.label) + '</span><span class="so-c' + (x.cost > 0 ? '' : ' free') + '">' + nis(x.cost || 0) + '</span></button>';
+        }).join('') + '</div>' +
+        (o || sim.step ? '' : '<p class="fine center sim-hint">בוחרים פעם אחת. כמו בחיים, אין ביטול.</p>');
+      if (o) {
+        var left = SIM.days - simPassed(sim.step), neg = sim.bal < 0, cost = sim.picks[sim.picks.length - 1].cost, per = Math.floor(sim.bal / left);
+        var line = neg ? 'החשבון במינוס: ' + nis(-sim.bal) + ' חוב לבנק.'
+          : 'נשארו ' + nis(sim.bal) + ' ' + simForDays(left) + ', ' + nis(per) + ' ליום.' + (per < SIM.daily ? ' זה פחות מ-' + nis(SIM.daily) + ' שיוצאים ביום.' : '');
+        foot = '<div class="player-foot gutter sim-after' + (neg ? ' bad' : '') + '"><div class="sim-verdict"><h3>' + (cost ? 'ירדו ' + nis(cost) : 'לא ירד שקל') + '</h3>' +
+          '<p>' + esc(o.after || '') + '</p><p class="sim-left">' + line + '</p></div>' +
+          '<button class="btn' + (neg ? ' bad' : '') + '" data-act="sim-next">' + (sim.step + 1 === n ? 'לראות איך זה נגמר' : 'המשך ליום ' + SIM.events[sim.step + 1].day) + '</button></div>';
+      }
+    }
+    return '<div class="player sim-view' + (sim.just ? ' just' : '') + '">' + simTop() + simHud() +
+      '<div class="stage gutter' + enter + '">' + body + legalLine(true) + '</div>' + foot + '</div>';
+  }
+  // the end: what is left on salary day, where the money went, and what to take from it
+  function simDone() {
+    var e = sim.end.e, neg = sim.bal < 0, spent = 0, top = null, daily = SIM.days * SIM.daily, fresh = !doneCount() && !!currentLesson();
+    sim.picks.forEach(function (p) { spent += p.cost; if (p.cost > 0 && (!top || p.cost > top.cost)) top = p; });
+    var fill = function (t) { return esc(t || '').replace('{bal}', nis(sim.bal)).replace('{abs}', nis(Math.abs(sim.bal))); };
+    var rows = '<li><span>בחשבון בהתחלה</span><b>' + nis(SIM.start) + '</b></li>' +
+      sim.picks.map(function (p) {
+        return '<li' + (p.cost ? '' : ' class="zero"') + '><span><b>' + esc(p.ev.title) + '</b><small>' + esc(p.o.label) + '</small></span><b>' + nis(-p.cost) + '</b></li>';
+      }).join('') +
+      (daily > 0 ? '<li><span><b>הוצאות קטנות</b><small>' + SIM.days + ' ימים, ' + nis(SIM.daily) + ' ביום</small></span><b>' + nis(-daily) + '</b></li>' : '') +
+      '<li class="sum' + (neg ? ' neg' : '') + '"><span>' + (neg ? 'מינוס ביום המשכורת' : 'נשאר ביום המשכורת') + '</span><b>' + nis(sim.bal) + '</b></li>';
+    var insight = daily > 0 ? '<p><b>' + nis(SIM.daily) + ' ביום נשמע כמו כלום.</b> ב-' + SIM.days + ' ימים זה ' + nis(daily) +
+      (!top ? ', וזה כל מה שירד לך מהחשבון.' : top.cost < daily ? ', יותר מכל קנייה אחת שעשית בדרך.' : '.') + '</p>' : '';
+    if (spent > 0) insight += '<p>בלי אף קנייה היו נשארים ' + nis(SIM.start - daily) + '. ההחלטות שלך עלו ' + nis(spent) + '.</p>';
+    var rate = sim.ratedNow ? '<div class="rate done">' + ICON.check + '<span>תודה! זה עוזר לנו להחליט מה לבנות.</span></div>'
+      : S.sim.rated ? '' : '<div class="rate"><b>רוצה עוד אתגרים כאלה?</b><div class="rate-btns">' +
+        '<button class="chip-btn" data-act="sim-rate" data-v="more">כן, עוד כאלה</button>' +
+        '<button class="chip-btn" data-act="sim-rate" data-v="less">פחות בשבילי</button></div></div>';
+    return '<div class="done-wrap gutter sim-done">' +
+      '<div class="done-hero sim-hero' + (neg ? ' neg' : '') + '" data-sim-box>' + picHtml(e) +
+        '<div class="eyebrow">יום המשכורת הגיע</div><b class="sh-n" data-sim-bal>' + nis(sim.hud) + '</b>' +
+        '<h1>' + esc(e.title) + '</h1><p>' + fill(e.text) + '</p>' +
+        (sim.end.pts ? '<span class="chip pts">' + ICON.coin + plus(sim.end.pts) + ' נקודות</span>' : '') + '</div>' +
+      '<div class="card sim-receipt"><div class="eyebrow">לאן הלך הכסף</div><ul>' + rows + '</ul></div>' +
+      (insight ? '<div class="example sim-insight"><span class="eyebrow">מה רואים מזה</span>' + insight + '</div>' : '') +
+      rate + legalLine(true) + '<div class="spacer"></div>' +
+      '<div class="done-foot">' + (fresh
+        ? '<button class="btn" data-act="sim-lesson">להתחיל את השיעור הראשון</button>' +
+          '<div class="row sim-more"><button class="btn text" data-act="sim-start" data-from="again">לנסות שוב</button><button class="btn text" data-act="sim-home">חזרה למסלול</button></div>'
+        : '<button class="btn" data-act="sim-home">המשך</button>' +
+          '<button class="btn text" data-act="sim-start" data-from="again">לנסות שוב עם החלטות אחרות</button>') +
+      '</div></div>';
+  }
+  function afterSimRender() {
+    var bar = root.querySelector('.player-top .progress > i');
+    if (bar) {
+      var w = bar.getAttribute('data-w');
+      if (String(sim.barW) !== w) { void bar.offsetWidth; bar.style.width = w + '%'; }
+      sim.barW = +w;
+    }
+    sim.shown = sim.step;
+    // right after a choice the page goes to its end, so the chosen answer sits just above what it did (the account stays on top)
+    if (sim.just) { try { window.scrollTo({ top: document.documentElement.scrollHeight, behavior: reducedMotion() ? 'auto' : 'smooth' }); } catch (e) { window.scrollTo(0, document.documentElement.scrollHeight); } }
+    sim.just = false;
+    var el = root.querySelector('[data-sim-bal]');
+    if (el && sim.hud !== sim.bal) { var from = sim.hud; sim.hud = sim.bal; simCount(el, from, sim.bal); }
+  }
+  // the balance runs down to its new value, and the sum that left drops out of it
+  function simCount(el, from, to) {
+    var box = el.closest('[data-sim-box]'), label = box && box.querySelector('[data-sim-label]'), id = ++simAnim;
+    function paint(v) {
+      el.innerHTML = nis(v);
+      if (box) box.classList.toggle('neg', v < 0);
+      if (label) label.textContent = v < 0 ? 'בחשבון · מינוס' : 'בחשבון';
+    }
+    if (reducedMotion()) { paint(to); return; }
+    if (to < from) {
+      var c = center(el), f = document.createElement('div');
+      f.className = 'sim-float';
+      f.innerHTML = nis(to - from);
+      f.style.left = c.x + 'px'; f.style.top = c.y + 'px';
+      document.body.appendChild(f);
+      setTimeout(function () { f.remove(); }, 1200);
+      if (box) { box.classList.remove('hit'); void box.offsetWidth; box.classList.add('hit'); }
+    }
+    var t0 = performance.now(), dur = 700;
+    (function frame(t) {
+      if (id !== simAnim || !document.body.contains(el)) return;
+      var p = Math.min(1, Math.max(0, (t - t0) / dur));
+      paint(Math.round(from + (to - from) * (1 - Math.pow(1 - p, 3))));
+      if (p < 1) requestAnimationFrame(frame);
+    })(t0);
   }
 
   // ---------- Practice ----------
@@ -7268,6 +7531,31 @@
       case 'peek': peekSheet(); break;
       case 'term': termSheet(+el.getAttribute('data-i')); break;
       case 'quit': quitSheet(); break;
+      // 0.51: the decision simulation
+      case 'sim-preview': sfx.tap(); simSheet(el.getAttribute('data-from') || 'path'); break;
+      case 'sim-start':
+        sfx.tap();
+        if (sim && sim.end) track('simulation_next', { sim_id: SIM.id, to: 'again', outcome: sim.end.e.id });
+        simStart(el.getAttribute('data-from') || 'path');
+        break;
+      case 'sim-pick': simPick(id); break;
+      case 'sim-next': simNext(); break;
+      case 'sim-quit': if (!sim || sim.step < 0) { simLeave('quit'); setView('home'); } else simQuitSheet(); break;
+      case 'sim-quit-confirm': simLeave('quit'); setView('home'); break;
+      case 'sim-rate': simRate(el.getAttribute('data-v')); break;
+      case 'sim-home':
+        if (sim && sim.end) track('simulation_next', { sim_id: SIM.id, to: 'home', outcome: sim.end.e.id });
+        simLeave('home'); setView('home');
+        break;
+      case 'sim-lesson': {
+        var simL = currentLesson();
+        if (sim && sim.end) track('simulation_next', { sim_id: SIM.id, to: 'lesson', outcome: sim.end.e.id, lesson_id: simL ? simL.id : null });
+        simLeave('lesson');
+        if (!simL || !enCanStart()) { setView('home'); break; }
+        startFrom = 'simulation'; startLesson(simL.id); startFrom = null;
+        if (view !== 'lesson') setView('home');
+        break;
+      }
       case 'quit-confirm':
         leaveSession('quit');
         setView('home');
@@ -7729,6 +8017,7 @@
     if (away >= limit && inApp() && (view !== 'home' || sheetOpen)) {
       if (view === 'lesson' && session) leaveSession('away');
       else if (view === 'done') session = null;
+      else if (view === 'sim') simLeave('away');
       setView('home');
     }
     else if (view === 'lesson' && session) clockStart();
