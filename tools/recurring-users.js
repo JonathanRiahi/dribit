@@ -362,4 +362,34 @@ function judge(p, td) {
     const r = (a, b) => (b ? Math.round((100 * a) / b) : '-');
     return [k, e1.length, n1.length, r(n1.length, e1.length), e7.length, n7.length, r(n7.length, e7.length), nw.length, r(nw.length, e7.length)];
   }));
+
+  // ---------- 7. people whose first open was inside TikTok's built-in browser: what did they actually get to? ----------
+  // (3.12, his question: 13 such people since 19.11 and none did a meaningful action. Technical problem or just low intent?)
+  const tt = people.filter((p) => p.surf === 'in_app_browser' && /tiktok/i.test(s(p.ia0) || s(p.fin))).sort((a, b) => (a.d0 < b.d0 ? -1 : 1));
+  if (tt.length) {
+    const q = tt.map((p) => `'${p.pid}'`).join(', ');
+    const d = await hogql(`
+      SELECT toString(person_id), count(), dateDiff('second', min(timestamp), max(timestamp)),
+        uniqExact(${DAY}), groupUniqArray(event),
+        countIf(event = 'lesson_started'), countIf(event = 'question_answered'), countIf(event = 'lesson_completed'),
+        countIf(event IN ('lesson_exited', 'lesson_abandoned')), countIf(event = 'app_error'),
+        argMaxIf(${P('message')}, timestamp, event = 'app_error'),
+        countIf(event = 'inapp_open_tapped'), countIf(event = 'inapp_auto_stayed'), countIf(event = 'inapp_prompt_shown'),
+        groupUniqArray(${P('surface')}), any(${P('$os')}), any(${P('$os_version')}), any(${P('$browser')}), any(toString(properties.$viewport_height)),
+        groupUniqArrayIf(${P('in_app')}, ${P('in_app')} != '')
+      FROM events WHERE ${SINCE} AND toString(person_id) IN (${q}) GROUP BY person_id LIMIT 1000`);
+    const m = {}; for (const r of d) m[r[0]] = r;
+    const firstEv = await hogql(`
+      SELECT toString(person_id), groupArray(event) FROM (
+        SELECT person_id, event FROM events WHERE ${SINCE} AND toString(person_id) IN (${q}) ORDER BY timestamp LIMIT 100000)
+      GROUP BY person_id`);
+    const fe = {}; for (const r of firstEv) fe[r[0]] = (r[1] || []).filter((e) => !/^\$/.test(e)).slice(0, 14).join(' > ');
+    print(`7. נכנסו לראשונה מהדפדפן של טיקטוק (n=${tt.length}, מאז 1.10, כל המדינות; שורה לאדם, בלי מזהים)`,
+      ['#', 'from', 'IL', 'os', 'ver', 'events', 'secs', 'days', 'lesson started', 'answers', 'lessons done', 'exited lesson', 'errors', 'last error',
+        'tapped open-in-browser', 'auto-escape stayed', 'surfaces', 'status', 'meaningful days'],
+      tt.map((p, i) => { const r = m[p.pid] || []; return [i + 1, p.d0 >= FROM ? 'new' : 'old', p.il ? 'IL' : p.c, `${s(r[15])} ${s(r[16])}`, s(p.v0), r[1], r[2], r[3],
+        r[5], r[6], r[7], r[8], r[9], s(r[10]).slice(0, 40), r[11], r[12], (r[14] || []).filter(Boolean).join('/'), p.status, p.ms.length]; }),
+      'secs = שניות בין האירוע הראשון לאחרון. surfaces = כל המשטחים שבהם האדם נראה (browser = עבר לדפדפן עם אותו מזהה).');
+    print('7א. רצף האירועים הראשונים (14 ראשונים, בלי אירועי מערכת)', ['#', 'first events'], tt.map((p, i) => [i + 1, fe[p.pid] || '-']));
+  }
 })().catch((e) => { console.error(e.message || e); process.exit(1); });
