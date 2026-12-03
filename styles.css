@@ -1293,6 +1293,32 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adj
 .left-next p b { color: var(--ink); }
 .left-next .btn svg { width: 18px; height: 18px; }
 .tool.redraw .left-sum, .tool.redraw .left-bar i { animation: none; }
+/* the enlistment month and year: the phone's own wheels, in boxes like the typed sums */
+.left-date { display: grid; grid-template-columns: 1.3fr 1fr; gap: 8px; }
+.left-sel { position: relative; display: block; }
+.left-sel select { width: 100%; -webkit-appearance: none; appearance: none; font: inherit; font-size: 17px; font-weight: 700; color: var(--ink); background: var(--surface); border: 2px solid var(--line); border-radius: var(--r-sm); padding: 12px 14px; padding-inline-end: 36px; box-shadow: 0 3px 0 var(--line); cursor: pointer; }
+.left-sel select:focus { outline: none; border-color: var(--t); box-shadow: 0 0 0 3px var(--t-soft); }
+.left-sel select:invalid { color: var(--ink-3); font-weight: 600; }
+.left-sel svg { position: absolute; inset-inline-end: 12px; top: 50%; width: 16px; height: 16px; margin-top: -8px; transform: rotate(-90deg); color: var(--ink-3); pointer-events: none; }
+.tool .seg button[aria-pressed="true"] { border-color: var(--t); background: var(--t-soft); color: var(--t-ink); }
+.tool .seg button[aria-pressed="true"] small { color: var(--t-ink); }
+.tool .stepper span { font-size: 14.5px; font-weight: 600; color: var(--ink-2); }
+.left-out { display: flex; align-items: center; gap: 8px; font-size: 15px; line-height: 1.4; color: var(--ink-2); background: var(--t-soft); border-radius: var(--r-sm); padding: 9px 12px; }
+.left-out svg { width: 18px; height: 18px; flex: none; color: var(--t); }
+.left-out b { color: var(--t-ink); }
+.left-out.warn { background: var(--gold-soft); }
+/* the two sliders: the number rides above the track, and the thumb is a big round button */
+.left-q { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.left-q > b { font-family: var(--font-display); font-weight: 600; font-size: 26px; color: var(--t-ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.left-q > span:not(.eyebrow) { font-size: 15px; font-weight: 700; color: var(--ink-2); }
+.left-slide.in-res { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: var(--r-sm); background: var(--surface); }
+.left-range { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 36px; margin: 0; padding: 0; background: transparent; cursor: pointer; touch-action: pan-y; }
+.left-range:focus { outline: none; }
+.left-range::-webkit-slider-runnable-track { height: 12px; border-radius: 999px; background: linear-gradient(to left, var(--t) calc(16px + (100% - 32px) * var(--p, 0)), var(--surface-2) calc(16px + (100% - 32px) * var(--p, 0))); }
+.left-range::-moz-range-track { height: 12px; border-radius: 999px; background: linear-gradient(to left, var(--t) calc(16px + (100% - 32px) * var(--p, 0)), var(--surface-2) calc(16px + (100% - 32px) * var(--p, 0))); }
+.left-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 32px; height: 32px; margin-top: -10px; border-radius: 50%; background: var(--surface); border: 3px solid var(--t); box-shadow: 0 3px 0 var(--t); }
+.left-range::-moz-range-thumb { width: 26px; height: 26px; border-radius: 50%; background: var(--surface); border: 3px solid var(--t); box-shadow: 0 3px 0 var(--t); }
+.left-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 3px 0 var(--t), 0 0 0 4px var(--t-soft); }
 /* the time machine and the fees: bars that grow from the right */
 .tm-rows { display: flex; flex-direction: column; gap: 10px; }
 .tm-row { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: baseline; }

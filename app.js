@@ -366,8 +366,9 @@
     t = isRec(t) ? t : {};
     var p = isRec(t.plan) ? t.plan : null, lf = isRec(t.left) ? t.left : null;
     return {
-      // 0.49 "כמה יישאר לך בשחרור?": months, ₪ a day, percent taken off, an optional goal in ₪
-      left: lf ? { months: toolNum(lf.months, 120), daily: toolNum(lf.daily, 1e4), cut: toolNum(lf.cut, 100), goal: toolNum(lf.goal, 1e6), done: lf.done === true } : null,
+      // 0.49 "כמה יישאר לך בשחרור?": enlistment month and year, service months (or months ahead), ₪ a day, ₪ off a day, an optional goal
+      left: lf ? { em: toolNum(lf.em, 12), ey: toolNum(lf.ey, 2100), service: toolNum(lf.service, 120), months: toolNum(lf.months, 120), daily: toolNum(lf.daily, 1e4), cut: toolNum(lf.cut, 1e4),
+        goal: toolNum(lf.goal, 1e6), done: lf.done === true } : null,
       seen: Array.isArray(t.seen) ? t.seen.filter(function (x, i, a) { return TOOL_IDS.indexOf(x) >= 0 && a.indexOf(x) === i; }) : [],
       introSeen: t.introSeen !== false,
       check: isRec(t.check) && WISH_IDS.indexOf(t.check.wish) >= 0 ? { wish: t.check.wish } : null,
@@ -5893,7 +5894,7 @@
   function toolSummary(id) {
     if (id === 'left_at_discharge') {
       var lc = leftCalc(leftState());
-      return lc ? 'בדקת: ' + ltr(fmt(lc.saving) + ' ₪') + ' ב-' + leftMonthsText(lc.months) : '';
+      return lc && lc.saving ? 'בדקת: ' + ltr(fmt(lc.saving) + ' ₪') + (leftSoldier() ? ' עד השחרור' : ' ב-' + leftMonthsText(lc.months)) : '';
     }
     if (id === 'discharge') {
       var e = calcEstimate(S.calc && calcState());
@@ -6022,7 +6023,7 @@
     if (id === 'time_machine') return '<div class="tr-head">' + ltr('10,000 ₪') + ' בעוד 10 שנים, אם הכסף...</div>' + tmBars(growthRows({ amount: 10000, monthly: 0, years: 10 }), true);
     if (id === 'fees') return '<div class="tr-head">' + ltr('10,000 ₪') + ' ל-30 שנה:</div>' + feesBars(feesCalc({ amount: 10000, monthly: 0, years: 30, gap: 0.5 }), true);
     if (id === 'my_plan') return '<div class="plan-bar blank"><i></i><i></i><i></i></div>' + planLegend();
-    if (id === 'left_at_discharge') return '<div class="tr-head">' + ltr('25 ₪') + ' ביום, 18 חודשים, ' + ltr('40%') + ' פחות:</div><b class="left-sum">' + ltr('5,400 ₪') + '</b>'; // only if config ever gives it a level above 1
+    if (id === 'left_at_discharge') return '<div class="tr-head">' + ltr('10 ₪') + ' פחות ביום, 18 חודשים עד השחרור:</div><b class="left-sum">' + ltr('3,120 ₪') + '</b>'; // only if config ever gives it a level above 1
     return '';
   }
   function toolBody(id) { return id === 'left_at_discharge' ? leftBody() : id === 'pikadon_check' ? checkBody() : id === 'time_machine' ? tmBody() : id === 'fees' ? feesBody() : id === 'my_plan' ? planBody() : ''; }
@@ -6046,7 +6047,7 @@
   }
   var toolTimer = null, toolPending = null, planJustDone = false;
   function toolSet(key, fn, typing) {
-    var c = key === 'check' ? { wish: S.tools.check && S.tools.check.wish } : key === 'growth' ? growthState() : key === 'fees' ? feesState() : key === 'left' ? leftState() : planState();
+    var c = key === 'check' ? { wish: S.tools.check && S.tools.check.wish } : key === 'growth' ? growthState() : key === 'fees' ? feesState() : key === 'left' ? leftRaw() : planState();
     fn(c);
     if (key === 'plan') c.savedAt = Date.now();
     S.tools[key] = c;
@@ -6084,7 +6085,7 @@
     var A = amountCfg(), C = planCfg();
     if (v === 'other') { toolOther[key + ':' + k] = true; toolFocus = [key, k]; return; } // opens the box; the number changes once typed
     if (v != null) toolOther[key + ':' + k] = false;
-    if (key === 'left') { c[k] = k === 'goal' && c.goal === +v ? null : +v; return; } // a second tap on the picked goal clears it (the goal is optional)
+    if (key === 'left') { var ls = leftState(), lc = leftCfg(); c[k] = d ? Math.min(k === 'months' ? lc.monthsMax : lc.serviceMax, Math.max(k === 'months' ? 1 : lc.serviceMin, ls[k] + d)) : +v; return; }
     if (k === 'amt') {
       if (d) { c.src = 'custom'; c.amount = stepAmount(c.amount, d); }
       else if (v === 'grant') { c.src = 'grant'; c.amount = grantEstimate(); }
@@ -6109,7 +6110,7 @@
     // so a tap on a chip that took the focus away still lands on that chip.
     if (!final) toolSet(key, function (c) {
       var C = planCfg(), I;
-      if (key === 'left') { c[k] = v == null ? null : Math.min(k === 'months' ? leftCfg().monthsMax : k === 'daily' ? leftCfg().dailyMax : k === 'cut' ? 100 : 1e6, v); return; }
+      if (key === 'left') { if (k === 'goal') c.goal = v == null ? null : Math.min(1e6, v); return; }
       if (k === 'amt') { c.src = 'custom'; c.amount = clampAmount(v || 0); }
       else if (k === 'monthly') c.monthly = clampMonthly(v || 0);
       else if (k === 'years') c.years = v == null ? null : Math.min(50, Math.max(1, v));
@@ -6297,32 +6298,81 @@
   function toolFoot(text) { return '<p class="fine tool-foot">' + text + ' ' + esc(CFG.disclaimer) + '.</p><button class="btn" data-act="close-sheet">סגירה</button>'; }
 
   // ----- how much is left at discharge (0.49, open to everyone) -----
-  // The analysis of 2.12 (section 13): months to discharge x 30 x what goes out a day x the share taken off it. No return
-  // and no interest: only money that did not leave the pocket. Four numbers are kept on the phone (S.tools.left) and
-  // only ranges are measured. A civilian or a discharged soldier gets the same sum with "months ahead" for wording.
+  // The analysis of 2.12 (section 13), reshaped by Jonathan on 3.12: "תעשה פשוט שהמשתמש יכתוב... תאריך גיוס. כי את זה באמת
+  // כולם יודעים", "זה לא כפול 30... תעשה את זה כפול 4. ראשון, שני, שלישי, רביעי", "אף אחד לא יודע כמה אחוזים הוא יכול
+  // להוריד", "לא אוהב את הקוביות האלה". So: the enlistment month and year (the discharge follows from the service length,
+  // 32 or 24 months like the grant calculator's caps), a slider for what goes out a day, and a slider in ₪ for what comes
+  // off it. The sum = ₪ off a day x 4 days a week x the weeks left. No return and no interest. The numbers stay on the
+  // phone (S.tools.left) and only ranges are measured. A civilian or a discharged soldier picks months ahead instead.
   var TL = TOOLS.left || {};
   function leftCfg() {
-    return { months: TL.months || [6, 12, 18, 24], monthsMax: TL.monthsMax || 60, daily: TL.daily || [15, 25, 40], dailyMax: TL.dailyMax || 500,
-      cuts: TL.cuts || [20, 40, 60], defaultCut: TL.defaultCut || 40, goals: TL.goals || [3000, 5000, 10000] };
+    return { service: TL.service || [32, 24], serviceMin: TL.serviceMin || 12, serviceMax: TL.serviceMax || 60, daysPerWeek: TL.daysPerWeek || 4, daysPerWeekCiv: TL.daysPerWeekCiv || 7,
+      dailyMin: TL.dailyMin || 5, dailyMax: TL.dailyMax || 100, dailyStep: TL.dailyStep || 5, dailyDefault: TL.dailyDefault || 20, cutShare: TL.cutShare || 0.4,
+      monthsMax: TL.monthsMax || 60, monthsDefault: TL.monthsDefault || 12 };
   }
+  var LEFT_MONTHS = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'];
   function leftSoldier() { return S.status !== 'civ' && S.status !== 'post'; }
-  function leftState() {
-    var r = S.tools.left || {}, C = leftCfg(), whole = function (v, max) { v = Math.round(+v); return v >= 1 && v <= max ? v : null; };
-    return { months: whole(r.months, C.monthsMax), daily: whole(r.daily, C.dailyMax), cut: whole(r.cut, 100) || C.defaultCut, goal: whole(r.goal, 1e6), done: r.done === true };
+  function leftYears() {
+    var y = new Date().getFullYear(), out = [], i;
+    if (S.status === 'pre') for (i = 0; i <= 2; i++) out.push(y + i); else for (i = 0; i <= 5; i++) out.push(y - i);
+    return out;
   }
-  // null until both the months and the daily sum are in
+  // what is stored: only what the person set (a default that was never touched stays null, so it can follow other numbers)
+  function leftRaw() { var r = S.tools.left || {}; return { em: r.em, ey: r.ey, service: r.service, months: r.months, daily: r.daily, cut: r.cut, goal: r.goal, done: r.done === true }; }
+  function leftState() {
+    var r = S.tools.left || {}, C = leftCfg(), whole = function (v, min, max) { if (v == null || v === '') return null; v = Math.round(+v); return v >= min && v <= max ? v : null; };
+    // the service length starts from the grant calculator's months when the person already set them there
+    var calcM = S.calc && S.calc.at ? calcState().months : null;
+    var daily = whole(r.daily, 1, 1e4) || C.dailyDefault, cut = whole(r.cut, 0, 1e4);
+    return { em: whole(r.em, 1, 12), ey: whole(r.ey, 2000, 2100), service: whole(r.service, C.serviceMin, C.serviceMax) || (C.service.indexOf(calcM) >= 0 ? calcM : C.service[0]),
+      months: whole(r.months, 1, C.monthsMax) || C.monthsDefault, daily: daily, dailySet: whole(r.daily, 1, 1e4) != null,
+      // until the person moves it, what comes off follows the daily sum (cutShare of it, at least 1 ₪)
+      cut: cut != null ? Math.min(cut, daily) : Math.max(1, Math.round(daily * C.cutShare)), cutSet: cut != null, goal: whole(r.goal, 1, 1e6), done: r.done === true };
+  }
+  // the months from now (or from a future enlistment) to the discharge; { months, dm, dy } or null before the date is in, { over: true } after the service ended
+  function leftSpan(st) {
+    if (!leftSoldier()) return { months: st.months };
+    if (!st.em || !st.ey) return null;
+    var now = new Date(), n = now.getFullYear() * 12 + now.getMonth(), e = st.ey * 12 + st.em - 1, d = e + st.service, left = d - Math.max(n, e);
+    return left > 0 ? { months: left, dm: d % 12, dy: Math.floor(d / 12) } : { over: true };
+  }
   function leftCalc(st) {
-    if (!st.months || !st.daily) return null;
-    var days = st.months * 30, all = days * st.daily, saving = Math.round(all * st.cut / 100), perDay = st.daily * st.cut / 100;
-    return { months: st.months, days: days, all: all, saving: saving, out: all - saving, perDay: perDay, perMonth: Math.round(perDay * 30), stays: st.daily - perDay };
+    var sp = leftSpan(st), C = leftCfg();
+    if (!sp || sp.over) return null;
+    var perWeek = leftSoldier() ? C.daysPerWeek : C.daysPerWeekCiv, weeks = Math.round(sp.months * 52 / 12), days = weeks * perWeek;
+    return { months: sp.months, dm: sp.dm, dy: sp.dy, weeks: weeks, perWeek: perWeek, days: days, all: days * st.daily, saving: days * st.cut, out: days * (st.daily - st.cut), stays: st.daily - st.cut,
+      perMonth: Math.round(st.cut * perWeek * 52 / 12 / 10) * 10 };
   }
   function leftMonthsText(m) { return m === 1 ? 'חודש אחד' : m === 2 ? 'חודשיים' : m + ' חודשים'; }
-  function leftShek(v) { return ltr(fmt(Math.round(v * 10) / 10) + ' ₪'); } // 13.2 ₪ a day stays 13.2
-  function leftPicker(k, st, list, label, chipLabel, boxLabel, ph, unit, note) {
-    var on = otherOn('left', k, st[k] != null && list.indexOf(st[k]) < 0);
-    return '<div class="calc-field"><span class="eyebrow">' + label + '</span><div class="chips">' +
-      list.map(function (x) { return chipBtn(setAttrs('left', k, x), !on && st[k] === x, chipLabel(x)); }).join('') + otherChip('left', k, on) + '</div>' +
-      (on ? moneyField('left', k, list.indexOf(st[k]) < 0 ? st[k] : null, boxLabel, ph, unit) : '') + (note ? '<p class="fine">' + note + '</p>' : '') + '</div>';
+  function leftShek(v) { return ltr(fmt(v) + ' ₪'); }
+  function leftPct(v, min, max) { return max > min ? Math.max(0, Math.min(1, (v - min) / (max - min))).toFixed(3) : '0'; }
+  // a slider: the number above it follows the thumb, and the thumb is never redrawn while it is dragged (see toolPatch)
+  function leftRange(k, val, min, max, step, label) {
+    return '<input type="range" class="left-range" dir="rtl" min="' + min + '" max="' + max + '" step="' + step + '" value="' + val + '" data-act="tool-range" data-id="left" data-k="' + k + '"' +
+      ' aria-label="' + label + '" aria-valuetext="' + val + ' שקלים ביום" style="--p:' + leftPct(val, min, max) + '">';
+  }
+  function leftSelect(k, val, first, opts) {
+    return '<label class="left-sel"><select required data-act="tool-sel" data-id="left" data-k="' + k + '" aria-label="' + first + '"><option value=""' + (val ? '' : ' selected') + ' disabled>' + first + '</option>' +
+      opts.map(function (o) { return '<option value="' + o[0] + '"' + (val === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' + ICON.chevron + '</label>';
+  }
+  function leftStepper(k, val, min, max, unit) {
+    return '<div class="stepper small"><button data-act="tool-set" data-id="left" data-k="' + k + '" data-d="-1" aria-label="פחות"' + (val <= min ? ' disabled' : '') + '>&minus;</button>' +
+      '<b>' + val + '</b><button data-act="tool-set" data-id="left" data-k="' + k + '" data-d="1" aria-label="עוד"' + (val >= max ? ' disabled' : '') + '>+</button><span>' + unit + '</span></div>';
+  }
+  // when: the enlistment month and year plus the service length (soldiers), or months ahead (everyone else)
+  function leftWhen(st) {
+    var C = leftCfg();
+    if (!leftSoldier()) return '<div class="calc-field"><span class="eyebrow">לכמה חודשים קדימה</span>' + leftStepper('months', st.months, 1, C.monthsMax, 'חודשים') + '</div>';
+    var years = leftYears(), sp = leftSpan(st), other = otherOn('left', 'service', C.service.indexOf(st.service) < 0);
+    if (st.ey && years.indexOf(st.ey) < 0) years.push(st.ey);
+    var seg = C.service.map(function (m, i) {
+      return '<button data-act="tool-set" data-id="left" data-k="service" data-v="' + m + '" aria-pressed="' + (!other && st.service === m) + '">' + (i ? 'חיילת' : 'חייל') + '<small>' + m + ' חודשים</small></button>';
+    }).join('') + '<button data-act="tool-set" data-id="left" data-k="service" data-v="other" aria-pressed="' + other + '">אחר<small>שירות באורך אחר</small></button>';
+    return '<div class="calc-field"><span class="eyebrow">' + (S.status === 'pre' ? 'מתי הגיוס שלך' : 'מתי התגייסת') + '</span><div class="left-date">' +
+        leftSelect('em', st.em, 'חודש', LEFT_MONTHS.map(function (n, i) { return [i + 1, n]; })) + leftSelect('ey', st.ey, 'שנה', years.map(function (y) { return [y, String(y)]; })) + '</div>' +
+      '<div class="seg">' + seg + '</div>' + (other ? leftStepper('service', st.service, C.serviceMin, C.serviceMax, 'חודשי שירות') : '') +
+      (sp && sp.over ? '<p class="left-out warn">לפי התאריך הזה השירות כבר נגמר. בודקים שוב את החודש, השנה ואורך השירות.</p>'
+        : sp ? '<p class="left-out">' + ICON.check + '<span>השחרור שלך: <b>' + LEFT_MONTHS[sp.dm] + ' ' + sp.dy + '</b>, בעוד ' + leftMonthsText(sp.months) + '.</span></p>' : '') + '</div>';
   }
   // the lesson the result leads to: the one in progress, else the stand-alone lesson from the config, else the next on the path
   function leftLesson() {
@@ -6332,48 +6382,63 @@
   }
   function leftGoal(st, c) {
     if (!st.goal) return '';
-    var need = Math.ceil(st.goal / c.days), pct = Math.min(100, Math.round(c.saving / st.goal * 100)), g = ltr(fmt(st.goal) + ' ₪');
+    var need = Math.ceil(st.goal / c.days), pct = Math.min(100, Math.round(c.saving / st.goal * 100)), g = leftShek(st.goal);
     if (c.saving >= st.goal) return '<div class="left-goal ok" role="status"><b>' + ICON.check + 'היעד מכוסה</b><span class="bar"><i style="width:100%"></i></span>' +
-      '<span>ל-' + g + ' מספיק להוריד ' + leftShek(need) + ' ביום' + (c.saving > st.goal ? ', ואצלך נשארים עוד ' + ltr(fmt(c.saving - st.goal) + ' ₪') + ' מעליו' : '') + '.</span></div>';
-    var gap = st.goal - c.saving;
-    return '<div class="left-goal" role="status"><b>חסרים עוד ' + ltr(fmt(gap) + ' ₪') + ' ליעד</b><span class="bar gold"><i style="width:' + pct + '%"></i></span>' +
-      '<span>' + (need <= st.daily ? 'כדי להגיע ל-' + g + ' צריך להוריד ' + leftShek(need) + ' ביום, במקום ' + leftShek(c.perDay) + '.'
-        : 'היעד גדול מכל מה שיוצא לך על זה ב-' + leftMonthsText(c.months) + ' (' + ltr(fmt(c.all) + ' ₪') + '). את השאר אפשר להשלים בסכום קבוע מהמשכורת: ' + ltr(fmt(Math.ceil(gap / c.months / 10) * 10) + ' ₪') + ' בחודש.') + '</span></div>';
+      '<span>ל-' + g + ' מספיק להוריד ' + leftShek(need) + ' ביום' + (c.saving > st.goal ? ', ואצלך נשארים עוד ' + leftShek(c.saving - st.goal) + ' מעליו' : '') + '.</span></div>';
+    var gap = st.goal - c.saving, rest = Math.ceil((st.goal - c.all) / c.months / 10) * 10;
+    return '<div class="left-goal" role="status"><b>חסרים עוד ' + leftShek(gap) + ' ליעד</b><span class="bar gold"><i style="width:' + pct + '%"></i></span>' +
+      '<span>' + (need <= st.daily ? 'כדי להגיע ל-' + g + ' צריך להוריד ' + leftShek(need) + ' ביום, במקום ' + leftShek(st.cut) + '.'
+        : 'היעד גדול מכל מה שיוצא לך על זה ב-' + leftMonthsText(c.months) + ' (' + leftShek(c.all) + '). ' + (rest <= 500 ? 'את השאר אפשר להשלים בסכום קבוע מהמשכורת: ' + leftShek(rest) + ' בחודש.'
+          : 'אפשר להתחיל מיעד קטן יותר, ולהמשיך אליו אחרי ' + (leftSoldier() ? 'השחרור' : 'זה') + '.')) + '</span></div>';
   }
   function leftBody() {
     var st = leftState(), c = leftCalc(st), C = leftCfg(), sol = leftSoldier(), l = leftLesson();
-    var result = !c ? '<div class="tool-result empty"><p>' + (st.months ? 'עכשיו בוחרים כמה יוצא לך ביום, והתוצאה תופיע כאן.' : st.daily ? 'עכשיו בוחרים כמה חודשים, והתוצאה תופיע כאן.' : 'בוחרים חודשים וסכום ליום, והתוצאה תופיע כאן.') + '</p></div>'
+    // the same children in the same order whatever the numbers are: a slider being dragged keeps its place (morphKeep)
+    var result = !c ? '<div class="tool-result empty"><p>' + (sol ? 'בוחרים חודש ושנה של הגיוס, והתוצאה תופיע כאן.' : 'בוחרים חודשים, והתוצאה תופיע כאן.') + '</p></div>'
       : '<div class="tool-result left-res" role="status"><div class="tr-head">' + (sol ? 'ביום השחרור יכולים לחכות לך' : 'בעוד ' + leftMonthsText(c.months) + ' יכולים להישאר לך בצד') + '</div>' +
-        '<b class="left-sum">' + ltr(fmt(c.saving) + ' ₪') + '</b>' +
-        '<p class="left-eq">' + leftShek(c.perDay) + ' פחות ביום × 30 ימים × ' + leftMonthsText(c.months) + '</p>' +
-        '<span class="left-bar"><i style="width:' + Math.max(3, st.cut) + '%"></i></span>' +
-        '<div class="tm-legend"><span><i class="keep"></i>נשאר אצלך: ' + ltr(fmt(c.saving) + ' ₪') + '</span>' + (c.out ? '<span><i class="out"></i>עדיין יוצא: ' + ltr(fmt(c.out) + ' ₪') + '</span>' : '') + '</div>' +
-        '<div class="tr-lines"><p>בלי לשנות כלום, ' + (sol ? 'עד השחרור' : 'ב-' + leftMonthsText(c.months)) + ' יוצאים לך על זה ' + ltr(fmt(c.all) + ' ₪') + '.</p>' +
-        (c.stays > 0 ? '<p>ולא מוותרים על הכול: נשארים לך ' + leftShek(c.stays) + ' ביום, ורק ' + ltr(fmt(c.perMonth) + ' ₪') + ' בחודש זזים הצידה.</p>'
-          : '<p>זה ' + ltr(fmt(c.perMonth) + ' ₪') + ' בחודש שזזים הצידה.</p>') + '</div></div>';
+        '<b class="left-sum">' + leftShek(c.saving) + '</b>' +
+        '<div class="left-slide in-res"><div class="left-q"><span>אם מורידים ביום</span><b>' + leftShek(st.cut) + '</b></div>' +
+          leftRange('cut', st.cut, 0, st.daily, 1, 'כמה שקלים מורידים ביום') +
+          '<p class="fine">' + (st.cut <= 0 ? 'מזיזים, ורואים מה כל שקל ביום שווה ביום השחרור.' : c.stays > 0 ? 'מזיזים ורואים. עדיין נשארים לך ' + leftShek(c.stays) + ' ביום.' : 'זה לוותר על הכול. אפשר גם פחות.') + '</p></div>' +
+        '<p class="left-eq">' + leftShek(st.cut) + ' ביום × ' + c.perWeek + ' ימים בשבוע × ' + c.weeks + ' שבועות</p>' +
+        '<span class="left-bar"><i style="width:' + (c.all ? Math.round(c.saving / c.all * 100) : 0) + '%"></i></span>' +
+        '<div class="tm-legend"><span><i class="keep"></i>נשאר אצלך: ' + leftShek(c.saving) + '</span><span><i class="out"></i>עדיין יוצא: ' + leftShek(c.out) + '</span></div>' +
+        '<div class="tr-lines"><p>בלי לשנות כלום, ' + (sol ? 'עד השחרור' : 'ב-' + leftMonthsText(c.months)) + ' יוצאים לך על זה ' + leftShek(c.all) + '.</p></div></div>';
     var next = !c || !l ? '' : '<div class="left-next">' + (l.id === TL.lesson
-        ? '<p><b>' + ltr(fmt(c.perMonth) + ' ₪') + ' בחודש יכולים גם לגדול.</b> איך זה עובד, ומה הסיכון? שיעור של ' + lessonMinutes(l) + ' דקות.</p>'
+        ? '<p><b>' + (c.perMonth ? leftShek(c.perMonth) + ' בחודש יכולים גם לגדול.' : 'גם סכום קטן בחודש יכול לגדול.') + '</b> איך זה עובד, ומה הסיכון? שיעור של ' + lessonMinutes(l) + ' דקות.</p>'
         : '<p><b>' + (S.inProgress && S.inProgress.lessonId === l.id ? 'השיעור שהתחלת מחכה לך' : 'השיעור הבא שלך') + ':</b> ' + esc(l.title) + '</p>') +
       '<button class="btn" data-act="tool-next-lesson" data-id="' + esc(l.id) + '" data-tool="left_at_discharge">' + ICON.play + (l.id === TL.lesson ? 'לשיעור: ' + esc(l.title.split(':')[0]) : 'לשיעור') + '</button></div>';
     return '<h3>' + esc(toolName('left_at_discharge')) + '</h3>' +
-      '<p class="lead">' + (sol ? 'שק״ם, משלוחים, קפה. בוחרים כמה יוצא לך ביום, ורואים כמה מזה יכול לחכות לך ביום השחרור.' : 'קפה, משלוחים, שטויות. בוחרים כמה יוצא לך ביום, ורואים כמה מזה יכול להישאר לך בצד.') + '</p>' +
-      leftPicker('months', st, C.months, sol ? 'כמה חודשים עד השחרור' : 'לכמה חודשים קדימה', function (m) { return String(m); }, 'כמה חודשים בדיוק', 'למשל 9', 'חודשים') +
-      leftPicker('daily', st, C.daily, 'כמה יוצא לך ביום, בערך', function (d) { return ltr(fmt(d) + ' ₪') + '<small>' + ltr(fmt(d * 30) + ' ₪') + ' בחודש</small>'; }, 'כמה בדיוק ביום', 'למשל 30', '',
-        sol ? 'הכול ביחד: שק״ם, משלוחים, קפה, סיגריות. ממוצע ליום, גם אם יש ימים בלי כלום.' : 'הכול ביחד: קפה, משלוחים, סיגריות. ממוצע ליום, גם אם יש ימים בלי כלום.') +
-      leftPicker('cut', st, C.cuts, 'כמה מזה אפשר להוריד', function (p) { return ltr(p + '%') + (st.daily ? '<small>' + leftShek(st.daily * p / 100) + ' ביום</small>' : ''); }, 'כמה אחוזים בדיוק', 'למשל 30', 'אחוזים') +
+      '<p class="lead">' + (sol ? 'שק״ם, משלוחים, קפה. רואים כמה מזה יכול לחכות לך ביום השחרור.' : 'קפה, משלוחים, שטויות. רואים כמה מזה יכול להישאר לך בצד.') + '</p>' +
+      leftWhen(st) +
+      '<div class="calc-field left-slide"><div class="left-q"><span class="eyebrow">' + (sol ? 'כמה יוצא לך ביום בשק״ם, בערך' : 'כמה יוצא לך ביום, בערך') + '</span><b>' + leftShek(st.daily) + '</b></div>' +
+        leftRange('daily', st.daily, C.dailyMin, Math.max(C.dailyMax, st.daily), C.dailyStep, 'כמה שקלים יוצאים ביום') +
+        '<p class="fine">' + (sol ? 'ביום רגיל בבסיס: שק״ם, משלוחים, קפה, סיגריות. מחשבים ' + C.daysPerWeek + ' ימים בשבוע, כי בשישי ושבת השק״ם סגור ולא תמיד נשארים.' : 'הכול ביחד: קפה, משלוחים, סיגריות. ממוצע ליום.') + '</p></div>' +
       result +
-      (c ? leftPicker('goal', st, C.goals, 'יש סכום שרוצים להגיע אליו? לא חובה', function (g) { return ltr(fmt(g) + ' ₪'); }, 'כמה בדיוק', 'למשל 8,000') + leftGoal(st, c) : '') +
+      (c ? '<div class="calc-field">' + moneyField('left', 'goal', st.goal, 'יש לך יעד? לא חובה', 'למשל 5,000') + '</div>' + leftGoal(st, c) : '') +
       next +
       '<p class="tool-note">החישוב סופר רק כסף שלא יצא מהכיס: בלי ריבית ובלי רווחים. ' + (sol ? 'כדי שהוא באמת יחכה לך, מעבירים אותו הצידה ביום שהמשכורת נכנסת.' : 'כדי שהוא באמת יישאר, מעבירים אותו הצידה ביום שהמשכורת נכנסת.') + '</p>' +
       '<div class="tool-links">' + toolLink('discharge', 'וכמה מענק ופיקדון יחכו לך? לחשב', 'tool_link') + (BY_ID['1.1'] && (!l || l.id !== '1.1') && isUnlocked(BY_ID['1.1']) ? lessonLink('1.1', 'לאן המשכורת נעלמת? לשיעור על תקציב') : '') + '</div>' +
       toolFoot('הכלי מחשב לפי מה שבחרת. הסכומים שלך נשארים בטלפון.');
   }
-  // what the measurement gets: ranges and choices, never a sum
+  // a slider moved: the number is saved and everything around the thumb is redrawn; the thumb itself stays under the finger
+  function leftRanged(el, final) {
+    var k = el.getAttribute('data-k'), v = Math.round(+el.value);
+    if (el.getAttribute('data-id') !== 'left' || (k !== 'daily' && k !== 'cut') || !isFinite(v)) return;
+    el.style.setProperty('--p', leftPct(v, +el.min, +el.max));
+    el.setAttribute('aria-valuetext', v + ' שקלים ביום');
+    if (final) { if (view === 'tools') render(); return; }
+    var box = el.closest('.tool');
+    if (box) box.classList.add('redraw'); // nothing grows or pops again on every step of the thumb
+    toolSet('left', function (c) { c[k] = v; if (k === 'daily' && c.cut != null && c.cut > v) c.cut = v; }, el);
+  }
+  // what the measurement gets: ranges and choices, never a sum or a date
   function leftProps() {
-    var st = leftState(), c = leftCalc(st);
+    var st = leftState(), c = leftCalc(st), sh = c && st.daily ? st.cut / st.daily : 0;
     if (!c) return null;
-    return { tool_id: 'left_at_discharge', months_band: st.months < 6 ? '<6' : st.months < 12 ? '6-11' : st.months < 18 ? '12-17' : st.months < 24 ? '18-23' : '24+',
-      daily_band: st.daily < 20 ? '<20' : st.daily < 30 ? '20-29' : st.daily < 50 ? '30-49' : '50+', cut: st.cut,
+    return { tool_id: 'left_at_discharge', months_band: c.months < 6 ? '<6' : c.months < 12 ? '6-11' : c.months < 18 ? '12-17' : c.months < 24 ? '18-23' : '24+',
+      daily_band: st.daily < 20 ? '<20' : st.daily < 30 ? '20-29' : st.daily < 50 ? '30-49' : '50+', daily_set: st.dailySet, cut_set: st.cutSet,
+      cut_share_band: sh <= 0 ? '0' : sh < 0.25 ? '<25' : sh < 0.5 ? '25-49' : sh < 0.75 ? '50-74' : '75+',
       saving_band: toolBand(c.saving), goal_set: !!st.goal, goal_reached: st.goal ? c.saving >= st.goal : null, status: S.status };
   }
   // once per open of the sheet, the first time a result is on the screen
@@ -7132,6 +7197,7 @@
 
   function onInput(e) {
     if (e.target.getAttribute && e.target.getAttribute('data-act') === 'tool-num') { toolTyped(e.target, false); return; }
+    if (e.target.getAttribute && e.target.getAttribute('data-act') === 'tool-range') { leftRanged(e.target, false); return; }
     if (e.target.classList && e.target.classList.contains('num') && session) {
       var st = step();
       st.input = e.target.value;
@@ -7387,7 +7453,16 @@
     document.documentElement.dir = 'rtl';
     document.addEventListener('click', onClick);
     document.addEventListener('input', onInput);
-    document.addEventListener('change', function (e) { if (e.target.getAttribute && e.target.getAttribute('data-act') === 'tool-num') toolTyped(e.target, true); });
+    document.addEventListener('change', function (e) {
+      var ca = e.target.getAttribute && e.target.getAttribute('data-act');
+      if (ca === 'tool-num') toolTyped(e.target, true);
+      else if (ca === 'tool-range') leftRanged(e.target, true);
+      // 0.49: the enlistment month and year are plain <select>s (the phone's own wheel)
+      else if (ca === 'tool-sel' && e.target.getAttribute('data-id') === 'left' && /^(em|ey)$/.test(e.target.getAttribute('data-k') || '')) {
+        var sk = e.target.getAttribute('data-k'), sv = +e.target.value || null;
+        toolSet('left', function (c) { c[sk] = sv; });
+      }
+    });
     // 0.19 (Daniel: "שאי אפשר יהיה להעתיק טקסט"): no selecting, copying or long-press menu outside the boxes people type
     // in (the transfer code and the message to copy by hand stay copyable). styles.css turns off selection too.
     var typingBox = function (t) { return !!(t && t.closest && t.closest('input, textarea')); };
