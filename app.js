@@ -1919,6 +1919,7 @@
     sheetOpen = false;
     sheetLock(false);
     if (was) sheetClosed();
+    if (was && s && s.querySelector('.tool[data-tool="left_at_discharge"]')) leftDoneRefresh();
     if (was && !keepEntry && topIsSheet) { topIsSheet = false; histBack(1); }
     // 0.28: a screen whose walkthrough waited for this popup gets it now
     if (was && !tour) tourAfterRender();
@@ -3878,6 +3879,7 @@
         '<div class="tile time"><div class="t-label">זמן</div><div class="t-val">' + ltr(clock(s.time)) + '</div></div>' +
       '</div>' +
       paDoneCard(s) + // 0.50: the goal for tomorrow, right after the personal step
+      leftDoneCard(s) + // 0.51: and the way from that step's number to the release calculator
       (fdg ? firstDayCard(s, fdg, fdgN) : '') +
       // 0.45: the offer card sits right under the tiles (before, it came after five other cards, under the fold)
       (l ? doneTeaser(s, l) : '') +
@@ -6632,14 +6634,18 @@
     return out;
   }
   // what is stored: only what the person set (a default that was never touched stays null, so it can follow other numbers)
+  // the answer to the personal step of lesson 1, when it fits the slider (it stays on the phone, like every sum here)
+  function leftPaAmount() { var C = leftCfg(), a = S.pa && Math.round(+S.pa.amount); return a >= C.dailyMin && a <= Math.max(C.dailyMax, a) && a > 0 ? a : null; }
   function leftRaw() { var r = S.tools.left || {}; return { em: r.em, ey: r.ey, service: r.service, months: r.months, daily: r.daily, cut: r.cut, goal: r.goal, done: r.done === true }; }
   function leftState() {
     var r = S.tools.left || {}, C = leftCfg(), whole = function (v, min, max) { if (v == null || v === '') return null; v = Math.round(+v); return v >= min && v <= max ? v : null; };
     // the service length starts from the grant calculator's months when the person already set them there
     var calcM = S.calc && S.calc.at ? calcState().months : null;
-    var daily = whole(r.daily, 1, 1e4) || C.dailyDefault, cut = whole(r.cut, 0, 1e4);
+    // 0.51: the daily sum starts from the answer at the end of lesson 1 (S.pa.amount) until the person moves it here
+    var own = whole(r.daily, 1, 1e4), pa = own == null ? leftPaAmount() : null;
+    var daily = own || pa || C.dailyDefault, cut = whole(r.cut, 0, 1e4);
     return { em: whole(r.em, 1, 12), ey: whole(r.ey, 2000, 2100), service: whole(r.service, C.serviceMin, C.serviceMax) || (C.service.indexOf(calcM) >= 0 ? calcM : C.service[0]),
-      months: whole(r.months, 1, C.monthsMax) || C.monthsDefault, daily: daily, dailySet: whole(r.daily, 1, 1e4) != null,
+      months: whole(r.months, 1, C.monthsMax) || C.monthsDefault, daily: daily, dailySet: own != null, dailyFrom: own != null ? 'tool' : pa ? 'step' : 'default',
       // until the person moves it, what comes off follows the daily sum (cutShare of it, at least 1 ₪)
       cut: cut != null ? Math.min(cut, daily) : Math.max(1, Math.round(daily * C.cutShare)), cutSet: cut != null, goal: whole(r.goal, 1, 1e6), done: r.done === true };
   }
@@ -6727,7 +6733,7 @@
       leftWhen(st) +
       '<div class="calc-field left-slide"><div class="left-q"><span class="eyebrow">' + (sol ? 'כמה יוצא לך ביום בשק״ם, בערך' : 'כמה יוצא לך ביום, בערך') + '</span><b>' + leftShek(st.daily) + '</b></div>' +
         leftRange('daily', st.daily, C.dailyMin, Math.max(C.dailyMax, st.daily), C.dailyStep, 'כמה שקלים יוצאים ביום') +
-        '<p class="fine">' + (sol ? 'ביום רגיל בבסיס: שק״ם, משלוחים, קפה, סיגריות. מחשבים ' + C.daysPerWeek + ' ימים בשבוע, כי בשישי ושבת השק״ם סגור ולא תמיד נשארים.' : 'הכול ביחד: קפה, משלוחים, סיגריות. ממוצע ליום.') + '</p></div>' +
+        '<p class="fine">' + (st.dailyFrom === 'step' ? 'זה המספר שענית בסוף השיעור. אפשר להזיז. ' : '') + (sol ? 'ביום רגיל בבסיס: שק״ם, משלוחים, קפה, סיגריות. מחשבים ' + C.daysPerWeek + ' ימים בשבוע, כי בשישי ושבת השק״ם סגור ולא תמיד נשארים.' : 'הכול ביחד: קפה, משלוחים, סיגריות. ממוצע ליום.') + '</p></div>' +
       result +
       (c ? '<div class="calc-field">' + moneyField('left', 'goal', st.goal, 'יש לך יעד? לא חובה', 'למשל 5,000') + '</div>' + leftGoal(st, c) : '') +
       next +
@@ -6746,14 +6752,34 @@
     if (box) box.classList.add('redraw'); // nothing grows or pops again on every step of the thumb
     toolSet('left', function (c) { c[k] = v; if (k === 'daily' && c.cut != null && c.cut > v) c.cut = v; }, el);
   }
+  // 0.51 (Jonathan picked "מסוף שיעור 1", 3.12): the done screen right after the personal step of lesson 1 leads to the
+  // calculator, which already holds the daily sum from that step. It opens as a sheet over the done screen, so the
+  // screen's own buttons (and the reminder ask behind them) are still the way out.
+  function leftDoneCard(s) {
+    var t = toolInfo('left_at_discharge'), a = leftPaAmount();
+    if (!t || !t.open || !a || !paOn() || !s || s.mode !== 'lesson' || !s.firstTime || !S.pa || S.pa.id !== PA.id || S.pa.day !== dayKey()) return '';
+    var st = leftState(), same = st.daily === a, sol = leftSoldier(), c = st.done ? leftCalc(st) : null;
+    return '<button class="card tight left-entry" data-act="tool" data-id="left_at_discharge" data-from="lesson1_step"><span class="rc-ic">' + ICON.piggy + '</span><span class="fdg-txt">' +
+      // after the calculator was used, the card carries its answer
+      (c && c.saving ? '<b>' + (sol ? 'ביום השחרור יכולים לחכות לך ' : 'בצד יכולים להישאר לך ') + leftShek(c.saving) + '</b><span>לפתוח שוב את המחשבון</span>'
+        : '<b>' + (same ? leftShek(a) + ' ביום. ' : '') + (sol ? 'כמה מזה יישאר לך בשחרור?' : 'כמה מזה יישאר לך בצד?') + '</b>' +
+          '<span>' + (same ? 'המספר שלך כבר במחשבון.' + (sol && !(st.em && st.ey) ? ' נשאר רק תאריך הגיוס.' : '') : 'חצי דקה ב' + esc(toolShort('left_at_discharge')) + '.') + '</span>') +
+      '</span>' + ICON.chevron + '</button>';
+  }
+  // the card follows the calculator once its sheet closes (the done screen itself is not drawn again)
+  function leftDoneRefresh() {
+    var e = view === 'done' && session && root.querySelector('.left-entry'), h = e ? leftDoneCard(session) : '';
+    if (e && h) e.outerHTML = h;
+  }
   // what the measurement gets: ranges and choices, never a sum or a date
   function leftProps() {
     var st = leftState(), c = leftCalc(st), sh = c && st.daily ? st.cut / st.daily : 0;
     if (!c) return null;
     return { tool_id: 'left_at_discharge', months_band: c.months < 6 ? '<6' : c.months < 12 ? '6-11' : c.months < 18 ? '12-17' : c.months < 24 ? '18-23' : '24+',
-      daily_band: st.daily < 20 ? '<20' : st.daily < 30 ? '20-29' : st.daily < 50 ? '30-49' : '50+', daily_set: st.dailySet, cut_set: st.cutSet,
+      // the step promises "המספר נשאר בטלפון שלך": while the daily sum is still that answer, not even its range is sent
+      daily_band: st.dailyFrom === 'step' ? null : st.daily < 20 ? '<20' : st.daily < 30 ? '20-29' : st.daily < 50 ? '30-49' : '50+', daily_set: st.dailySet, daily_from: st.dailyFrom, cut_set: st.cutSet,
       cut_share_band: sh <= 0 ? '0' : sh < 0.25 ? '<25' : sh < 0.5 ? '25-49' : sh < 0.75 ? '50-74' : '75+',
-      saving_band: toolBand(c.saving), goal_set: !!st.goal, goal_reached: st.goal ? c.saving >= st.goal : null, status: S.status };
+      saving_band: st.dailyFrom === 'step' ? null : toolBand(c.saving), goal_set: !!st.goal, goal_reached: st.goal ? c.saving >= st.goal : null, status: S.status };
   }
   // once per open of the sheet, the first time a result is on the screen
   var leftFrom = null, leftSent = false;
@@ -7085,9 +7111,15 @@
       case 'tool-next-lesson': {
         var nlTool = el.getAttribute('data-tool'), nlWas = !!(S.inProgress && S.inProgress.lessonId === id), nlFirst = !doneCount() && !S.lessonStartedOnce;
         if (!BY_ID[id] || TOOL_IDS.indexOf(nlTool) < 0) break;
-        sfx.tap(); startFrom = 'tool'; startLesson(id); startFrom = null;
-        if (view === 'lesson' && session && session.lesson && session.lesson.id === id)
-          track('lesson_started_from_tool', { tool_id: nlTool, lesson_id: id, resumed: nlWas, first_ever: nlFirst, lessons_done: doneCount(), tool_from: leftFrom });
+        sfx.tap();
+        var nlGo = function () {
+          startFrom = 'tool'; startLesson(id); startFrom = null;
+          if (view === 'lesson' && session && session.lesson && session.lesson.id === id)
+            track('lesson_started_from_tool', { tool_id: nlTool, lesson_id: id, resumed: nlWas, first_ever: nlFirst, lessons_done: doneCount(), tool_from: leftFrom });
+        };
+        // 0.51: over a done screen (the entry from lesson 1) the lesson starts through the screen's own exit, so the
+        // one reminder ask of lesson 1 is not skipped
+        if (view === 'done' && session) { closeSheet(); doneAsk(nlGo); } else nlGo();
         break;
       }
       // 0.12 colors
