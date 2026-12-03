@@ -17,7 +17,7 @@
   // cards and the mission row in the points list. Ticks people already made stay in the state, so turning it back on loses nothing.
   var MISSIONS_ON = !(CFG.missions && CFG.missions.enabled === false);
   var TOOLS = CFG.tools || { enabled: false, list: [] };
-  var TOOL_IDS = ['discharge', 'pikadon_check', 'time_machine', 'fees', 'my_plan'];
+  var TOOL_IDS = ['left_at_discharge', 'discharge', 'pikadon_check', 'time_machine', 'fees', 'my_plan'];
   // colors that open by level (config.skins, 0.12): read by cleanState(), so they are set before the state loads.
   // Names live here, not in config. Every name works after "צבע ה" ("צבע הים").
   var SKINS = CFG.skins || { enabled: false, list: [] };
@@ -87,6 +87,7 @@
     shieldCheck: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5l7.5 2.8v5.6c0 4.7-3.2 8.7-7.5 10.4-4.3-1.7-7.5-5.7-7.5-10.4V5.3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>',
     hourglass: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.5h12M6 21.5h12"/><path d="M7.5 2.5v3.2c0 1.6.8 3.1 2.1 4l2.4 1.8 2.4-1.8c1.3-.9 2.1-2.4 2.1-4V2.5M7.5 21.5v-3.2c0-1.6.8-3.1 2.1-4l2.4-1.8 2.4 1.8c1.3.9 2.1 2.4 2.1 4v3.2"/><path d="M9.5 19.5h5l-2.5-2z" fill="currentColor"/></svg>',
     percent: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M18.5 5.5l-13 13"/><circle cx="7" cy="7" r="2.6"/><circle cx="17" cy="17" r="2.6"/></svg>',
+    piggy: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="10.5" cy="3.7" r="2.5" opacity=".55"/><path fill-rule="evenodd" d="M11 7.6c-4.4 0-8 2.7-8 6.2 0 1.9 1.1 3.6 2.8 4.7V21h3v-1.4c.7.1 1.4.2 2.2.2s1.5-.1 2.2-.2V21h3v-2.5c.9-.6 1.6-1.4 2.1-2.3l1.7-.5v-3.4l-1.5-.4c-.3-.8-.8-1.5-1.4-2.1l.4-2.8-2.6 1.3c-1.2-.5-2.5-.7-3.9-.7zm4.6 3.6a1.1 1.1 0 100 2.2 1.1 1.1 0 000-2.2zM8 10.3h4.5v1.4H8z"/></svg>',
     jars: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="2.5" y="9" width="5.4" height="12.5" rx="1.6"/><rect x="9.3" y="5" width="5.4" height="16.5" rx="1.6" opacity=".75"/><rect x="16.1" y="12" width="5.4" height="9.5" rx="1.6" opacity=".55"/></svg>',
     unlock: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 10V7a5 5 0 019.6-2l-1.9.8A3 3 0 009 7v3h9a2 2 0 012 2v8a2 2 0 01-2 2H6a2 2 0 01-2-2v-8a2 2 0 012-2h1z"/></svg>',
     // 0.12: one emblem per color (inside its swatch)
@@ -102,7 +103,7 @@
     sk_diamond: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 4h8l4.5 5L12 20.5 3.5 9z"/><path d="M3.5 9h17M8 4l1.8 5L12 20.5 14.2 9 16 4" fill="none" stroke="rgba(0,0,0,.28)" stroke-width="1.2" stroke-linejoin="round"/><path d="M19.5 1.5l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6z"/></svg>',
     users: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="8" r="3.6"/><path d="M2 20c.6-3.8 3.4-6 7-6s6.4 2.2 7 6z"/><circle cx="17" cy="9" r="2.8" opacity=".7"/><path d="M15.6 14.2c3.3-.4 5.8 1.6 6.4 5.3h-4.4c-.3-2-1-3.8-2-5.3z" opacity=".7"/></svg>',
   };
-  // 0.48: the decision simulation's circle on the path
+  // 0.50: the decision simulation's circle on the path
   ICON.wallet = '<svg viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M6 3h11a2 2 0 012 2v1H6a1 1 0 000 2h13a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V6a3 3 0 013-3zm10.5 9.4a1.6 1.6 0 100 3.2 1.6 1.6 0 000-3.2z"/></svg>';
   var SKIN_ICON = { forest: ICON.sk_forest, sea: ICON.sk_sea, sunset: ICON.sk_sunset, galaxy: ICON.sk_galaxy, raspberry: ICON.sk_raspberry, neon: ICON.sk_neon, gold: ICON.sk_gold, bronze: ICON.sk_bronze, diamond: ICON.sk_diamond };
 
@@ -217,7 +218,7 @@
       offRetro: 0,       // days off given at the update for levels already passed
       // 0.10 tools: which were opened (the tab badge), the one-time intro, and each tool's last inputs.
       // Which tools are open is derived from xp and the status, never stored.
-      tools: { seen: [], introSeen: true, check: null, growth: null, fees: null, plan: null },
+      tools: { seen: [], introSeen: true, check: null, growth: null, fees: null, plan: null, left: null },
       // 0.12 colors: the chosen one, the open ones already shown (the "חדש" chip and the tab badge; never forest), and
       // the one-time intro. Which colors are open is derived from xp, never stored.
       skins: { id: 'forest', seen: [], introSeen: true },
@@ -235,7 +236,7 @@
       // ones already rewarded (seen), my groups as last seen, a friend's code (from) or group (group) from a link waiting
       // for lesson 1, and all = every lesson open (3 friends). Travels in transfer codes.
       social: cleanSocial({}),
-      // 0.48 the decision simulation (config.simulation): counters only. The sums on its screens are the story's, never the person's.
+      // 0.50 the decision simulation (config.simulation): counters only. The sums on its screens are the story's, never the person's.
       sim: cleanSim(null)
     };
   }
@@ -368,8 +369,11 @@
   }
   function cleanTools(t) {
     t = isRec(t) ? t : {};
-    var p = isRec(t.plan) ? t.plan : null;
+    var p = isRec(t.plan) ? t.plan : null, lf = isRec(t.left) ? t.left : null;
     return {
+      // 0.49 "כמה יישאר לך בשחרור?": enlistment month and year, service months (or months ahead), ₪ a day, ₪ off a day, an optional goal
+      left: lf ? { em: toolNum(lf.em, 12), ey: toolNum(lf.ey, 2100), service: toolNum(lf.service, 120), months: toolNum(lf.months, 120), daily: toolNum(lf.daily, 1e4), cut: toolNum(lf.cut, 1e4),
+        goal: toolNum(lf.goal, 1e6), done: lf.done === true } : null,
       seen: Array.isArray(t.seen) ? t.seen.filter(function (x, i, a) { return TOOL_IDS.indexOf(x) >= 0 && a.indexOf(x) === i; }) : [],
       introSeen: t.introSeen !== false,
       check: isRec(t.check) && WISH_IDS.indexOf(t.check.wish) >= 0 ? { wish: t.check.wish } : null,
@@ -2433,7 +2437,7 @@
     // 0.10 tools: the shape here; cleanTools() keeps only allow-listed words and plain numbers
     var T = obj.tools;
     if (T != null && !(isObj(T) && opt(T.seen, function (a) { return Array.isArray(a) && a.length <= 20 && a.every(okWord); }) && opt(T.introSeen, bool) &&
-      ['check', 'growth', 'fees', 'plan'].every(function (k) { return T[k] == null || isObj(T[k]); }))) return { ok: false, reason: 'bad_fields' };
+      ['check', 'growth', 'fees', 'plan', 'left'].every(function (k) { return T[k] == null || isObj(T[k]); }))) return { ok: false, reason: 'bad_fields' };
     // 0.12 colors: the shape here; cleanSkins() turns an unknown color into forest. Which colors are open follows the xp.
     var K = obj.skins;
     if (K != null && !(isObj(K) && opt(K.id, okWord) && opt(K.seen, function (a) { return Array.isArray(a) && a.length <= 20 && a.every(okWord); }) &&
@@ -3891,7 +3895,7 @@
       '<button class="btn ghost" data-act="quit-confirm">לצאת</button></div>');
   }
 
-  // ---------- 0.48: the decision simulation ("לשרוד עד המשכורת") ----------
+  // ---------- 0.50: the decision simulation ("לשרוד עד המשכורת") ----------
   // Jonathan's analysis doc (2.12, section 10): one small simulation, to test whether decisions hold people better than
   // quiz questions. The story lives in config.simulation. It is a view of its own ('sim') with its own state (`sim`), never
   // a lesson session: no battery, nothing saved mid-way, no lesson locked behind it. S.sim holds counters only.
@@ -6104,24 +6108,25 @@
   }
 
   // ----- names and words -----
-  var TOOL_SHORT = { discharge: 'מחשבון המענק', pikadon_check: 'בודק הפיקדון', time_machine: 'מכונת הזמן', fees: 'מחשבון דמי הניהול', my_plan: 'התוכנית שלי' };
+  var TOOL_SHORT = { left_at_discharge: 'מחשבון השק״ם', discharge: 'מחשבון המענק', pikadon_check: 'בודק הפיקדון', time_machine: 'מכונת הזמן', fees: 'מחשבון דמי הניהול', my_plan: 'התוכנית שלי' };
   var TOOL_FEM = { time_machine: true, my_plan: true }; // "נפתחת מכונת הזמן"
-  function toolShort(id) { return TOOL_SHORT[id] || ''; }
+  function toolShort(id) { return id === 'left_at_discharge' && !leftSoldier() ? 'מחשבון ההוצאות הקטנות' : TOOL_SHORT[id] || ''; }
   // "חזרה לתוכנית שלי": ל merges with the article, so each name has its own form
-  function toolTo(id) { return { discharge: 'למחשבון המענק', pikadon_check: 'לבודק הפיקדון', time_machine: 'למכונת הזמן', fees: 'למחשבון דמי הניהול', my_plan: 'לתוכנית שלי' }[id] || ''; }
+  function toolTo(id) { return { left_at_discharge: leftSoldier() ? 'למחשבון השק״ם' : 'למחשבון ההוצאות הקטנות', discharge: 'למחשבון המענק', pikadon_check: 'לבודק הפיקדון', time_machine: 'למכונת הזמן', fees: 'למחשבון דמי הניהול', my_plan: 'לתוכנית שלי' }[id] || ''; }
   function toolName(id) {
-    return { discharge: 'מענק ופיקדון: כמה יהיה לך?', pikadon_check: 'מה מותר לעשות עם הפיקדון?', time_machine: 'מכונת הזמן', fees: 'כמה עולים דמי ניהול?',
+    return { left_at_discharge: leftSoldier() ? 'כמה יישאר לך בשחרור?' : 'כמה יישאר לך בצד?', discharge: 'מענק ופיקדון: כמה יהיה לך?', pikadon_check: 'מה מותר לעשות עם הפיקדון?', time_machine: 'מכונת הזמן', fees: 'כמה עולים דמי ניהול?',
       my_plan: S.status === 'civ' ? 'התוכנית שלי לכסף שבצד' : 'התוכנית שלי לכסף מהצבא' }[id] || '';
   }
   function toolTeaser(id) {
     var civ = S.status === 'civ';
-    return { discharge: 'מענק השחרור והפיקדון, לפי סוג השירות והחודשים. האפליקציה מחשבת, לא אתם.',
+    return { left_at_discharge: leftSoldier() ? 'שק״ם, משלוחים, קפה: כמה יוצא לך ביום, וכמה מזה יכול לחכות לך ביום השחרור. חצי דקה.' : 'קפה, משלוחים, שטויות: כמה יוצא לך ביום, וכמה מזה יכול להישאר לך בצד. חצי דקה.',
+      discharge: 'מענק השחרור והפיקדון, לפי סוג השירות והחודשים. האפליקציה מחשבת, לא אתם.',
       pikadon_check: 'טיול? שכר דירה? שיעורי נהיגה? בוחרים, ורואים מיד אם מותר לממן את זה מהפיקדון, ומתי.',
       time_machine: civ ? 'מה 10 שנים עושות לסכום שבוחרים, ומה קורה לו כשהוא רק יושב בעו״ש.' : 'מה 10 שנים עושות למענק שלך, ומה קורה לו כשהוא רק יושב בעו״ש.',
       fees: 'חצי אחוז נשמע כמו כלום. כאן רואים כמה שקלים הוא שווה אחרי 30 שנה.',
       my_plan: civ ? 'הכסף שבצד וקרן חירום בעמוד אחד: לכל שקל תפקיד.' : 'פיקדון, מענק וקרן חירום בעמוד אחד: לכל שקל תפקיד, עוד לפני שהכסף נכנס.' }[id] || '';
   }
-  function toolIcon(id) { return { discharge: ICON.coins, pikadon_check: ICON.shieldCheck, time_machine: ICON.hourglass, fees: ICON.percent, my_plan: ICON.jars }[id] || ICON.toolbox; }
+  function toolIcon(id) { return { left_at_discharge: ICON.piggy, discharge: ICON.coins, pikadon_check: ICON.shieldCheck, time_machine: ICON.hourglass, fees: ICON.percent, my_plan: ICON.jars }[id] || ICON.toolbox; }
   function yearsText(y) { return y === 1 ? 'שנה אחת' : y === 2 ? 'שנתיים' : y + (y > 10 ? ' שנה' : ' שנים'); }
   function pctText(x) { return ltr(String(+(+x).toFixed(2)) + '%'); }
   function money0(v) { return 'כ-' + fmt(v) + ' ₪'; } // plain text, for the notes copy
@@ -6150,6 +6155,10 @@
     return (n === 1 ? 'בערך שיעור אחד' : 'בערך ' + n + ' שיעורים') + '.';
   }
   function toolSummary(id) {
+    if (id === 'left_at_discharge') {
+      var lc = leftCalc(leftState());
+      return lc && lc.saving ? 'בדקת: ' + ltr(fmt(lc.saving) + ' ₪') + (leftSoldier() ? ' עד השחרור' : ' ב-' + leftMonthsText(lc.months)) : '';
+    }
     if (id === 'discharge') {
       var e = calcEstimate(S.calc && calcState());
       return e ? 'ההערכה שלך: ' + money(e.pikadon) + ' פיקדון + ' + money(e.grant) + ' מענק' : '';
@@ -6241,6 +6250,7 @@
       if (a) { cur.src = a.src; cur.amount = a.amount; S.tools[key] = cur; S.tools = cleanTools(S.tools); save(); }
     }
     if (first) refreshUnder();
+    if (id === 'left_at_discharge') { leftFrom = from || 'tools'; leftSent = false; }
     if (id === 'discharge') { calcSheet('tools'); return; }
     openSheet('<div class="tool" data-tool="' + id + '">' + toolBody(id) + '</div><p id="tool-live" class="sr-only" aria-live="polite"></p>', 'tall tool-sheet');
     // focus starts at the title, not on "סגירה" at the end of the sheet
@@ -6255,6 +6265,7 @@
       return fmt(g.amount) + ' ₪ ל-' + yearsText(g.years) + ': בעו״ש כ-' + fmt(rows[0].v) + ' ₪, ב-' + top.r + '% בשנה כ-' + fmt(top.v) + ' ₪';
     }
     if (key === 'fees') { var f = feesCalc(feesState()); return 'הפער עלה כ-' + fmt(f.cost) + ' ₪'; }
+    if (key === 'left') { var lc = leftCalc(leftState()); return lc ? (leftSoldier() ? 'ביום השחרור יכולים לחכות לך ' : 'יכולים להישאר לך בצד ') + fmt(lc.saving) + ' ₪' : ''; }
     var c = planCalc();
     return c ? 'קרן חירום ' + fmt(c.toEF) + ' ₪, פינוק ' + (c.T ? fmt(c.T) + ' ₪' : 'בלי') + ', טווח ארוך ' + fmt(c.L) + ' ₪' + (c.complete ? '. לכל שקל יש תפקיד' : '') : '';
   }
@@ -6275,9 +6286,10 @@
     if (id === 'time_machine') return '<div class="tr-head">' + ltr('10,000 ₪') + ' בעוד 10 שנים, אם הכסף...</div>' + tmBars(growthRows({ amount: 10000, monthly: 0, years: 10 }), true);
     if (id === 'fees') return '<div class="tr-head">' + ltr('10,000 ₪') + ' ל-30 שנה:</div>' + feesBars(feesCalc({ amount: 10000, monthly: 0, years: 30, gap: 0.5 }), true);
     if (id === 'my_plan') return '<div class="plan-bar blank"><i></i><i></i><i></i></div>' + planLegend();
+    if (id === 'left_at_discharge') return '<div class="tr-head">' + ltr('10 ₪') + ' פחות ביום, 18 חודשים עד השחרור:</div><b class="left-sum">' + ltr('3,120 ₪') + '</b>'; // only if config ever gives it a level above 1
     return '';
   }
-  function toolBody(id) { return id === 'pikadon_check' ? checkBody() : id === 'time_machine' ? tmBody() : id === 'fees' ? feesBody() : id === 'my_plan' ? planBody() : ''; }
+  function toolBody(id) { return id === 'left_at_discharge' ? leftBody() : id === 'pikadon_check' ? checkBody() : id === 'time_machine' ? tmBody() : id === 'fees' ? feesBody() : id === 'my_plan' ? planBody() : ''; }
   // an input change redraws the tool in place (open <details> stay open) and, 2.5 seconds after the last change, records one tool_used
   function toolRefresh() {
     var el = document.querySelector('#sheet .tool');
@@ -6298,7 +6310,7 @@
   }
   var toolTimer = null, toolPending = null, planJustDone = false;
   function toolSet(key, fn, typing) {
-    var c = key === 'check' ? { wish: S.tools.check && S.tools.check.wish } : key === 'growth' ? growthState() : key === 'fees' ? feesState() : planState();
+    var c = key === 'check' ? { wish: S.tools.check && S.tools.check.wish } : key === 'growth' ? growthState() : key === 'fees' ? feesState() : key === 'left' ? leftRaw() : planState();
     fn(c);
     if (key === 'plan') c.savedAt = Date.now();
     S.tools[key] = c;
@@ -6321,6 +6333,12 @@
       sfx.pair(); confetti(false);
     }
     if (view === 'tools' && !typing) render();
+    if (key === 'left' && !leftSent && leftCalc(leftState())) {
+      leftCompleted();
+      // the first result of this open can land under the fold on a small phone: bring it up (not while a box is typed in)
+      var lr = document.querySelector('#sheet .left-res');
+      if (lr && !typing) { try { lr.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' }); } catch (e) { lr.scrollIntoView(); } }
+    }
     if (toolPending && toolPending !== key) toolUsed(toolPending);
     toolPending = key;
     clearTimeout(toolTimer);
@@ -6330,6 +6348,7 @@
     var A = amountCfg(), C = planCfg();
     if (v === 'other') { toolOther[key + ':' + k] = true; toolFocus = [key, k]; return; } // opens the box; the number changes once typed
     if (v != null) toolOther[key + ':' + k] = false;
+    if (key === 'left') { var ls = leftState(), lc = leftCfg(); c[k] = d ? Math.min(k === 'months' ? lc.monthsMax : lc.serviceMax, Math.max(k === 'months' ? 1 : lc.serviceMin, ls[k] + d)) : +v; return; }
     if (k === 'amt') {
       if (d) { c.src = 'custom'; c.amount = stepAmount(c.amount, d); }
       else if (v === 'grant') { c.src = 'grant'; c.amount = grantEstimate(); }
@@ -6348,12 +6367,13 @@
   // stays up and the cursor stays put); when the box loses focus, its number is written back rounded and with commas.
   function toolTyped(el, final) {
     var key = el.getAttribute('data-id'), k = el.getAttribute('data-k');
-    if (['growth', 'fees', 'plan'].indexOf(key) < 0) return;
+    if (['growth', 'fees', 'plan', 'left'].indexOf(key) < 0) return;
     var raw = String(el.value || '').replace(/[^\d]/g, '').replace(/^0+(?=\d)/, '').slice(0, 7), v = raw === '' ? null : +raw;
     // when the box loses focus the number was already counted while typing: only its look changes. Nothing is redrawn,
     // so a tap on a chip that took the focus away still lands on that chip.
     if (!final) toolSet(key, function (c) {
       var C = planCfg(), I;
+      if (key === 'left') { if (k === 'goal') c.goal = v == null ? null : Math.min(1e6, v); return; }
       if (k === 'amt') { c.src = 'custom'; c.amount = clampAmount(v || 0); }
       else if (k === 'monthly') c.monthly = clampMonthly(v || 0);
       else if (k === 'years') c.years = v == null ? null : Math.min(50, Math.max(1, v));
@@ -6364,7 +6384,7 @@
     }, el);
     if (final) {
       var box = document.querySelector('#sheet [data-act="tool-num"][data-id="' + key + '"][data-k="' + k + '"]');
-      var st = key === 'growth' ? growthState() : key === 'fees' ? feesState() : planState();
+      var st = key === 'growth' ? growthState() : key === 'fees' ? feesState() : key === 'left' ? leftState() : planState();
       var now = k === 'amt' ? st.amount : k === 'g' ? planIn().G : k === 'transfer' ? planCalc() && planCalc().M : st[k];
       if (box) box.value = now ? fmt(now) : '';
     }
@@ -6409,6 +6429,9 @@
     } else if (key === 'fees') {
       var f = feesState();
       track('tool_used', { tool_id: 'fees', amount_source: f.src, amount_band: toolBand(f.amount), years: f.years, gap: f.gap, monthly_set: f.monthly > 0 });
+    } else if (key === 'left') {
+      var lp = leftProps();
+      if (lp) track('tool_used', lp);
     } else if (key === 'plan') {
       var c = planCalc(), st = planState(), I = planIn(), ls = c && c.G ? Math.round(c.L / c.G * 100) : 0;
       track('tool_used', { tool_id: 'my_plan', source: I.soldier ? 'calc' : 'custom',
@@ -6495,7 +6518,7 @@
   function pickIn(list, v, def) { return (list || []).indexOf(v) >= 0 ? v : def; }
   function chipBtn(attrs, pressed, label) { return '<button class="chip-btn" ' + attrs + ' aria-pressed="' + !!pressed + '">' + label + '</button>'; }
   function setAttrs(key, k, v) { return 'data-act="tool-set" data-id="' + key + '" data-k="' + k + '" data-v="' + v + '"'; }
-  var KEY_TOOL = { check: 'pikadon_check', growth: 'time_machine', fees: 'fees', plan: 'my_plan' };
+  var KEY_TOOL = { check: 'pikadon_check', growth: 'time_machine', fees: 'fees', plan: 'my_plan', left: 'left_at_discharge' };
   // 0.44 (Jonathan, 28.11: "אין בו שום הגיון מבחינת בחירה של הסכומים", "למה הכי הרבה שאפשר להפקיד זה 300₪??"): every
   // amount is a box to type any sum in, with a few round sums as shortcuts. A typed sum updates the result as it is typed.
   function moneyField(key, k, val, label, ph, unit) {
@@ -6536,6 +6559,162 @@
   }
   function lessonLink(id, label) { return BY_ID[id] && shown(BY_ID[id]) ? '<button class="link tool-link" data-act="preview" data-id="' + id + '"><span class="u">' + label + '</span></button>' : ''; }
   function toolFoot(text) { return '<p class="fine tool-foot">' + text + ' ' + esc(CFG.disclaimer) + '.</p><button class="btn" data-act="close-sheet">סגירה</button>'; }
+
+  // ----- how much is left at discharge (0.49, open to everyone) -----
+  // The analysis of 2.12 (section 13), reshaped by Jonathan on 3.12: "תעשה פשוט שהמשתמש יכתוב... תאריך גיוס. כי את זה באמת
+  // כולם יודעים", "זה לא כפול 30... תעשה את זה כפול 4. ראשון, שני, שלישי, רביעי", "אף אחד לא יודע כמה אחוזים הוא יכול
+  // להוריד", "לא אוהב את הקוביות האלה". So: the enlistment month and year (the discharge follows from the service length,
+  // 32 or 24 months like the grant calculator's caps), a slider for what goes out a day, and a slider in ₪ for what comes
+  // off it. The sum = ₪ off a day x 4 days a week x the weeks left. No return and no interest. The numbers stay on the
+  // phone (S.tools.left) and only ranges are measured. A civilian or a discharged soldier picks months ahead instead.
+  var TL = TOOLS.left || {};
+  function leftCfg() {
+    return { service: TL.service || [32, 24], serviceMin: TL.serviceMin || 12, serviceMax: TL.serviceMax || 60, daysPerWeek: TL.daysPerWeek || 4, daysPerWeekCiv: TL.daysPerWeekCiv || 7,
+      dailyMin: TL.dailyMin || 5, dailyMax: TL.dailyMax || 100, dailyStep: TL.dailyStep || 5, dailyDefault: TL.dailyDefault || 20, cutShare: TL.cutShare || 0.4,
+      monthsMax: TL.monthsMax || 60, monthsDefault: TL.monthsDefault || 12 };
+  }
+  var LEFT_MONTHS = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'];
+  function leftSoldier() { return S.status !== 'civ' && S.status !== 'post'; }
+  function leftYears() {
+    var y = new Date().getFullYear(), out = [], i;
+    if (S.status === 'pre') for (i = 0; i <= 2; i++) out.push(y + i); else for (i = 0; i <= 5; i++) out.push(y - i);
+    return out;
+  }
+  // what is stored: only what the person set (a default that was never touched stays null, so it can follow other numbers)
+  function leftRaw() { var r = S.tools.left || {}; return { em: r.em, ey: r.ey, service: r.service, months: r.months, daily: r.daily, cut: r.cut, goal: r.goal, done: r.done === true }; }
+  function leftState() {
+    var r = S.tools.left || {}, C = leftCfg(), whole = function (v, min, max) { if (v == null || v === '') return null; v = Math.round(+v); return v >= min && v <= max ? v : null; };
+    // the service length starts from the grant calculator's months when the person already set them there
+    var calcM = S.calc && S.calc.at ? calcState().months : null;
+    var daily = whole(r.daily, 1, 1e4) || C.dailyDefault, cut = whole(r.cut, 0, 1e4);
+    return { em: whole(r.em, 1, 12), ey: whole(r.ey, 2000, 2100), service: whole(r.service, C.serviceMin, C.serviceMax) || (C.service.indexOf(calcM) >= 0 ? calcM : C.service[0]),
+      months: whole(r.months, 1, C.monthsMax) || C.monthsDefault, daily: daily, dailySet: whole(r.daily, 1, 1e4) != null,
+      // until the person moves it, what comes off follows the daily sum (cutShare of it, at least 1 ₪)
+      cut: cut != null ? Math.min(cut, daily) : Math.max(1, Math.round(daily * C.cutShare)), cutSet: cut != null, goal: whole(r.goal, 1, 1e6), done: r.done === true };
+  }
+  // the months from now (or from a future enlistment) to the discharge; { months, dm, dy } or null before the date is in, { over: true } after the service ended
+  function leftSpan(st) {
+    if (!leftSoldier()) return { months: st.months };
+    if (!st.em || !st.ey) return null;
+    var now = new Date(), n = now.getFullYear() * 12 + now.getMonth(), e = st.ey * 12 + st.em - 1, d = e + st.service, left = d - Math.max(n, e);
+    return left > 0 ? { months: left, dm: d % 12, dy: Math.floor(d / 12) } : { over: true };
+  }
+  function leftCalc(st) {
+    var sp = leftSpan(st), C = leftCfg();
+    if (!sp || sp.over) return null;
+    var perWeek = leftSoldier() ? C.daysPerWeek : C.daysPerWeekCiv, weeks = Math.round(sp.months * 52 / 12), days = weeks * perWeek;
+    return { months: sp.months, dm: sp.dm, dy: sp.dy, weeks: weeks, perWeek: perWeek, days: days, all: days * st.daily, saving: days * st.cut, out: days * (st.daily - st.cut), stays: st.daily - st.cut,
+      perMonth: Math.round(st.cut * perWeek * 52 / 12 / 10) * 10 };
+  }
+  function leftMonthsText(m) { return m === 1 ? 'חודש אחד' : m === 2 ? 'חודשיים' : m + ' חודשים'; }
+  function leftShek(v) { return ltr(fmt(v) + ' ₪'); }
+  function leftPct(v, min, max) { return max > min ? Math.max(0, Math.min(1, (v - min) / (max - min))).toFixed(3) : '0'; }
+  // a slider: the number above it follows the thumb, and the thumb is never redrawn while it is dragged (see toolPatch)
+  function leftRange(k, val, min, max, step, label) {
+    return '<input type="range" class="left-range" dir="rtl" min="' + min + '" max="' + max + '" step="' + step + '" value="' + val + '" data-act="tool-range" data-id="left" data-k="' + k + '"' +
+      ' aria-label="' + label + '" aria-valuetext="' + val + ' שקלים ביום" style="--p:' + leftPct(val, min, max) + '">';
+  }
+  function leftSelect(k, val, first, opts) {
+    return '<label class="left-sel"><select required data-act="tool-sel" data-id="left" data-k="' + k + '" aria-label="' + first + '"><option value=""' + (val ? '' : ' selected') + ' disabled>' + first + '</option>' +
+      opts.map(function (o) { return '<option value="' + o[0] + '"' + (val === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' + ICON.chevron + '</label>';
+  }
+  function leftStepper(k, val, min, max, unit) {
+    return '<div class="stepper small"><button data-act="tool-set" data-id="left" data-k="' + k + '" data-d="-1" aria-label="פחות"' + (val <= min ? ' disabled' : '') + '>&minus;</button>' +
+      '<b>' + val + '</b><button data-act="tool-set" data-id="left" data-k="' + k + '" data-d="1" aria-label="עוד"' + (val >= max ? ' disabled' : '') + '>+</button><span>' + unit + '</span></div>';
+  }
+  // when: the enlistment month and year plus the service length (soldiers), or months ahead (everyone else)
+  function leftWhen(st) {
+    var C = leftCfg();
+    if (!leftSoldier()) return '<div class="calc-field"><span class="eyebrow">לכמה חודשים קדימה</span>' + leftStepper('months', st.months, 1, C.monthsMax, 'חודשים') + '</div>';
+    var years = leftYears(), sp = leftSpan(st), other = otherOn('left', 'service', C.service.indexOf(st.service) < 0);
+    if (st.ey && years.indexOf(st.ey) < 0) years.push(st.ey);
+    var seg = C.service.map(function (m, i) {
+      return '<button data-act="tool-set" data-id="left" data-k="service" data-v="' + m + '" aria-pressed="' + (!other && st.service === m) + '">' + (i ? 'חיילת' : 'חייל') + '<small>' + m + ' חודשים</small></button>';
+    }).join('') + '<button data-act="tool-set" data-id="left" data-k="service" data-v="other" aria-pressed="' + other + '">אחר<small>שירות באורך אחר</small></button>';
+    return '<div class="calc-field"><span class="eyebrow">' + (S.status === 'pre' ? 'מתי הגיוס שלך' : 'מתי התגייסת') + '</span><div class="left-date">' +
+        leftSelect('em', st.em, 'חודש', LEFT_MONTHS.map(function (n, i) { return [i + 1, n]; })) + leftSelect('ey', st.ey, 'שנה', years.map(function (y) { return [y, String(y)]; })) + '</div>' +
+      '<div class="seg">' + seg + '</div>' + (other ? leftStepper('service', st.service, C.serviceMin, C.serviceMax, 'חודשי שירות') : '') +
+      (sp && sp.over ? '<p class="left-out warn">לפי התאריך הזה השירות כבר נגמר. בודקים שוב את החודש, השנה ואורך השירות.</p>'
+        : sp ? '<p class="left-out">' + ICON.check + '<span>השחרור שלך: <b>' + LEFT_MONTHS[sp.dm] + ' ' + sp.dy + '</b>, בעוד ' + leftMonthsText(sp.months) + '.</span></p>' : '') + '</div>';
+  }
+  // the lesson the result leads to: the one in progress, else the stand-alone lesson from the config, else the next on the path
+  function leftLesson() {
+    var ip = S.inProgress && BY_ID[S.inProgress.lessonId], l = BY_ID[TL.lesson];
+    if (ip && shown(ip)) return ip;
+    return shown(l) && !isDone(l.id) ? l : currentLesson();
+  }
+  function leftGoal(st, c) {
+    if (!st.goal) return '';
+    var need = Math.ceil(st.goal / c.days), pct = Math.min(100, Math.round(c.saving / st.goal * 100)), g = leftShek(st.goal);
+    if (c.saving >= st.goal) return '<div class="left-goal ok" role="status"><b>' + ICON.check + 'היעד מכוסה</b><span class="bar"><i style="width:100%"></i></span>' +
+      '<span>ל-' + g + ' מספיק להוריד ' + leftShek(need) + ' ביום' + (c.saving > st.goal ? ', ואצלך נשארים עוד ' + leftShek(c.saving - st.goal) + ' מעליו' : '') + '.</span></div>';
+    var gap = st.goal - c.saving, rest = Math.ceil((st.goal - c.all) / c.months / 10) * 10;
+    return '<div class="left-goal" role="status"><b>חסרים עוד ' + leftShek(gap) + ' ליעד</b><span class="bar gold"><i style="width:' + pct + '%"></i></span>' +
+      '<span>' + (need <= st.daily ? 'כדי להגיע ל-' + g + ' צריך להוריד ' + leftShek(need) + ' ביום, במקום ' + leftShek(st.cut) + '.'
+        : 'היעד גדול מכל מה שיוצא לך על זה ב-' + leftMonthsText(c.months) + ' (' + leftShek(c.all) + '). ' + (rest <= 500 ? 'את השאר אפשר להשלים בסכום קבוע מהמשכורת: ' + leftShek(rest) + ' בחודש.'
+          : 'אפשר להתחיל מיעד קטן יותר, ולהמשיך אליו אחרי ' + (leftSoldier() ? 'השחרור' : 'זה') + '.')) + '</span></div>';
+  }
+  function leftBody() {
+    var st = leftState(), c = leftCalc(st), C = leftCfg(), sol = leftSoldier(), l = leftLesson();
+    // the same children in the same order whatever the numbers are: a slider being dragged keeps its place (morphKeep)
+    var result = !c ? '<div class="tool-result empty"><p>' + (sol ? 'בוחרים חודש ושנה של הגיוס, והתוצאה תופיע כאן.' : 'בוחרים חודשים, והתוצאה תופיע כאן.') + '</p></div>'
+      : '<div class="tool-result left-res" role="status"><div class="tr-head">' + (sol ? 'ביום השחרור יכולים לחכות לך' : 'בעוד ' + leftMonthsText(c.months) + ' יכולים להישאר לך בצד') + '</div>' +
+        '<b class="left-sum">' + leftShek(c.saving) + '</b>' +
+        '<div class="left-slide in-res"><div class="left-q"><span>אם מורידים ביום</span><b>' + leftShek(st.cut) + '</b></div>' +
+          leftRange('cut', st.cut, 0, st.daily, 1, 'כמה שקלים מורידים ביום') +
+          '<p class="fine">' + (st.cut <= 0 ? 'מזיזים, ורואים מה כל שקל ביום שווה ביום השחרור.' : c.stays > 0 ? 'מזיזים ורואים. עדיין נשארים לך ' + leftShek(c.stays) + ' ביום.' : 'זה לוותר על הכול. אפשר גם פחות.') + '</p></div>' +
+        '<p class="left-eq">' + leftShek(st.cut) + ' ביום × ' + c.perWeek + ' ימים בשבוע × ' + c.weeks + ' שבועות</p>' +
+        '<span class="left-bar"><i style="width:' + (c.all ? Math.round(c.saving / c.all * 100) : 0) + '%"></i></span>' +
+        '<div class="tm-legend"><span><i class="keep"></i>נשאר אצלך: ' + leftShek(c.saving) + '</span><span><i class="out"></i>עדיין יוצא: ' + leftShek(c.out) + '</span></div>' +
+        '<div class="tr-lines"><p>בלי לשנות כלום, ' + (sol ? 'עד השחרור' : 'ב-' + leftMonthsText(c.months)) + ' יוצאים לך על זה ' + leftShek(c.all) + '.</p></div></div>';
+    var next = !c || !l ? '' : '<div class="left-next">' + (l.id === TL.lesson
+        ? '<p><b>' + (c.perMonth ? leftShek(c.perMonth) + ' בחודש יכולים גם לגדול.' : 'גם סכום קטן בחודש יכול לגדול.') + '</b> איך זה עובד, ומה הסיכון? שיעור של ' + lessonMinutes(l) + ' דקות.</p>'
+        : '<p><b>' + (S.inProgress && S.inProgress.lessonId === l.id ? 'השיעור שהתחלת מחכה לך' : 'השיעור הבא שלך') + ':</b> ' + esc(l.title) + '</p>') +
+      '<button class="btn" data-act="tool-next-lesson" data-id="' + esc(l.id) + '" data-tool="left_at_discharge">' + ICON.play + (l.id === TL.lesson ? 'לשיעור: ' + esc(l.title.split(':')[0]) : 'לשיעור') + '</button></div>';
+    return '<h3>' + esc(toolName('left_at_discharge')) + '</h3>' +
+      '<p class="lead">' + (sol ? 'שק״ם, משלוחים, קפה. רואים כמה מזה יכול לחכות לך ביום השחרור.' : 'קפה, משלוחים, שטויות. רואים כמה מזה יכול להישאר לך בצד.') + '</p>' +
+      leftWhen(st) +
+      '<div class="calc-field left-slide"><div class="left-q"><span class="eyebrow">' + (sol ? 'כמה יוצא לך ביום בשק״ם, בערך' : 'כמה יוצא לך ביום, בערך') + '</span><b>' + leftShek(st.daily) + '</b></div>' +
+        leftRange('daily', st.daily, C.dailyMin, Math.max(C.dailyMax, st.daily), C.dailyStep, 'כמה שקלים יוצאים ביום') +
+        '<p class="fine">' + (sol ? 'ביום רגיל בבסיס: שק״ם, משלוחים, קפה, סיגריות. מחשבים ' + C.daysPerWeek + ' ימים בשבוע, כי בשישי ושבת השק״ם סגור ולא תמיד נשארים.' : 'הכול ביחד: קפה, משלוחים, סיגריות. ממוצע ליום.') + '</p></div>' +
+      result +
+      (c ? '<div class="calc-field">' + moneyField('left', 'goal', st.goal, 'יש לך יעד? לא חובה', 'למשל 5,000') + '</div>' + leftGoal(st, c) : '') +
+      next +
+      '<p class="tool-note">החישוב סופר רק כסף שלא יצא מהכיס: בלי ריבית ובלי רווחים. ' + (sol ? 'כדי שהוא באמת יחכה לך, מעבירים אותו הצידה ביום שהמשכורת נכנסת.' : 'כדי שהוא באמת יישאר, מעבירים אותו הצידה ביום שהמשכורת נכנסת.') + '</p>' +
+      '<div class="tool-links">' + toolLink('discharge', 'וכמה מענק ופיקדון יחכו לך? לחשב', 'tool_link') + (BY_ID['1.1'] && (!l || l.id !== '1.1') && isUnlocked(BY_ID['1.1']) ? lessonLink('1.1', 'לאן המשכורת נעלמת? לשיעור על תקציב') : '') + '</div>' +
+      toolFoot('הכלי מחשב לפי מה שבחרת. הסכומים שלך נשארים בטלפון.');
+  }
+  // a slider moved: the number is saved and everything around the thumb is redrawn; the thumb itself stays under the finger
+  function leftRanged(el, final) {
+    var k = el.getAttribute('data-k'), v = Math.round(+el.value);
+    if (el.getAttribute('data-id') !== 'left' || (k !== 'daily' && k !== 'cut') || !isFinite(v)) return;
+    el.style.setProperty('--p', leftPct(v, +el.min, +el.max));
+    el.setAttribute('aria-valuetext', v + ' שקלים ביום');
+    if (final) { if (view === 'tools') render(); return; }
+    var box = el.closest('.tool');
+    if (box) box.classList.add('redraw'); // nothing grows or pops again on every step of the thumb
+    toolSet('left', function (c) { c[k] = v; if (k === 'daily' && c.cut != null && c.cut > v) c.cut = v; }, el);
+  }
+  // what the measurement gets: ranges and choices, never a sum or a date
+  function leftProps() {
+    var st = leftState(), c = leftCalc(st), sh = c && st.daily ? st.cut / st.daily : 0;
+    if (!c) return null;
+    return { tool_id: 'left_at_discharge', months_band: c.months < 6 ? '<6' : c.months < 12 ? '6-11' : c.months < 18 ? '12-17' : c.months < 24 ? '18-23' : '24+',
+      daily_band: st.daily < 20 ? '<20' : st.daily < 30 ? '20-29' : st.daily < 50 ? '30-49' : '50+', daily_set: st.dailySet, cut_set: st.cutSet,
+      cut_share_band: sh <= 0 ? '0' : sh < 0.25 ? '<25' : sh < 0.5 ? '25-49' : sh < 0.75 ? '50-74' : '75+',
+      saving_band: toolBand(c.saving), goal_set: !!st.goal, goal_reached: st.goal ? c.saving >= st.goal : null, status: S.status };
+  }
+  // once per open of the sheet, the first time a result is on the screen
+  var leftFrom = null, leftSent = false;
+  function leftCompleted() {
+    var p = leftProps();
+    if (!p || leftSent) return;
+    leftSent = true;
+    p.from = leftFrom; p.first_time = !(S.tools.left && S.tools.left.done); p.lessons_done = doneCount();
+    if (S.tools.left && !S.tools.left.done) { S.tools.left.done = true; save(); }
+    p.$set = { left_tool_done: true };
+    track('tool_completed', p);
+  }
 
   // ----- the pikadon checker (level 2) -----
   function checkBody() {
@@ -6851,6 +7030,15 @@
       case 'tool': openTool(id, el.getAttribute('data-from') || 'tools', el.getAttribute('data-src'), +el.getAttribute('data-amt') || 0); break;
       case 'tools-go': setView('tools'); toolsViewed(el.getAttribute('data-from') || 'intro'); break;
       case 'tool-lesson': sfx.tap(); startFrom = 'tool_locked'; startLesson(id); startFrom = null; break;
+      // 0.49: the lesson a tool's result leads to starts at once (it stands alone, or it is the person's next one)
+      case 'tool-next-lesson': {
+        var nlTool = el.getAttribute('data-tool'), nlWas = !!(S.inProgress && S.inProgress.lessonId === id), nlFirst = !doneCount() && !S.lessonStartedOnce;
+        if (!BY_ID[id] || TOOL_IDS.indexOf(nlTool) < 0) break;
+        sfx.tap(); startFrom = 'tool'; startLesson(id); startFrom = null;
+        if (view === 'lesson' && session && session.lesson && session.lesson.id === id)
+          track('lesson_started_from_tool', { tool_id: nlTool, lesson_id: id, resumed: nlWas, first_ever: nlFirst, lessons_done: doneCount(), tool_from: leftFrom });
+        break;
+      }
       // 0.12 colors
       case 'skin': skinTap(id, el.getAttribute('data-from') || 'profile'); break;
       case 'skin-lesson': sfx.tap(); startFrom = el.getAttribute('data-from') === 'intro' ? 'skins_intro' : 'skin_locked'; startLesson(id); startFrom = null; break;
@@ -6892,7 +7080,7 @@
       case 'tool-calc': if (toolInfo(id)) calcSheet(id, id); break;
       case 'tool-set': {
         var tk = id, tf = el.getAttribute('data-k');
-        if (['check', 'growth', 'fees', 'plan'].indexOf(tk) < 0 || !tf) break;
+        if (['check', 'growth', 'fees', 'plan', 'left'].indexOf(tk) < 0 || !tf) break;
         var tv = el.getAttribute('data-v'), td = +el.getAttribute('data-d') || 0;
         toolSet(tk, function (c) { toolSetField(tk, c, tf, tv, td); });
         break;
@@ -6997,7 +7185,7 @@
       case 'peek': peekSheet(); break;
       case 'term': termSheet(+el.getAttribute('data-i')); break;
       case 'quit': quitSheet(); break;
-      // 0.48: the decision simulation
+      // 0.50: the decision simulation
       case 'sim-preview': sfx.tap(); simSheet(el.getAttribute('data-from') || 'path'); break;
       case 'sim-start':
         sfx.tap();
@@ -7297,6 +7485,7 @@
 
   function onInput(e) {
     if (e.target.getAttribute && e.target.getAttribute('data-act') === 'tool-num') { toolTyped(e.target, false); return; }
+    if (e.target.getAttribute && e.target.getAttribute('data-act') === 'tool-range') { leftRanged(e.target, false); return; }
     if (e.target.classList && e.target.classList.contains('num') && session) {
       var st = step();
       st.input = e.target.value;
@@ -7553,7 +7742,16 @@
     document.documentElement.dir = 'rtl';
     document.addEventListener('click', onClick);
     document.addEventListener('input', onInput);
-    document.addEventListener('change', function (e) { if (e.target.getAttribute && e.target.getAttribute('data-act') === 'tool-num') toolTyped(e.target, true); });
+    document.addEventListener('change', function (e) {
+      var ca = e.target.getAttribute && e.target.getAttribute('data-act');
+      if (ca === 'tool-num') toolTyped(e.target, true);
+      else if (ca === 'tool-range') leftRanged(e.target, true);
+      // 0.49: the enlistment month and year are plain <select>s (the phone's own wheel)
+      else if (ca === 'tool-sel' && e.target.getAttribute('data-id') === 'left' && /^(em|ey)$/.test(e.target.getAttribute('data-k') || '')) {
+        var sk = e.target.getAttribute('data-k'), sv = +e.target.value || null;
+        toolSet('left', function (c) { c[sk] = sv; });
+      }
+    });
     // 0.19 (Daniel: "שאי אפשר יהיה להעתיק טקסט"): no selecting, copying or long-press menu outside the boxes people type
     // in (the transfer code and the message to copy by hand stay copyable). styles.css turns off selection too.
     var typingBox = function (t) { return !!(t && t.closest && t.closest('input, textarea')); };
