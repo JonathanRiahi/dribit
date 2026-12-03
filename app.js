@@ -3693,7 +3693,7 @@
     var today = st.days === 1, count = !(st.goal.share > 0);
     return '<div class="card pa-check"><div class="rc-head"><span class="rc-ic">' + ICON.target + '</span><div>' +
       '<b>' + (today ? 'היעד של היום: ' : 'היעד שקבעת: ') + esc(st.goal.label) + '</b>' +
-      '<span>' + (today ? 'איך הולך? מסמנים כאן, ומקבלים ' : 'איך הלך? מסמנים כאן, ומקבלים ') + plus(+PA.checkPoints || 0) + ' נקודות.</span></div></div>' +
+      '<span>' + (today ? 'איך הולך? ' : 'איך הלך? ') + 'מסמנים כאן. כל תשובה שווה ' + (+PA.checkPoints || 0) + ' נקודות.</span></div></div>' +
       '<div class="row"><button class="btn gold" data-act="pa-check" data-v="1">' + (count ? 'ספרתי' : 'עמדתי בזה') + '</button>' +
       '<button class="btn ghost" data-act="pa-check" data-v="0">לא הפעם</button></div></div>';
   }
