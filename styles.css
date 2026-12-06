@@ -2188,6 +2188,20 @@ details.faq p { padding: 0 14px 12px; color: var(--ink-2); font-size: 15px; line
 .sim-more .btn { width: auto; flex: 1; }
 @media (prefers-reduced-motion: reduce) { .sim-hud-in.hit, .sim-float, .sim-hero .pic { animation: none; } }
 
+/* 0.55: a simulation for every unit. Its circle closes the unit, locked until the unit's lessons are done. */
+.node.sim.locked { background: var(--surface-2); color: var(--ink-3); box-shadow: 0 7px 0 var(--line); }
+.node.sim.locked:active { box-shadow: 0 1px 0 var(--line); }
+.sim-node.locked .node-label { color: var(--ink-3); font-weight: 600; }
+.sim-lock { display: flex; align-items: flex-start; gap: 8px; background: var(--surface-2); color: var(--ink-2); border-radius: var(--r-md); padding: 10px 12px; font-size: 15px; line-height: 1.5; }
+.sim-lock svg { width: 18px; height: 18px; flex: none; margin-top: 2px; }
+.sim-days i.long { position: relative; overflow: hidden; background: var(--surface-2); }
+.sim-days i.long b { position: absolute; inset-block: 0; inset-inline-start: 0; border-radius: 999px; background: var(--ink-3); transition: width .4s; }
+.sim-hud-in.neg .sim-days i.long { background: var(--surface); }
+.sim-gap.in { background: var(--ok-bg); color: var(--ok-ink); }
+.sim-receipt li.in > b { color: var(--ok-ink); }
+.sim-opts .so-l small { display: block; font-weight: 400; font-size: 13.5px; color: var(--ink-2); margin-top: 1px; }
+.sim-float.in { color: var(--ok); }
+
 /* ---------- 0.50: the personal step at the end of lesson 1 (config.practicalAction) ---------- */
 .pa-wrap { min-height: 100%; display: flex; flex-direction: column; gap: 16px; padding-block: 18px calc(24px + env(safe-area-inset-bottom, 0px)); }
 .pa-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
