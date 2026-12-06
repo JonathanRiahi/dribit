@@ -2244,3 +2244,9 @@ details.faq p { padding: 0 14px 12px; color: var(--ink-2); font-size: 15px; line
 .sheet.ask-exit h3 { text-align: center; }
 .sheet.ask-exit .xa-opts { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 2px; }
 .sheet.ask-exit .xa-opt { text-align: right; justify-content: flex-start; font-weight: 600; }
+
+/* 0.56: the reminder ask right after the goal for tomorrow (the leak-fix plan of 6.12) */
+.pa-remind .btn { width: 100%; }
+.pa-remind .btn.text { margin-top: -6px; }
+.pa-remind-goal { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: var(--gold-soft); color: var(--ink); font-size: 14.5px; }
+.pa-remind-goal svg { width: 18px; height: 18px; flex: none; color: var(--flame); }
