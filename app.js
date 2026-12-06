@@ -3867,6 +3867,18 @@
         }).join('') + '</div>' +
         (PA.privacy ? '<p class="fine center">' + ICON.lock + esc(PA.privacy) + '</p>' : '') + '</article></div>';
     }
+    if (s.pa.stage === 'remind') {
+      var rg = paGoal(s.paGoal);
+      return '<div class="pa-wrap gutter"><div class="pa-top"><span class="eyebrow">' + esc(PA.eyebrow || 'ועכשיו אצלך') + '</span></div>' +
+        '<article class="explain-card flat pa-card pa-remind"><div class="ask-ic">' + ICON.bell + '</div>' +
+        (rg ? '<p class="pa-remind-goal">' + ICON.target + '<span>היעד שלך למחר: <b>' + esc(rg.label) + '</b></span></p>' : '') +
+        '<h2>' + esc(PA.remindTitle || 'להזכיר לך מחר לבדוק איך הלך?') + '</h2>' +
+        '<p class="lead-line">' + (IS_NATIVE ? 'הודעה קצרה מחר אחר הצהריים, ועוד אחת בבוקר בימים שעוד לא עשית שיעור.' : 'הודעה קצרה מחר בערב, רק אם עוד לא עשית שיעור.') + '</p>' +
+        (S.share || IS_NATIVE ? '' : '<p class="fine">התזכורת עובדת דרך נתוני השימוש, ולכן הדלקה שלה מדליקה גם את שיתוף נתוני השימוש האנונימיים.</p>') +
+        '<button class="btn gold" data-act="pa-remind-on">' + ICON.bell + esc(PA.remindYes || 'כן, תזכירו לי') + '</button>' +
+        '<button class="btn text" data-act="pa-remind-no">' + esc(PA.remindNo || 'לא צריך') + '</button>' +
+        '</article></div>';
+    }
     var a = s.pa.amount, m = paMonth(a);
     return '<div class="pa-wrap gutter">' + top('להמשיך בלי יעד') +
       '<div class="pa-result"><span class="pa-eq">' + shekels(a) + ' ביום</span>' +
@@ -3911,6 +3923,33 @@
     track('practical_action_completed', { action_id: PA.id, goal: g.id, sec: paSec(s), $set: { practical_goal: g.id } });
     nativeReminderPlan(); // tomorrow evening's reminder on the iPhone names the goal
     s.paGoal = g.id;
+    // 0.56 (the leak-fix plan of 6.12): the one reminder ask of lesson 1 comes here, tied to the goal, in the same step
+    if (paRemindDue()) { paRemindStart(s, g); return; }
+    paEnd();
+  }
+  // 0.56: ask here only when the reminder is off and can be turned on from this screen (the done screen's own ask, with
+  // its other states, such as "open in the browser" inside Instagram, stays as it was)
+  function paRemindDue() { return !!PA.remindAsk && doneAskState() === 'off'; }
+  function paRemindStart(s, g) {
+    s.pa.stage = 'remind';
+    openAsked = true; // no second popup over home in this open
+    try { localStorage.setItem(DONE_ASK_KEY, dayKey()); } catch (e) { /* ignore */ } // and no second ask on leaving the done screen
+    track('push_popup_shown', { state: 'off', placement: 'pa_goal', n: askCount('notif'), lessons_done: doneCount(), goal_set: true, goal: g.id });
+    viewIn = true; render(); window.scrollTo(0, 0);
+  }
+  function paRemindOn(btn) {
+    var s = session;
+    if (!s || !s.pa || s.pa.stage !== 'remind') return;
+    if (btn) btn.disabled = true;
+    enableReminder('pa_goal', true, function () { if (session === s && s.pa) paEnd(); });
+  }
+  function paRemindNo() {
+    var s = session;
+    if (!s || !s.pa || s.pa.stage !== 'remind') return;
+    // like "לא עכשיו" on the done screen's ask: the home reminder card waits a week (turning the reminder on clears it)
+    S.reminderNo = { count: ((S.reminderNo && S.reminderNo.count) || 0) + 1, day: dayKey() }; save();
+    track('push_declined', { count: S.reminderNo.count, from: 'pa_goal', state: 'off' });
+    askResult('not_now', 'pa_goal', { state: 'off' });
     paEnd();
   }
   function paSkip() {
@@ -4094,6 +4133,9 @@
       ? (s.passed ? 'רצף של ' + plural(currentStreak(), 'יום אחד', 'ימים') + '. ממשיכים מחר.' : s.firstTryRight + ' נכונות מתוך ' + stepCount() + '. צריך ' + s.need + '. אפשר לנסות שוב.')
       : s.goalHit ? 'עמדת ביעד היומי.' : s.streakUp ? 'רצף של ' + plural(currentStreak(), 'יום אחד', 'ימים') + '.' : 'עוד צעד בדרך.';
     var fdg = s.mode === 'lesson' && s.firstTime ? firstDayGoal() : 0, fdgN = fdg ? Math.min(doneCount(), fdg) : 0;
+    // 0.56 (the leak-fix plan of 6.12): after the very first lesson, one short screen. The points, the goal for tomorrow,
+    // the line to remember, the level, and one button on to lesson 2. Everything else comes back from lesson 2.
+    var lean = firstDoneLean(s);
     if (fdg) sub = fdgN >= fdg ? 'עמדת ביעד של היום הראשון.' : 'שיעור ' + fdgN + ' מתוך ' + fdg + ' של היום הראשון.';
     var art = CFG.images && CFG.images.done;
     var correctPts = s.xp - s.bonus - s.perfectBonus - s.speedBonus - (s.streakBonus || 0);
@@ -4124,10 +4166,10 @@
         '<div class="tile time"><div class="t-label">זמן</div><div class="t-val">' + ltr(clock(s.time)) + '</div></div>' +
       '</div>' +
       paDoneCard(s) + // 0.50: the goal for tomorrow, right after the personal step
-      leftDoneCard(s) + // 0.51: and the way from that step's number to the release calculator
-      (fdg ? firstDayCard(s, fdg, fdgN) : '') +
+      (lean ? '' : leftDoneCard(s)) + // 0.51: and the way from that step's number to the release calculator (0.56: not after lesson 1: 1 of 12 opened it)
+      (fdg && !lean ? firstDayCard(s, fdg, fdgN) : '') + // 0.56: after lesson 1 the line under the title already says "שיעור 1 מתוך 3"
       // 0.45: the offer card sits right under the tiles (before, it came after five other cards, under the fold)
-      (l ? doneTeaser(s, l) : '') +
+      (l && !lean ? doneTeaser(s, l) : '') +
       // 0.19 (Daniel: "המסך מבולגן"): the level bar and one line; where the points came from opens on a tap
       '<div class="card tight done-level">' +
         '<div class="progress-row"><span>שלב ' + r.n + '</span><span class="bar gold"><i data-w="' + fillPct(r.pct) + '" style="width:' + fillPct(s.pctBefore) + '%"></i></span><span>' + (r.last ? '' : 'שלב ' + (r.n + 1)) +
@@ -4137,11 +4179,11 @@
         '<details class="pts-details"><summary>פירוט הנקודות</summary><ul class="rules">' + rows + '</ul>' +
           '<p class="fine">היעד היומי: ' + fmt(todayXp()) + ' מתוך ' + fmt(S.goalXp) + '. <button class="link" data-act="explain" data-what="points">בשביל מה הנקודות?</button></p></details>' +
       '</div>' +
-      (s.mode === 'lesson' ? energyDoneCard(s) : s.mode === 'practice' ? energyGainCard(s) : '');
+      (lean ? '' : s.mode === 'lesson' ? energyDoneCard(s) : s.mode === 'practice' ? energyGainCard(s) : '');
     if (s.mode === 'repair' && !s.passed && repairInfo()) html += '<button class="btn gold" data-act="repair">לנסות שוב</button>';
     if (l) {
       html += '<div class="takeaway remember"><div class="eyebrow">משפט לזכור</div><p>' + esc(l.remember) + '</p></div>' +
-        ratingRow(l) + intentCard(l) + amountCard(l) + (MISSIONS_ON ? missionCard(l, true) : '') + offerCard(l);
+        (lean ? '' : ratingRow(l) + intentCard(l) + amountCard(l) + (MISSIONS_ON ? missionCard(l, true) : '') + offerCard(l));
     }
     // iPhone: the install ask comes right after the first lesson, while the win is fresh (Android keeps the home card)
     if (s.mode === 'lesson' && s.firstTime && INSTALL.showOnDone && IS_IOS && doneCount() === INSTALL.afterLessons) {
@@ -4152,7 +4194,7 @@
     if (s.mode === 'lesson' && S.status) html += nextUpCard(l); // 0.22: no status yet = the next lesson is not known yet
     html += legalLine(false) + '<div class="spacer"></div>';
     // after a lesson (or a rescued streak), not after practice: the win is worth sending to friends
-    if (INVITE.enabled && doneCount() >= INVITE.afterLessons && (s.mode === 'lesson' || (s.mode === 'repair' && s.passed))) {
+    if (!lean && INVITE.enabled && doneCount() >= INVITE.afterLessons && (s.mode === 'lesson' || (s.mode === 'repair' && s.passed))) {
       var chal = socOn() && !!S.social.ref && s.mode === 'lesson' && s.firstTry > 0 && !!l; // 0.31: "tries to beat me"
       html += '<button class="btn text invite-link" data-act="invite" data-from="' + (chal ? 'challenge' : 'done') + '" data-id="' + esc(l ? l.id : '') + '">' + ICON.share + (chal ? 'לאתגר חבר' : 'להזמין חבר') + '</button>';
     }
@@ -4170,6 +4212,13 @@
         '<button class="btn text" data-act="done-home">חזרה למסלול</button>';
     } else html += '<button class="btn" data-act="done-home">המשך</button>';
     return html + '</div></div>';
+  }
+  // 0.56: the lean done screen of the first lesson (config.firstDone.simple)
+  var FIRST_DONE = CFG.firstDone || { simple: false };
+  function firstDoneLean(s) {
+    var on = !!(FIRST_DONE.simple && s && s.mode === 'lesson' && s.firstTime && doneCount() === 1);
+    if (on && !s.leanShown) { s.leanShown = true; track('first_done_lean_shown', { lesson_id: s.lesson ? s.lesson.id : null, goal_set: !!(s.paGoal && paGoal(s.paGoal)), reminders_on: pushState() === 'on' }); }
+    return on;
   }
   // ---------- 0.33: from the done screen straight to the next lesson ----------
   // The 17.11 data: of those who finished 3+ lessons 4 of 6 came back, of those who finished one, 1 of 9. So the first
@@ -4994,6 +5043,7 @@
     track('push_subscribed', { endpoint: j.endpoint, p256dh: keys.p256dh, auth: keys.auth, hour: RCFG.hour, from: from, $set: { reminders: true } });
     askResult('on', from);
     flush();
+    webReminderPlan();
   }
   // withShare: the profile switch also turns usage-data sharing on (the sender finds subscriptions there), but only
   // once the reminder is actually on
@@ -5056,6 +5106,7 @@
     save();
     track('push_unsubscribed', { endpoint: endpoint, reason: reason, $set: { reminders: false } });
     flush();
+    metaPut('plan', '');
     if (!pushSupported()) return;
     swReady().then(function (reg) { return reg.pushManager.getSubscription(); })
       .then(function (sub) { if (sub) return sub.unsubscribe(); })
@@ -5070,7 +5121,37 @@
       return reg.pushManager.getSubscription().then(function (sub) { return sub || subscribePush(reg); });
     }).then(function (sub) {
       if (sub.endpoint !== S.reminder.endpoint) saveSubscription(sub, 'renew'); else metaPut('uid', S.uid);
+      webReminderPlan();
     }).catch(function () { /* keep the saved state */ });
+  }
+  // ---------- 0.56: the web reminder speaks to the person too (the leak-fix plan of 6.12) ----------
+  // tools/send-reminders.js sends one line for everyone. The iPhone app's reminders have, since 0.44, named the goal for
+  // tomorrow, the streak and the next lesson. Now the web gets the same lines: every open and every finished lesson
+  // writes the next two weeks' evening lines into the store the service worker reads (dribit-meta, key 'plan'), and the
+  // worker shows the line of that day instead of the general one. A day with no line of its own keeps the sender's line.
+  // Nothing here leaves the phone; the worker records only the kind of line it showed (push_shown, kind).
+  function webReminderPlan() {
+    if (IS_NATIVE) return;
+    if (!S.reminder || !S.reminder.on || !DATA) { metaPut('plan', ''); return; }
+    var items = [], d0 = new Date(), doneToday = S.lastDay === dayKey(), hr = +RCFG.hour || 18;
+    for (var i = 0; i < 14; i++) {
+      if (i === 0 && doneToday) continue;
+      var day = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() + i), key = dayKey(day);
+      var at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), hr, 0, 0, 0).getTime();
+      items.push({ id: 'daily-' + key + '-0', day: i, slot: 0, at: at, key: key }, { id: 'daily-' + key + '-1', day: i, slot: 1, at: at, key: key });
+    }
+    var byId = {}; items.forEach(function (it) { byId[it.id] = it; });
+    var perDay = {};
+    reminderPersonal(items).forEach(function (r) { var it = byId[r.id]; (perDay[it.key] = perDay[it.key] || [])[it.slot] = r; });
+    var plan = {};
+    Object.keys(perDay).forEach(function (key) {
+      var m = perDay[key][0], e = perDay[key][1], evening = e && /^(goal|late|late_off)$/.test(e.kind);
+      // one reminder a day on the web: the evening's own news first, else the morning's personal line. The general lines
+      // and "we stop here" stay the sender's (it keeps sending every day, so "we stop" would not be true)
+      var r = evening ? e : m && m.kind !== 'line' && m.kind !== 'last' ? m : e && e.kind !== 'line' && e.kind !== 'last' ? e : null;
+      if (r) plan[key] = { t: r.title, b: r.body, k: r.kind };
+    });
+    metaPut('plan', JSON.stringify(plan));
   }
   // ---------- Daily reminder in the iPhone app (0.27) ----------
   // The phone itself shows the reminder, so there is no subscription and no sender. Each time the app opens, comes back
@@ -5163,7 +5244,8 @@
     setTimeout(function () { if (view === 'home' && !sheetOpen && !tour) previewSheet(cur.id, 'reminder'); }, 500);
   }
   function nativeReminderPlan() {
-    if (!IS_NATIVE || !S.reminder || !S.reminder.on) return;
+    if (!IS_NATIVE) { webReminderPlan(); return; } // 0.56: the web's lines are planned at the same moments
+    if (!S.reminder || !S.reminder.on) return;
     nativeCall('notifications.schedule', { items: reminderPersonal(nativeReminderItems()) }).catch(function () { /* ignore */ });
   }
   function nativeReminderOn(from, fin) {
@@ -7818,6 +7900,8 @@
       case 'pa-skip': paSkip(); break;
       case 'pa-check': paCheck(el.getAttribute('data-v') === '1'); break;
       case 'pa-again': paAgain(); break;
+      case 'pa-remind-on': paRemindOn(el); break;
+      case 'pa-remind-no': paRemindNo(); break;
       case 'pa-finish':
         if (S.pa && S.pa.checked) track('practical_goal_ended', { action_id: PA.id, goal: S.pa.goal, ok: S.pa.checked.ok, n: S.pa.n });
         closeSheet(); render();
