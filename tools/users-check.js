@@ -273,6 +273,56 @@ const V53 = (v) => `match(${v}, '^(0\\\\.(5[3-9]|[6-9][0-9])|[1-9])')`;
     FROM (${PA}) GROUP BY k ORDER BY k`);
 
 
+  // ---------- 6.12.2026 (leak-fix plan, step 0): does what is already built work? ----------
+  // a) D1 of the people who finished a lesson on their first day, split by whether a reminder was on by the end of that
+  //    day (push_subscribed on the web, native_reminder_on in the iPhone app). Says whether the reminder is worth chasing.
+  const REM = `
+    SELECT p.person_id AS person_id, p.d0 AS d0, p.ds AS ds, ${R.TODAY} AS td, coalesce(e.fin0, 0) AS fin0, coalesce(e.rem0, 0) AS rem0,
+      coalesce(e.asked0, 0) AS asked0, p.ia AS ia
+    FROM (
+      SELECT person_id, toDate(toTimeZone(min(timestamp), 'Asia/Jerusalem')) AS d0, argMin(${CTRY}, timestamp) AS c, groupUniqArray(toDate(${IL})) AS ds,
+        max(${IOS_APP}) AS ia
+      FROM events WHERE ${OPEN} AND ${SINCE} AND ${T} GROUP BY person_id
+    ) p LEFT JOIN (
+      SELECT e.person_id AS person_id,
+        countIf(e.event = 'lesson_completed' AND toDate(${IL}) = f.d0) > 0 AS fin0,
+        countIf(e.event IN ('push_subscribed', 'native_reminder_on') AND toDate(${IL}) = f.d0) > 0 AS rem0,
+        countIf(e.event = 'push_popup_shown' AND toDate(${IL}) = f.d0) > 0 AS asked0
+      FROM events e INNER JOIN (
+        SELECT person_id, toDate(toTimeZone(min(timestamp), 'Asia/Jerusalem')) AS d0 FROM events WHERE ${OPEN} AND ${SINCE} AND ${T} GROUP BY person_id
+      ) f ON e.person_id = f.person_id
+      WHERE e.event IN ('lesson_completed', 'push_subscribed', 'native_reminder_on', 'push_popup_shown') AND ${SINCE} AND ${T}
+      GROUP BY e.person_id
+    ) e ON p.person_id = e.person_id
+    WHERE p.c = 'IL' AND p.d0 >= toDate('2026-11-19')`;
+  await section('תיקון הדליפות, בדיקה 0א: D1 של מי שסיים שיעור ביום הראשון, לפי האם הייתה לו תזכורת דלוקה בסוף אותו יום (חדשים מישראל מאז 19.11)',
+    ['group', 'people', ...R.HEAD], `
+    SELECT multiIf(NOT fin0, '3 did not finish a lesson on day 0', rem0, '1 finished + reminder on', asked0, '2a finished, asked, reminder off', '2b finished, never asked') AS k,
+      count(), ${R.cols()}
+    FROM (${REM}) GROUP BY k ORDER BY k`);
+  await section('בדיקה 0א, לפי פלטפורמה: מסיימי יום 0 בלבד',
+    ['platform', 'reminder on', 'people', ...R.HEAD], `
+    SELECT if(ia, 'iPhone app', 'web'), rem0, count(), ${R.cols()} FROM (${REM}) WHERE fin0 GROUP BY 1, 2 ORDER BY 1, 2`);
+
+  // b) the goal card on the next days (0.50): of the people who set a goal, who opened the app on days 1-7 after it, and did
+  //    that open show the card (practical_goal_shown) and carry goal_due on day_started? 0 shown with returns = a fault.
+  await section('בדיקה 0ב: כרטיס היעד. מי שקבע יעד (0.50+, ישראל), חזר בימים 1-7 אחריו, והאם הכרטיס הופיע',
+    ['set a goal', 'opened on days 1-7 after', 'day_started with goal_due=true', 'saw the card (practical_goal_shown)', 'answered it', 'opened on a later day in another app/browser (surface changed)'], `
+    SELECT count(), countIf(back), countIf(due), countIf(gshown), countIf(gcheck), countIf(back AND surf_changed) FROM (
+      SELECT g.person_id, g.gd AS gd,
+        countIf(${OPEN} AND toDate(${IL}) > g.gd AND toDate(${IL}) <= addDays(g.gd, 7)) > 0 AS back,
+        countIf(e.event = 'day_started' AND ${P('goal_due')} = 'true') > 0 AS due,
+        countIf(e.event = 'practical_goal_shown') > 0 AS gshown,
+        countIf(e.event = 'practical_goal_checked') > 0 AS gcheck,
+        uniqIf(${P('surface')}, ${OPEN} AND toDate(${IL}) > g.gd) > 0 AND argMinIf(${P('surface')}, timestamp, ${OPEN} AND toDate(${IL}) > g.gd) != any(g.surf) AS surf_changed
+      FROM events e INNER JOIN (
+        SELECT person_id, toDate(toTimeZone(min(timestamp), 'Asia/Jerusalem')) AS gd, argMin(${P('surface')}, timestamp) AS surf
+        FROM events WHERE event = 'practical_action_completed' AND ${SINCE19} AND ${T} AND ${ILP} GROUP BY person_id
+      ) g ON e.person_id = g.person_id
+      WHERE ${SINCE19} AND ${T} AND (${OPEN} OR e.event IN ('practical_goal_shown', 'practical_goal_checked'))
+      GROUP BY g.person_id, g.gd
+    )`);
+
   // ---------- 0.53: the KPI list of the analysis document (section 14) ----------
   // activation within 24 hours and time to first value, from the timestamps themselves (so it works for every version)
   const FV = `

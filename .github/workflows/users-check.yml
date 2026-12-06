@@ -11,7 +11,7 @@ on:
         required: false
         default: ''
   push:
-    branches: ['claude/project-thread-wylkwf']
+    branches: ['claude/project-thread-wylkwf', 'claude/project-thread-n6nlcn']
     paths: ['tools/users-check.js', 'tools/retention-def.js', '.github/workflows/users-check.yml']
 
 permissions:
