@@ -2201,6 +2201,19 @@ details.faq p { padding: 0 14px 12px; color: var(--ink-2); font-size: 15px; line
 .sim-receipt li.in > b { color: var(--ok-ink); }
 .sim-opts .so-l small { display: block; font-weight: 400; font-size: 13.5px; color: var(--ink-2); margin-top: 1px; }
 .sim-float.in { color: var(--ok); }
+/* 0.57: a goal picked at the start, payments already committed to, money still due and things put off */
+.sim-goals .opt { justify-content: flex-start; }
+.sim-aim-q { margin-top: 6px; }
+.sim-aim { display: flex; align-items: center; gap: 6px; margin: 6px 4px 0; font-size: 13.5px; font-weight: 700; color: var(--brand); }
+.sim-aim svg { width: 16px; height: 16px; flex: none; }
+.sh-o { font-size: 12.5px; font-weight: 700; color: var(--bad-ink); margin-top: 2px; }
+.sim-gap.out { background: var(--bad-bg); color: var(--bad-ink); }
+.sim-receipt li.owe > b { color: var(--bad-ink); }
+.sim-receipt li.fut { opacity: .72; }
+.sim-receipt li.fut > span b { font-weight: 600; }
+.sim-aim-chip { align-self: center; margin: 2px 0 4px; background: var(--surface-2); color: var(--ink-2); }
+.sim-aim-chip.ok { background: var(--ok-bg); color: var(--ok-ink); }
+.sim-aim-chip svg { width: 15px; height: 15px; }
 
 /* ---------- 0.50: the personal step at the end of lesson 1 (config.practicalAction) ---------- */
 .pa-wrap { min-height: 100%; display: flex; flex-direction: column; gap: 16px; padding-block: 18px calc(24px + env(safe-area-inset-bottom, 0px)); }

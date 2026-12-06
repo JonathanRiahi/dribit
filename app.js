@@ -4491,9 +4491,17 @@
   // Events: simulation_offered (once per simulation), simulation_locked_seen, simulation_started, simulation_choice,
   // simulation_completed, simulation_exited, simulation_rated, simulation_next. All with sim_id and unit. Choice ids and the
   // story's sums only, nothing personal.
+  // 0.57 (Jonathan, 6.12: "הדרך היחידה לנצח היא לבחור את התשובות הקלות ביותר"; then three rounds with GPT): a story can
+  // open with a goal to pick (config goals: the thing that matters to you this month), so the cheapest answer no longer wins
+  // by itself. Money is kept apart by what it is: in the account (bal), payments you already committed to (owe: installments),
+  // money you will get after the end (coming: a salary paid next month) and things you put off (plan: a repair). The
+  // ending looks at the account after commitments, at the lowest point on the way, and at the goal. A story can also count
+  // months or years (period), grow its money (growth, % a year), charge interest on a minus (debtRate) and move with the
+  // market (an event's move, by the choices made before it).
+  // Events: simulation_goal (the goal picked) on top of the 0.55 ones.
   function simOk(c) {
     return !!c && c.enabled !== false && typeof c.id === 'string' && /^[a-z0-9_-]{1,24}$/.test(c.id) && Array.isArray(c.events) && c.events.length > 0 &&
-      c.start > 0 && c.days > 0 && c.daily >= 0;
+      c.start > -1e7 && c.days > 0 && typeof c.daily === 'number' && isFinite(c.daily);
   }
   var SIM = simOk(CFG.simulation) ? CFG.simulation : null; // the first one, of the first unit
   var SIMS = (function () {
@@ -4528,22 +4536,42 @@
   }
   function simSt(c) { return S.sims[c.id] || (S.sims[c.id] = cleanSim(null)); }
   // "250 ₪" in the Hebrew order (like the lesson texts); a minus stays glued to its number
-  function nis(n) { n = Math.round(n); return ltr((n < 0 ? '−' : '') + fmt(Math.abs(n))) + ' ₪'; }
-  function nisIn(n) { return ltr('+' + fmt(Math.round(Math.abs(n)))) + ' ₪'; }
-  function simDays(n) { return n === 1 ? 'יום אחד' : n === 2 ? 'יומיים' : n + ' ימים'; }
-  function simForDays(n) { return n === 1 ? 'ליום אחד' : n === 2 ? 'ליומיים' : 'ל-' + n + ' ימים'; }
+  function nis(n) { n = Math.round(n); return ltr((n < 0 ? '−' : '') + fmt(Math.abs(n))) + ' ₪'; }
+  function nisIn(n) { return ltr('+' + fmt(Math.round(Math.abs(n)))) + ' ₪'; }
+  // 0.57: days, months or years (config period). [one, two, many, the word, per]
+  var SIM_W = { day: ['יום אחד', 'יומיים', 'ימים', 'יום', 'ליום'], month: ['חודש אחד', 'חודשיים', 'חודשים', 'חודש', 'לחודש'], year: ['שנה אחת', 'שנתיים', 'שנים', 'שנה', 'לשנה'] };
+  var SIM_PER_YEAR = { day: 365, month: 12, year: 1 };
+  function simP(c) { c = c || (sim && sim.c) || {}; return SIM_W[c.period] ? c.period : 'day'; }
+  function simW(c) { return SIM_W[simP(c)]; }
+  function simDays(n, c) { var w = simW(c); return n === 1 ? w[0] : n === 2 ? w[1] : n + ' ' + w[2]; }
+  function simForDays(n, c) { var w = simW(c); return n === 1 ? 'ל' + w[0] : n === 2 ? 'ל' + w[1] : 'ל-' + n + ' ' + w[2]; }
+  // "יום 6", "חודש 4", or "גיל 25" when the story counts a person's years (config age = the age at the start)
+  function simWhen(c, d) { return c.age ? 'גיל ' + (c.age + d) : simW(c)[3] + ' ' + d; }
+  function simToWhen(c, d) { return c.age ? 'לגיל ' + (c.age + d) : 'ל' + simW(c)[3] + ' ' + d; }
   // days that already went by when this step is on the screen (-1 = the opening card, events.length = the end)
   function simPassed(c, step) { return step < 0 ? 0 : step >= c.events.length ? c.days : Math.max(0, Math.min(c.days, c.events[step].day - 1)); }
-  // an option as it is now: ifFlag swaps its cost, label or line when an earlier choice set that flag (bought insurance...)
-  function simOpt(o) {
-    var f = o && o.ifFlag;
-    if (!f || !sim || !sim.flags[f.flag]) return o;
+  // a flag (or any of a list of flags) set by an earlier choice
+  function simHas(fl) { return !!sim && (Array.isArray(fl) ? fl : [fl]).some(function (k) { return typeof k === 'string' && !!sim.flags[k]; }); }
+  // an option or an event as it is now: ifFlag (one, or a list where the first match wins) swaps its cost, label, text or
+  // options when an earlier choice set that flag (bought insurance, chose the single stock...)
+  function simMerge(o) {
+    var list = !o || !o.ifFlag ? [] : Array.isArray(o.ifFlag) ? o.ifFlag : [o.ifFlag];
+    var f = list.filter(function (x) { return isRec(x) && simHas(x.flag); })[0];
+    if (!f) return o;
     var x = {};
     Object.keys(o).forEach(function (k) { x[k] = o[k]; });
     Object.keys(f).forEach(function (k) { if (k !== 'flag') x[k] = f[k]; });
     return x;
   }
-  function simCost(o) { var v = Math.round(+o.cost || 0); return Math.max(-1e6, Math.min(1e6, v)); }
+  function simOpt(o) { return simMerge(o); }
+  function simEv(ev) { var x = simMerge(ev); if (x !== ev) x.day = ev.day; return x; }
+  function simCost(o) { var v = Math.round(+o.cost || 0); return Math.max(-1e7, Math.min(1e7, v)); }
+  function simAmt(x) { return isRec(x) && isFinite(+x.amount) ? Math.round(+x.amount) : 0; }
+  function simSum(list) { return list.reduce(function (a, b) { return a + b.amount; }, 0); }
+  // what the ending looks at: the account after the payments already committed to
+  // (countComing: a story where money saved on your name, like a study fund, counts too)
+  function simNet() { return sim.bal - simSum(sim.owe) + (sim.c.countComing ? simSum(sim.coming) : 0); }
+  function simBalLabel(c, v) { var l = c.balLabel || 'בחשבון'; return v < 0 ? l + ' · מינוס' : l; }
   function simSlot() {
     if (!SIM || !UNITS.length || !UNITS[0].vis.length) return null;
     var cur = currentLesson();
@@ -4558,6 +4586,7 @@
   }
   function simProps(c, x) {
     var p = { sim_id: c.id, unit: simUnitId(c) };
+    if (sim && sim.c === c && sim.aim) p.goal = sim.aim.id;
     Object.keys(x || {}).forEach(function (k) { p[k] = x[k]; });
     return p;
   }
@@ -4590,7 +4619,7 @@
       return;
     }
     openSheet(head +
-      '<div class="chips"><span class="chip">' + ICON.clock + 'כ-2 דקות</span><span class="chip">' + c.events.length + ' החלטות</span>' +
+      '<div class="chips"><span class="chip">' + ICON.clock + 'כ-' + (c.events.length > 5 ? 3 : 2) + ' דקות</span><span class="chip">' + c.events.length + ' החלטות</span>' +
       // like the lesson card: before the first finished lesson, no talk of points
       (doneCount() && !st.paid && c.points > 0 ? '<span class="chip pts">' + ICON.coin + Math.floor(c.points) + ' נקודות</span>' : '') +
       (played && last != null ? '<span class="chip ok">' + ICON.check + 'בפעם הקודמת: ' + (last < 0 ? 'מינוס ' + nis(-last) : 'נשארו ' + nis(last)) + '</span>' : '') + '</div>' +
@@ -4601,6 +4630,7 @@
     var st = simSt(c), again = st.plays > 0;
     st.plays++; save();
     sim = { c: c, step: -1, bal: c.start, hud: c.start, low: c.start, picks: [], ins: [], now: [], flags: {}, backs: [], picked: null, gap: 0, from: from || null, replay: again,
+      aim: null, owe: [], coming: [], plan: [], flow: c.daily, growth: +c.growth || 0, paidDaily: 0, gain: 0, interest: 0, info: null,
       t0: Date.now(), at: Date.now(), shown: null, barW: null, just: false, end: null };
     track('simulation_started', simProps(c, { from: sim.from, replay: again, plays: st.plays, lessons_done: doneCount(), $set_once: { first_simulation_day: dayKey() } }));
     setView('sim');
@@ -4617,8 +4647,28 @@
     openSheet('<h3>לצאת מהאתגר?</h3><p class="lead">ההחלטות לא נשמרות, ואפשר להתחיל אותו שוב מתי שרוצים.</p>' +
       '<div class="row"><button class="btn" data-act="close-sheet">להמשיך</button><button class="btn ghost" data-act="sim-quit-confirm">לצאת</button></div>');
   }
+  // 0.57: the goal is picked on the opening card, and the story starts right after
+  function simGoal(gid) {
+    if (!sim || sim.step >= 0 || sim.aim || !Array.isArray(sim.c.goals)) return;
+    var g = sim.c.goals.filter(function (x) { return x.id === gid; })[0];
+    if (!g) return;
+    sim.aim = g;
+    track('simulation_goal', simProps(sim.c, { goal: g.id, replay: sim.replay }));
+    simNext();
+  }
+  // need = a flag (or any of a list) the story's choices must set; avoid = flags that undo it (sold in a panic); min = the
+  // account after commitments must reach this sum
+  // (low = the account must never go below this sum on the way: money you need in a year can't drop 20% first)
+  function simGoalMet() {
+    var g = sim.aim;
+    // need = one of these flags, needAll = every one of them; min = net worth at the end (with what is still coming when the
+    // story counts it), minBal = only what is in the account; low = the lowest point on the way
+    return !!g && (!g.need || simHas(g.need)) && (!Array.isArray(g.needAll) || g.needAll.every(function (f) { return simHas(f); })) &&
+      (!g.avoid || !simHas(g.avoid)) && (typeof g.min !== 'number' || simNet() >= g.min) && (typeof g.minBal !== 'number' || sim.bal >= g.minBal) &&
+      (typeof g.low !== 'number' || sim.low >= g.low);
+  }
   function simPick(oid) {
-    var ev = sim && !sim.end && sim.c.events[sim.step];
+    var ev = sim && !sim.end && simEv(sim.c.events[sim.step]);
     if (!ev || sim.picked) return;
     var raw = ev.options.filter(function (x) { return x.id === oid; })[0];
     if (!raw) return;
@@ -4627,9 +4677,17 @@
     sim.bal -= cost;
     sim.low = Math.min(sim.low, sim.bal);
     sim.picks.push({ ev: ev, o: o, cost: cost });
-    if (typeof raw.flag === 'string') sim.flags[raw.flag] = true;
-    // money that comes back later (the deposit pays the driving lessons back, a refund...): it lands on its day
-    if (isRec(o.back) && o.back.amount > 0 && o.back.day > ev.day) sim.backs.push({ day: Math.min(sim.c.days, Math.floor(o.back.day)), amount: Math.round(o.back.amount), text: String(o.back.text || ''), of: ev.id });
+    [].concat(raw.flag || [], o.flag && o.flag !== raw.flag ? o.flag : [], o.sets || []).forEach(function (f) { if (typeof f === 'string') sim.flags[f] = true; });
+    // money that moves later: back = on a day of the story (a refund in, or a card charge out), owe = payments already
+    // committed to (the rest of the installments), coming = money due after the end (a salary paid next month), plan = a
+    // thing put off (a repair): said at the end, never counted as a debt
+    if (isRec(o.back) && simAmt(o.back) && o.back.day > ev.day) sim.backs.push({ day: Math.min(sim.c.days, Math.floor(o.back.day)), amount: simAmt(o.back), text: String(o.back.text || ''), of: ev.id, cut: o.back.cut === true, label: o.back.label ? String(o.back.label) : null });
+    if (simAmt(o.owe) > 0) sim.owe.push({ amount: simAmt(o.owe), text: String(o.owe.text || ''), of: ev.id });
+    if (simAmt(o.coming) > 0) sim.coming.push({ amount: simAmt(o.coming), text: String(o.coming.text || ''), of: ev.id });
+    if (simAmt(o.plan) > 0) sim.plan.push({ amount: simAmt(o.plan), text: String(o.plan.text || ''), of: ev.id });
+    if (typeof o.daily === 'number' && isFinite(o.daily)) sim.flow = o.daily;
+    if (typeof o.dailyAdd === 'number' && isFinite(o.dailyAdd)) sim.flow += o.dailyAdd; // a raise, a second job: on top of what flows now
+    if (typeof o.growth === 'number' && isFinite(o.growth)) sim.growth = o.growth; // sold into a deposit: it grows slower from now on
     sim.just = true;
     track('simulation_choice', simProps(sim.c, { step: sim.step + 1, event_id: ev.id, choice_id: raw.id, cost: cost, balance_after: sim.bal,
       sec: Math.round((Date.now() - sim.at) / 1000), replay: sim.replay }));
@@ -4639,21 +4697,40 @@
   function simNext() {
     if (!sim || sim.end || (sim.step >= 0 && !sim.picked)) return;
     var c = sim.c, was = simPassed(c, sim.step);
+    if (sim.step < 0 && Array.isArray(c.goals) && c.goals.length && !sim.aim) return;
     sim.step++;
-    var now = simPassed(c, sim.step), last = sim.step >= c.events.length;
-    sim.gap = now - was; // the days between two decisions take their small daily spending
-    // day by day, so the lowest point on the way is real (6.12: a refund on day 28 doesn't pay the bills of day 15):
-    // money due that day lands first (a refund, a salary), then the day's small spending
+    var now = simPassed(c, sim.step), last = sim.step >= c.events.length, per = SIM_PER_YEAR[simP(c)];
+    sim.gap = now - was;
+    // day by day (or month by month), so the lowest point on the way is real (6.12: a refund on day 28 doesn't pay the
+    // bills of day 15): money due that day lands first, then the growth or the interest, then the day's own flow
+    var info = { n: sim.gap, flow: 0, gain: 0, interest: 0, flowAt: sim.flow };
     sim.now = [];
     for (var d = was + 1; d <= now; d++) {
       sim.backs.filter(function (b) { return b.day <= d; }).forEach(function (b) { sim.now.push(b); sim.bal += b.amount; sim.ins.push(b); });
       sim.backs = sim.backs.filter(function (b) { return b.day > d; });
-      sim.bal -= c.daily;
+      if (sim.growth && sim.bal > 0) { var g = Math.round(sim.bal * sim.growth / 100 / per); sim.bal += g; sim.gain += g; info.gain += g; }
+      if (c.debtRate && sim.bal < 0) { var r = Math.round(-sim.bal * c.debtRate / 100 / per); sim.bal -= r; sim.interest += r; info.interest += r; }
+      sim.bal -= sim.flow; sim.paidDaily += sim.flow; info.flow += sim.flow;
       sim.low = Math.min(sim.low, sim.bal);
     }
+    sim.info = info;
+    var ev = !last && simEv(c.events[sim.step]);
     // the next event's own income (a grant, a salary) comes on its day, before its decision
-    var ev = !last && c.events[sim.step];
     if (ev && ev.income > 0) { var inc = { day: ev.day, amount: Math.round(ev.income), text: String(ev.incomeText || '') }; sim.now.push(inc); sim.ins.push(inc); sim.bal += inc.amount; }
+    // the market moves before the decision, by what was chosen before (move: { flag: %, 'a+b': % when both flags are set,
+    // ..., default: % }; the first key that matches wins). The story's own endMove moves it once more after the last decision.
+    var mvFrom = ev || (last && isRec(c.endMove) ? { move: c.endMove, moveText: c.endMoveText, day: c.days, id: null } : null);
+    if (mvFrom && isRec(mvFrom.move) && sim.bal > 0) {
+      var key = Object.keys(mvFrom.move).filter(function (k) { return k !== 'default' && k.split('+').every(function (f) { return !!sim.flags[f]; }); })[0];
+      var pct = key ? +mvFrom.move[key] : +mvFrom.move['default'] || 0;
+      var amt = Math.round(sim.bal * pct / 100);
+      if (amt) {
+        // moveText: one line, or lines by the same keys as move (money that sat in a deposit earned interest, it did not "fall 16%")
+        var mt = mvFrom.moveText, mtx = isRec(mt) ? (key && typeof mt[key] === 'string' ? mt[key] : mt['default']) : mt;
+        var mv = { day: mvFrom.day, amount: amt, text: String(mtx || ''), label: amt < 0 ? 'ירד' : 'עלה', of: mvFrom.id, pct: pct };
+        sim.now.push(mv); sim.ins.push(mv); sim.bal += amt; sim.low = Math.min(sim.low, sim.bal);
+      }
+    }
     sim.picked = null;
     sim.at = Date.now();
     sfx.tap();
@@ -4662,22 +4739,31 @@
     window.scrollTo(0, 0);
   }
   function simFinish() {
-    var c = sim.c, st = simSt(c);
+    var c = sim.c, st = simSt(c), net = simNet(), met = simGoalMet(), has = !!sim.aim;
     var ends = Array.isArray(c.endings) && c.endings.length ? c.endings : [{ id: 'end', min: -Infinity, title: c.endEyebrow || 'יום המשכורת הגיע', text: '' }];
-    // lowUnder: an ending only for who went below it on the way (finished in plus, but went through a minus)
-    var end = ends.filter(function (e) { return sim.bal >= e.min && (typeof e.lowUnder !== 'number' || sim.low < e.lowUnder); })[0] || ends[ends.length - 1];
+    // min: the account after commitments from this sum up. lowUnder: only who went below it on the way. goal: true = only
+    // when the goal picked at the start was reached, false = only when it was not.
+    var end = ends.filter(function (e) {
+      return (typeof e.min !== 'number' || net >= e.min) && (typeof e.max !== 'number' || net < e.max) && (typeof e.lowUnder !== 'number' || sim.low < e.lowUnder) &&
+        (typeof e.goal !== 'boolean' || (has && e.goal === met));
+    })[0] || ends[ends.length - 1];
     var first = !st.done, before = levelIndex(S.xp), grant = null, pts = 0, spent = 0, earned = 0;
-    st.done++; st.last = sim.bal;
+    st.done++; st.last = net;
     // points once, and only for someone who already met points in a lesson (a new person's first screens stay about the lesson)
     if (!st.paid && doneCount() && c.points > 0) { pts = Math.floor(c.points); st.paid = true; grant = awardXp(pts); }
     save();
-    sim.end = { e: end, pts: pts, first: first };
+    sim.end = { e: end, pts: pts, first: first, net: net, met: met };
     var done = SIMS.filter(function (x) { return S.sims[x.id] && S.sims[x.id].done > 0; }).length;
-    var props = simProps(c, { outcome: end.id, end_balance: sim.bal, low_balance: sim.low, sec: simSec(), replay: sim.replay, first_time: first, points: pts, from: sim.from,
+    var props = simProps(c, { outcome: end.id, end_balance: sim.bal, net_balance: net, low_balance: sim.low, sec: simSec(), replay: sim.replay, first_time: first, points: pts, from: sim.from,
       lessons_done: doneCount(), choices: sim.picks.map(function (p) { return p.ev.id + ':' + p.o.id; }).join(','), sims_done: done,
       $set: { simulation_done: done, simulation_outcome: end.id } });
+    if (has) { props.goal = sim.aim.id; props.goal_met = met; }
+    if (sim.owe.length) props.owe = simSum(sim.owe);
+    if (sim.coming.length) props.coming = simSum(sim.coming);
+    if (sim.plan.length) props.plan = simSum(sim.plan);
+    if (sim.gain) props.gain = sim.gain;
     sim.picks.forEach(function (p) { if (p.cost > 0) spent += p.cost; else earned -= p.cost; props['choice_' + p.ev.id] = p.o.id; });
-    sim.ins.forEach(function (b) { earned += b.amount; });
+    sim.ins.forEach(function (b) { if (b.amount > 0) earned += b.amount; });
     props.spent = spent; props.earned = earned;
     track('simulation_completed', props);
     viewIn = true;
@@ -4688,7 +4774,7 @@
       track('level_up', levelUpProps(grant, before));
       levelUpSheet(grant, before); return;
     }
-    if (sim.bal >= 0) { sfx.done(); confetti(); }
+    if (net >= 0 && sim.low >= 0 && (!has || met)) { sfx.done(); confetti(); }
   }
   function simRate(v) {
     if (!sim || !sim.end || !okWord(v)) return;
@@ -4707,34 +4793,54 @@
       (sim.barW != null ? sim.barW : fillPct(frac)) + '%"></i></div><div class="combo"></div></div>';
   }
   // the account: what is in it now, how long until the goal (the salary, the grant, the flight home), and the days as a
-  // strip (the last mark is the goal). Up to 14 days one mark a day; a longer story gets one bar.
+  // strip (the last mark is the goal). Up to 14 days one mark a day; a longer story gets one bar. Payments already committed
+  // to show under it, and the goal picked at the start sits right below.
   function simHud() {
-    var c = sim.c, passed = simPassed(c, sim.step), left = c.days - passed, neg = sim.hud < 0, dots = '';
+    var c = sim.c, passed = simPassed(c, sim.step), left = c.days - passed, neg = sim.hud < 0, dots = '', owe = simSum(sim.owe);
     if (c.days <= 14) {
       for (var d = 1; d <= c.days; d++) dots += '<i class="' + (d <= passed ? 'past' : d === passed + 1 && sim.step >= 0 ? 'today' : '') + '"></i>';
     } else {
       dots = '<i class="long"><b style="width:' + Math.round(100 * passed / c.days) + '%"></b></i>';
     }
     return '<div class="sim-hud gutter"><div class="sim-hud-in' + (neg ? ' neg' : '') + '" data-sim-box>' +
-      '<div class="sh-col"><span class="sh-l" data-sim-label>' + (neg ? 'בחשבון · מינוס' : 'בחשבון') + '</span><b class="sh-n" data-sim-bal>' + nis(sim.hud) + '</b></div>' +
+      '<div class="sh-col"><span class="sh-l" data-sim-label>' + esc(simBalLabel(c, sim.hud)) + '</span><b class="sh-n" data-sim-bal>' + nis(sim.hud) + '</b>' +
+        (owe > 0 ? '<span class="sh-o">עוד לשלם: ' + nis(owe) + '</span>' : '') + '</div>' +
       '<div class="sh-col end"><span class="sh-l">' + esc(c.goal || 'עד המשכורת') + '</span><b class="sh-d">' + simDays(left) + '</b></div>' +
-      '<div class="sim-days" aria-hidden="true">' + dots + '<i class="pay">' + esc(c.goalMark || '₪') + '</i></div></div></div>';
+      '<div class="sim-days" aria-hidden="true">' + dots + '<i class="pay">' + esc(c.goalMark || '₪') + '</i></div></div>' +
+      (sim.aim && sim.step >= 0 ? '<p class="sim-aim">' + ICON.target + '<span>המטרה שלך: ' + esc(sim.aim.short || sim.aim.label) + '</span></p>' : '') + '</div>';
+  }
+  // what happened between two decisions: the days' own flow, what the money earned, the interest on a minus
+  function simGapLine() {
+    var c = sim.c, i = sim.info, w = simW(c), parts = [];
+    if (!i || i.n <= 0) return '';
+    if (i.flow > 0) parts.push('כל ' + w[3] + ' ' + nis(i.flowAt) + ' על ' + esc(c.dailyShort || 'דברים קטנים') + (i.n > 1 ? ', ביחד ' + nis(i.flow) : ''));
+    else if (i.flow < 0) parts.push(esc(c.flowIn || 'הפקדת') + ' ' + nis(-i.flowAt) + ' כל ' + w[3] + (i.n > 1 ? ', ביחד ' + nis(-i.flow) : ''));
+    if (i.gain > 0) parts.push(esc(c.gainLine || 'הכסף הרוויח') + ' ' + nis(i.gain));
+    if (i.interest > 0) parts.push('ריבית על המינוס: ' + nis(i.interest));
+    return '<p class="sim-gap">' + ICON.clock + '<span>עברו ' + simDays(i.n) + '.' + (parts.length ? ' ' + parts.join('. ') + '.' : '') + '</span></p>';
   }
   function renderSim() {
     if (sim.end) return simDone();
-    var c = sim.c, n = c.events.length, enter = sim.shown === sim.step ? '' : ' in-l', body, foot = '';
+    var c = sim.c, n = c.events.length, enter = sim.shown === sim.step ? '' : ' in-l', body, foot = '', w = simW(c);
     if (sim.step < 0) {
+      var goals = Array.isArray(c.goals) ? c.goals : [];
       body = '<div class="kicker">אתגר · אין תשובות נכונות</div>' +
         '<article class="explain-card has-pic flat sim-intro">' + picHtml({ pic: c.pic || 'money-with-wings' }) + '<h2>' + esc(c.title) + '</h2><p>' + esc(c.intro || c.what || '') + '</p>' +
-        (c.daily > 0 ? '<div class="example"><span class="eyebrow">חשוב לדעת</span><p>' + (c.dailyNote ? esc(c.dailyNote) :
+        (c.daily > 0 || c.dailyNote ? '<div class="example"><span class="eyebrow">חשוב לדעת</span><p>' + (c.dailyNote ? esc(c.dailyNote) :
           'בכל יום יורדים מהחשבון בערך ' + nis(c.daily) + ' על ' + esc(c.dailyLabel || 'דברים קטנים') + '. זה קורה לבד, גם בימים שבין החלטה להחלטה.') + '</p></div>' : '') +
         '</article>';
-      foot = '<div class="player-foot gutter"><button class="btn" data-act="sim-next">מתחילים</button></div>';
+      if (goals.length) {
+        body += '<div class="kicker sim-aim-q">' + esc(c.goalsQ || 'מה הכי חשוב לך?') + '</div><div class="options sim-opts sim-goals">' + goals.map(function (g, i) {
+          return '<button class="opt" style="--i:' + i + '" data-act="sim-goal" data-id="' + esc(g.id) + '"><span class="so-l">' + esc(g.label) + (g.text ? '<small>' + esc(g.text) + '</small>' : '') + '</span></button>';
+        }).join('') + '</div><p class="fine center sim-hint">' + esc(c.goalsHint || 'הסיום בודק אם הגעת למטרה, ואיך החשבון עבר את הדרך.') + '</p>';
+      } else {
+        foot = '<div class="player-foot gutter"><button class="btn" data-act="sim-next">מתחילים</button></div>';
+      }
     } else {
-      var ev = c.events[sim.step], o = sim.picked;
-      body = (sim.gap > 0 ? '<p class="sim-gap">' + ICON.clock + '<span>עברו ' + simDays(sim.gap) + '. כל יום ' + nis(c.daily) + ' על ' + esc(c.dailyShort || 'דברים קטנים') + ', ביחד ' + nis(sim.gap * c.daily) + '.</span></p>' : '') +
-        sim.now.map(function (b) { return '<p class="sim-gap in">' + ICON.coin + '<span>נכנסו ' + nis(b.amount) + (b.text ? ': ' + esc(b.text) : '') + '.</span></p>'; }).join('') +
-        '<div class="kicker">יום ' + ev.day + ' · החלטה ' + (sim.step + 1) + ' מתוך ' + n + '</div>' +
+      var ev = simEv(c.events[sim.step]), o = sim.picked;
+      body = simGapLine() +
+        sim.now.map(function (b) { return '<p class="sim-gap ' + (b.amount < 0 ? 'out' : 'in') + '">' + ICON.coin + '<span>' + (b.amount < 0 ? 'ירדו ' + nis(-b.amount) : 'נכנסו ' + nis(b.amount)) + (b.text ? ': ' + esc(b.text) : '') + '.</span></p>'; }).join('') +
+        '<div class="kicker">' + esc(simWhen(c, ev.day)) + ' · החלטה ' + (sim.step + 1) + ' מתוך ' + n + '</div>' +
         '<article class="explain-card has-pic flat sim-event">' + picHtml(ev) + '<h2>' + esc(ev.title) + '</h2><p>' + esc(ev.text) + '</p></article>' +
         '<div class="options sim-opts">' + ev.options.map(function (raw, i) {
           var x = o && o.id === raw.id ? o : simOpt(raw), k = simCost(x);
@@ -4745,13 +4851,25 @@
       if (o) {
         var left = c.days - simPassed(c, sim.step), neg = sim.bal < 0, cost = sim.picks[sim.picks.length - 1].cost, per = Math.floor(sim.bal / left);
         // money that will still come back (a refund on its way) is said, so a low balance doesn't read as the end of it
-        var back = sim.backs[0];
-        var line = (neg ? 'החשבון במינוס: ' + nis(-sim.bal) + ' חוב לבנק.'
-          : 'נשארו ' + nis(sim.bal) + ' ' + simForDays(left) + ', ' + nis(per) + ' ליום.' + (!back && per < c.daily ? ' זה פחות מ-' + nis(c.daily) + ' שיוצאים ביום.' : '')) +
-          (back ? ' ביום ' + back.day + ' ייכנסו ' + nis(back.amount) + '.' : '');
-        foot = '<div class="player-foot gutter sim-after' + (neg ? ' bad' : '') + '"><div class="sim-verdict"><h3>' + (cost > 0 ? 'ירדו ' + nis(cost) : cost < 0 ? 'נכנסו ' + nis(-cost) : isRec(o.back) && o.back.amount > 0 ? 'ייכנסו ' + nis(o.back.amount) + ' ביום ' + o.back.day : 'לא ירד שקל') + '</h3>' +
+        // (card charges that land together are said as one sum: "ביום 30 ירדו 1,020 ₪")
+        var back = sim.backs.filter(function (b) { return b.amount > 0 && !b.cut; })[0], charges = sim.backs.filter(function (b) { return b.amount < 0 || b.cut; });
+        var charge = charges.length ? { day: charges[0].day, amount: charges.reduce(function (a, b) { return a + b.amount; }, 0) } : null;
+        var line = neg ? (c.minusLine || 'החשבון במינוס: ' + nis(-sim.bal) + ' חוב לבנק.')
+          : simP(c) === 'day' && c.daily > 0 ? 'נשארו ' + nis(sim.bal) + ' ' + simForDays(left) + ', ' + nis(per) + ' ' + w[4] + '.' + (!back && per < c.daily ? ' זה פחות מ-' + nis(c.daily) + ' שיוצאים ביום.' : '')
+          : esc(c.balLabel || 'בחשבון') + ': ' + nis(sim.bal) + '.';
+        line += (back ? ' ב' + simWhen(c, back.day) + ' ייכנסו ' + nis(back.amount) + '.' : '') + (charge ? ' ב' + simWhen(c, charge.day) + ' ירדו ' + nis(-charge.amount) + '.' : '');
+        var h = cost > 0 ? 'ירדו ' + nis(cost) : cost < 0 ? 'נכנסו ' + nis(-cost)
+          : simAmt(o.owe) > 0 ? 'התחייבת ל-' + nis(simAmt(o.owe))
+          : isRec(o.back) && simAmt(o.back) > 0 ? 'ייכנסו ' + nis(simAmt(o.back)) + ' ב' + simWhen(c, o.back.day)
+          : isRec(o.back) && simAmt(o.back) < 0 ? 'ירדו ' + nis(-simAmt(o.back)) + ' ב' + simWhen(c, o.back.day)
+          : simAmt(o.coming) > 0 ? 'ייכנסו ' + nis(simAmt(o.coming)) + ' ' + esc(o.coming.when || 'אחר כך')
+          : simAmt(o.plan) > 0 ? 'נדחה, לא נחסך: ' + nis(simAmt(o.plan))
+          : typeof o.daily === 'number' && o.daily < 0 ? nis(-o.daily) + ' כל ' + w[3]
+          : typeof o.dailyAdd === 'number' && o.dailyAdd ? (o.dailyAdd < 0 ? nisIn(o.dailyAdd) : nis(-o.dailyAdd)) + ' כל ' + w[3]
+          : 'לא ירד שקל';
+        foot = '<div class="player-foot gutter sim-after' + (neg ? ' bad' : '') + '"><div class="sim-verdict"><h3>' + h + '</h3>' +
           '<p>' + esc(o.after || '') + '</p><p class="sim-left">' + line + '</p></div>' +
-          '<button class="btn' + (neg ? ' bad' : '') + '" data-act="sim-next">' + (sim.step + 1 === n ? 'לראות איך זה נגמר' : 'המשך ליום ' + c.events[sim.step + 1].day) + '</button></div>';
+          '<button class="btn' + (neg ? ' bad' : '') + '" data-act="sim-next">' + (sim.step + 1 === n ? 'לראות איך זה נגמר' : 'המשך ' + simToWhen(c, c.events[sim.step + 1].day)) + '</button></div>';
       }
     }
     return '<div class="player sim-view' + (sim.just ? ' just' : '') + '">' + simTop() + simHud() +
@@ -4759,25 +4877,47 @@
   }
   // the end: what is left on the goal day, where the money went, and what to take from it
   function simDone() {
-    var c = sim.c, e = sim.end.e, neg = sim.bal < 0, spent = 0, earned = 0, top = null, daily = c.days * c.daily, fresh = c === SIM && !doneCount() && !!currentLesson();
+    var c = sim.c, e = sim.end.e, net = sim.end.net, neg = net < 0, spent = 0, earned = 0, top = null, daily = sim.paidDaily, fresh = c === SIM && !doneCount() && !!currentLesson();
+    var owe = simSum(sim.owe), w = simW(c);
     sim.picks.forEach(function (p) { if (p.cost > 0) spent += p.cost; else earned -= p.cost; if (p.cost > 0 && (!top || p.cost > top.cost)) top = p; });
-    sim.ins.forEach(function (b) { earned += b.amount; });
-    var fill = function (t) { return esc(t || '').replace('{bal}', nis(sim.bal)).replace('{abs}', nis(Math.abs(sim.bal))).replace('{low}', nis(sim.low)).replace('{lowabs}', nis(Math.abs(sim.low))); };
-    var inRows = function (list) { return list.map(function (b) { return '<li class="in"><span><b>נכנס</b><small>' + esc(b.text) + '</small></span><b>' + nisIn(b.amount) + '</b></li>'; }).join(''); };
-    var rows = '<li><span>בחשבון בהתחלה</span><b>' + nis(c.start) + '</b></li>' +
+    sim.ins.forEach(function (b) { if (b.amount > 0) earned += b.amount; });
+    var fill = function (t) {
+      return esc(t || '').replace(/\{bal\}/g, nis(sim.bal)).replace(/\{abs\}/g, nis(Math.abs(net))).replace(/\{net\}/g, nis(net)).replace(/\{low\}/g, nis(sim.low))
+        .replace(/\{lowabs\}/g, nis(Math.abs(sim.low))).replace(/\{owe\}/g, nis(owe)).replace(/\{goal\}/g, esc(sim.aim ? sim.aim.short || sim.aim.label : ''));
+    };
+    // money that came in or moved on its own (a refund, the market) sits right under the choice it belongs to
+    var inRows = function (list) {
+      return list.map(function (b) {
+        return b.amount < 0 ? '<li><span><b>' + esc(b.label || 'ירד') + '</b><small>' + esc(b.text) + '</small></span><b>' + nis(b.amount) + '</b></li>'
+          : '<li class="in"><span><b>' + esc(b.label || 'נכנס') + '</b><small>' + esc(b.text) + '</small></span><b>' + nisIn(b.amount) + '</b></li>';
+      }).join('');
+    };
+    var rows = '<li><span>' + esc(c.startRow || 'בחשבון בהתחלה') + '</span><b>' + nis(c.start) + '</b></li>' +
       sim.picks.map(function (p) {
-        // a refund sits right under the choice it came from
-        return '<li class="' + (p.cost > 0 ? '' : p.cost < 0 ? 'in' : 'zero') + '"><span><b>' + esc(p.ev.title) + '</b><small>' + esc(p.o.label) + '</small></span><b>' + (p.cost < 0 ? nisIn(p.cost) : nis(-p.cost)) + '</b></li>' +
-          inRows(sim.ins.filter(function (b) { return b.of === p.ev.id; }));
+        var before = sim.ins.filter(function (b) { return b.of === p.ev.id && b.pct != null; }), after = sim.ins.filter(function (b) { return b.of === p.ev.id && b.pct == null; });
+        return inRows(before) + '<li class="' + (p.cost > 0 ? '' : p.cost < 0 ? 'in' : 'zero') + '"><span><b>' + esc(p.ev.title) + '</b><small>' + esc(p.o.label) + '</small></span><b>' + (p.cost < 0 ? nisIn(p.cost) : nis(-p.cost)) + '</b></li>' +
+          inRows(after);
       }).join('') +
       inRows(sim.ins.filter(function (b) { return !b.of; })) +
-      (daily > 0 ? '<li><span><b>' + esc(c.dailyRow || 'הוצאות קטנות') + '</b><small>' + c.days + ' ימים, ' + nis(c.daily) + ' ביום</small></span><b>' + nis(-daily) + '</b></li>' : '') +
-      '<li class="sum' + (neg ? ' neg' : '') + '"><span>' + esc(neg ? c.minusLabel || 'מינוס ביום המשכורת' : c.leftLabel || 'נשאר ביום המשכורת') + '</span><b>' + nis(sim.bal) + '</b></li>';
+      (daily > 0 ? '<li><span><b>' + esc(c.dailyRow || 'הוצאות קטנות') + '</b><small>' + simDays(c.days) + (c.daily === sim.flow ? ', ' + nis(c.daily) + ' ' + w[4] : '') + '</small></span><b>' + nis(-daily) + '</b></li>'
+        : daily < 0 ? '<li class="in"><span><b>' + esc(c.dailyRow || 'הפקדות') + '</b><small>' + simDays(c.days) + '</small></span><b>' + nisIn(-daily) + '</b></li>' : '') +
+      (sim.gain > 0 ? '<li class="in"><span><b>' + esc(c.gainRow || 'מה שהכסף הרוויח') + '</b><small>' + esc(c.gainNote || '') + '</small></span><b>' + nisIn(sim.gain) + '</b></li>' : '') +
+      (sim.interest > 0 ? '<li><span><b>ריבית על המינוס</b><small>' + esc(c.debtNote || '') + '</small></span><b>' + nis(-sim.interest) + '</b></li>' : '') +
+      '<li class="sum' + (sim.bal < 0 ? ' neg' : '') + '"><span>' + esc(sim.bal < 0 ? c.minusLabel || 'מינוס ביום המשכורת' : c.leftLabel || 'נשאר ביום המשכורת') + '</span><b>' + nis(sim.bal) + '</b></li>' +
+      // what is still tied to the account: payments already committed to come off it; money still due and things put off are only said
+      (owe > 0 ? sim.owe.map(function (b) { return '<li class="owe"><span><b>עוד לשלם</b><small>' + esc(b.text) + '</small></span><b>' + nis(-b.amount) + '</b></li>'; }).join('') +
+        '<li class="sum' + (neg ? ' neg' : '') + '"><span>' + esc(c.netLabel || 'אחרי מה שעוד לשלם') + '</span><b>' + nis(net) + '</b></li>' : '') +
+      sim.coming.map(function (b) { return '<li class="in fut"><span><b>ייכנס אחר כך</b><small>' + esc(b.text) + '</small></span><b>' + nisIn(b.amount) + '</b></li>'; }).join('') +
+      sim.plan.map(function (b) { return '<li class="fut"><span><b>עוד ברשימה</b><small>' + esc(b.text) + '</small></span><b>' + nis(b.amount) + '</b></li>'; }).join('');
     // the story's own lesson when it has one (config insight), else the small daily spending against the purchases
     var insight = c.insight ? '<p>' + esc(c.insight) + '</p>' : daily > 0 ? '<p><b>' + nis(c.daily) + ' ביום נשמע כמו כלום.</b> ב-' + c.days + ' ימים זה ' + nis(daily) +
       (!top ? ', וזה כל מה שירד לך מהחשבון.' : top.cost < daily ? ', יותר מכל קנייה אחת שעשית בדרך.' : '.') + '</p>' : '';
-    if (spent > 0 && !earned) insight += '<p>בלי אף קנייה היו נשארים ' + nis(c.start - daily) + '. ההחלטות שלך עלו ' + nis(spent) + '.</p>';
-    else if (spent > 0) insight += '<p>ההחלטות שלך עלו ' + nis(spent) + ', ונכנסו בדרך ' + nis(earned) + '.</p>';
+    if (sim.low < 0 && sim.bal >= 0) insight += '<p>הנקודה הכי נמוכה בדרך: מינוס ' + nis(-sim.low) + '. כסף שמגיע מאוחר לא משלם את מה שיוצא באמצע.</p>';
+    if (sim.coming.length) insight += c.countComing ? '<p>' + nis(simSum(sim.coming)) + ' לא בחשבון היום, אבל הם שלך, ולכן נספרו בסוף.</p>'
+      : '<p>עוד ייכנסו ' + nis(simSum(sim.coming)) + ' אחרי הסוף. הם לא בחשבון היום, ולכן לא נספרו.</p>';
+    if (sim.plan.length) insight += '<p>דחית ' + nis(simSum(sim.plan)) + '. זה לא חוב, אבל זה גם לא נחסך: זה עדיין מחכה ברשימה.</p>';
+    if (!c.goals && !c.growth && spent > 0 && !earned) insight += '<p>בלי אף קנייה היו נשארים ' + nis(c.start - daily) + '. ההחלטות שלך עלו ' + nis(spent) + '.</p>';
+    else if (!c.goals && !c.growth && spent > 0) insight += '<p>ההחלטות שלך עלו ' + nis(spent) + ', ונכנסו בדרך ' + nis(earned) + '.</p>';
     var rate = sim.ratedNow ? '<div class="rate done">' + ICON.check + '<span>תודה! זה עוזר לנו להחליט מה לבנות.</span></div>'
       : simSt(c).rated ? '' : '<div class="rate"><b>רוצה עוד אתגרים כאלה?</b><div class="rate-btns">' +
         '<button class="chip-btn" data-act="sim-rate" data-v="more">כן, עוד כאלה</button>' +
@@ -4785,6 +4925,7 @@
     return '<div class="done-wrap gutter sim-done">' +
       '<div class="done-hero sim-hero' + (neg ? ' neg' : '') + '" data-sim-box>' + picHtml(e) +
         '<div class="eyebrow">' + esc(c.endEyebrow || 'יום המשכורת הגיע') + '</div><b class="sh-n" data-sim-bal>' + nis(sim.hud) + '</b>' +
+        (sim.aim ? '<span class="chip sim-aim-chip' + (sim.end.met ? ' ok' : '') + '">' + (sim.end.met ? ICON.check : ICON.target) + 'המטרה: ' + esc(sim.aim.short || sim.aim.label) + (sim.end.met ? '' : ' · לא הושגה') + '</span>' : '') +
         '<h1>' + esc(e.title) + '</h1><p>' + fill(e.text) + '</p>' +
         (sim.end.pts ? '<span class="chip pts">' + ICON.coin + plus(sim.end.pts) + ' נקודות</span>' : '') + '</div>' +
       '<div class="card sim-receipt"><div class="eyebrow">לאן הלך הכסף</div><ul>' + rows + '</ul></div>' +
@@ -4809,7 +4950,8 @@
     if (sim.just) { try { window.scrollTo({ top: document.documentElement.scrollHeight, behavior: reducedMotion() ? 'auto' : 'smooth' }); } catch (e) { window.scrollTo(0, document.documentElement.scrollHeight); } }
     sim.just = false;
     var el = root.querySelector('[data-sim-bal]');
-    if (el && sim.hud !== sim.bal) { var from = sim.hud; sim.hud = sim.bal; simCount(el, from, sim.bal); }
+    var to = sim.end ? sim.end.net : sim.bal; // the end shows the account after what is still to pay
+    if (el && sim.hud !== to) { var from = sim.hud; sim.hud = to; simCount(el, from, to); }
   }
   // the balance runs down to its new value, and the sum that left drops out of it
   function simCount(el, from, to) {
@@ -4817,7 +4959,7 @@
     function paint(v) {
       el.innerHTML = nis(v);
       if (box) box.classList.toggle('neg', v < 0);
-      if (label) label.textContent = v < 0 ? 'בחשבון · מינוס' : 'בחשבון';
+      if (label) label.textContent = simBalLabel(sim.c, v);
     }
     if (reducedMotion()) { paint(to); return; }
     if (to !== from) {
@@ -7971,6 +8113,7 @@
         simStart(simById(el.getAttribute('data-sim')) || SIM, el.getAttribute('data-from') || 'path');
         break;
       case 'sim-pick': simPick(id); break;
+      case 'sim-goal': simGoal(id); break;
       case 'sim-next': simNext(); break;
       case 'sim-quit': if (!sim || sim.step < 0) { simLeave('quit'); setView('home'); } else simQuitSheet(); break;
       case 'sim-quit-confirm': simLeave('quit'); setView('home'); break;
