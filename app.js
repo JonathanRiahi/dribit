@@ -4551,7 +4551,7 @@
     if (!c || !simOpen(c)) return;
     var st = simSt(c), again = st.plays > 0;
     st.plays++; save();
-    sim = { c: c, step: -1, bal: c.start, hud: c.start, picks: [], ins: [], now: [], flags: {}, backs: [], picked: null, gap: 0, from: from || null, replay: again,
+    sim = { c: c, step: -1, bal: c.start, hud: c.start, low: c.start, picks: [], ins: [], now: [], flags: {}, backs: [], picked: null, gap: 0, from: from || null, replay: again,
       t0: Date.now(), at: Date.now(), shown: null, barW: null, just: false, end: null };
     track('simulation_started', simProps(c, { from: sim.from, replay: again, plays: st.plays, lessons_done: doneCount(), $set_once: { first_simulation_day: dayKey() } }));
     setView('sim');
@@ -4576,6 +4576,7 @@
     var o = simOpt(raw), cost = simCost(o);
     sim.picked = o;
     sim.bal -= cost;
+    sim.low = Math.min(sim.low, sim.bal);
     sim.picks.push({ ev: ev, o: o, cost: cost });
     if (typeof raw.flag === 'string') sim.flags[raw.flag] = true;
     // money that comes back later (the deposit pays the driving lessons back, a refund...): it lands on its day
@@ -4592,13 +4593,18 @@
     sim.step++;
     var now = simPassed(c, sim.step), last = sim.step >= c.events.length;
     sim.gap = now - was; // the days between two decisions take their small daily spending
-    sim.bal -= sim.gap * c.daily;
-    // money that comes in on the way: a refund whose day has come, or the next event's own income (a grant, a salary)
-    sim.now = sim.backs.filter(function (b) { return b.day > was && (b.day <= now || last); });
-    sim.backs = sim.backs.filter(function (b) { return sim.now.indexOf(b) < 0; });
+    // day by day, so the lowest point on the way is real (6.12: a refund on day 28 doesn't pay the bills of day 15):
+    // money due that day lands first (a refund, a salary), then the day's small spending
+    sim.now = [];
+    for (var d = was + 1; d <= now; d++) {
+      sim.backs.filter(function (b) { return b.day <= d; }).forEach(function (b) { sim.now.push(b); sim.bal += b.amount; sim.ins.push(b); });
+      sim.backs = sim.backs.filter(function (b) { return b.day > d; });
+      sim.bal -= c.daily;
+      sim.low = Math.min(sim.low, sim.bal);
+    }
+    // the next event's own income (a grant, a salary) comes on its day, before its decision
     var ev = !last && c.events[sim.step];
-    if (ev && ev.income > 0) sim.now.push({ day: ev.day, amount: Math.round(ev.income), text: String(ev.incomeText || '') });
-    sim.now.forEach(function (b) { sim.bal += b.amount; sim.ins.push(b); });
+    if (ev && ev.income > 0) { var inc = { day: ev.day, amount: Math.round(ev.income), text: String(ev.incomeText || '') }; sim.now.push(inc); sim.ins.push(inc); sim.bal += inc.amount; }
     sim.picked = null;
     sim.at = Date.now();
     sfx.tap();
@@ -4609,7 +4615,8 @@
   function simFinish() {
     var c = sim.c, st = simSt(c);
     var ends = Array.isArray(c.endings) && c.endings.length ? c.endings : [{ id: 'end', min: -Infinity, title: c.endEyebrow || 'יום המשכורת הגיע', text: '' }];
-    var end = ends.filter(function (e) { return sim.bal >= e.min; })[0] || ends[ends.length - 1];
+    // lowUnder: an ending only for who went below it on the way (finished in plus, but went through a minus)
+    var end = ends.filter(function (e) { return sim.bal >= e.min && (typeof e.lowUnder !== 'number' || sim.low < e.lowUnder); })[0] || ends[ends.length - 1];
     var first = !st.done, before = levelIndex(S.xp), grant = null, pts = 0, spent = 0, earned = 0;
     st.done++; st.last = sim.bal;
     // points once, and only for someone who already met points in a lesson (a new person's first screens stay about the lesson)
@@ -4617,7 +4624,7 @@
     save();
     sim.end = { e: end, pts: pts, first: first };
     var done = SIMS.filter(function (x) { return S.sims[x.id] && S.sims[x.id].done > 0; }).length;
-    var props = simProps(c, { outcome: end.id, end_balance: sim.bal, sec: simSec(), replay: sim.replay, first_time: first, points: pts, from: sim.from,
+    var props = simProps(c, { outcome: end.id, end_balance: sim.bal, low_balance: sim.low, sec: simSec(), replay: sim.replay, first_time: first, points: pts, from: sim.from,
       lessons_done: doneCount(), choices: sim.picks.map(function (p) { return p.ev.id + ':' + p.o.id; }).join(','), sims_done: done,
       $set: { simulation_done: done, simulation_outcome: end.id } });
     sim.picks.forEach(function (p) { if (p.cost > 0) spent += p.cost; else earned -= p.cost; props['choice_' + p.ev.id] = p.o.id; });
@@ -4692,8 +4699,8 @@
         var back = sim.backs[0];
         var line = (neg ? 'החשבון במינוס: ' + nis(-sim.bal) + ' חוב לבנק.'
           : 'נשארו ' + nis(sim.bal) + ' ' + simForDays(left) + ', ' + nis(per) + ' ליום.' + (!back && per < c.daily ? ' זה פחות מ-' + nis(c.daily) + ' שיוצאים ביום.' : '')) +
-          (back ? ' ביום ' + back.day + ' יחזרו ' + nis(back.amount) + '.' : '');
-        foot = '<div class="player-foot gutter sim-after' + (neg ? ' bad' : '') + '"><div class="sim-verdict"><h3>' + (cost > 0 ? 'ירדו ' + nis(cost) : cost < 0 ? 'נכנסו ' + nis(-cost) : 'לא ירד שקל') + '</h3>' +
+          (back ? ' ביום ' + back.day + ' ייכנסו ' + nis(back.amount) + '.' : '');
+        foot = '<div class="player-foot gutter sim-after' + (neg ? ' bad' : '') + '"><div class="sim-verdict"><h3>' + (cost > 0 ? 'ירדו ' + nis(cost) : cost < 0 ? 'נכנסו ' + nis(-cost) : isRec(o.back) && o.back.amount > 0 ? 'ייכנסו ' + nis(o.back.amount) + ' ביום ' + o.back.day : 'לא ירד שקל') + '</h3>' +
           '<p>' + esc(o.after || '') + '</p><p class="sim-left">' + line + '</p></div>' +
           '<button class="btn' + (neg ? ' bad' : '') + '" data-act="sim-next">' + (sim.step + 1 === n ? 'לראות איך זה נגמר' : 'המשך ליום ' + c.events[sim.step + 1].day) + '</button></div>';
       }
@@ -4706,7 +4713,7 @@
     var c = sim.c, e = sim.end.e, neg = sim.bal < 0, spent = 0, earned = 0, top = null, daily = c.days * c.daily, fresh = c === SIM && !doneCount() && !!currentLesson();
     sim.picks.forEach(function (p) { if (p.cost > 0) spent += p.cost; else earned -= p.cost; if (p.cost > 0 && (!top || p.cost > top.cost)) top = p; });
     sim.ins.forEach(function (b) { earned += b.amount; });
-    var fill = function (t) { return esc(t || '').replace('{bal}', nis(sim.bal)).replace('{abs}', nis(Math.abs(sim.bal))); };
+    var fill = function (t) { return esc(t || '').replace('{bal}', nis(sim.bal)).replace('{abs}', nis(Math.abs(sim.bal))).replace('{low}', nis(sim.low)).replace('{lowabs}', nis(Math.abs(sim.low))); };
     var inRows = function (list) { return list.map(function (b) { return '<li class="in"><span><b>נכנס</b><small>' + esc(b.text) + '</small></span><b>' + nisIn(b.amount) + '</b></li>'; }).join(''); };
     var rows = '<li><span>בחשבון בהתחלה</span><b>' + nis(c.start) + '</b></li>' +
       sim.picks.map(function (p) {
