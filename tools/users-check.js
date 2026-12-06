@@ -309,18 +309,20 @@ const V53 = (v) => `match(${v}, '^(0\\\\.(5[3-9]|[6-9][0-9])|[1-9])')`;
   await section('בדיקה 0ב: כרטיס היעד. מי שקבע יעד (0.50+, ישראל), חזר בימים 1-7 אחריו, והאם הכרטיס הופיע',
     ['set a goal', 'opened on days 1-7 after', 'day_started with goal_due=true', 'saw the card (practical_goal_shown)', 'answered it', 'opened on a later day in another app/browser (surface changed)'], `
     SELECT count(), countIf(back), countIf(due), countIf(gshown), countIf(gcheck), countIf(back AND surf_changed) FROM (
-      SELECT g.person_id, g.gd AS gd,
+      SELECT g.gpid, g.gd AS gd,
         countIf(${OPEN} AND toDate(${IL}) > g.gd AND toDate(${IL}) <= addDays(g.gd, 7)) > 0 AS back,
         countIf(e.event = 'day_started' AND ${P('goal_due')} = 'true') > 0 AS due,
         countIf(e.event = 'practical_goal_shown') > 0 AS gshown,
         countIf(e.event = 'practical_goal_checked') > 0 AS gcheck,
         uniqIf(${P('surface')}, ${OPEN} AND toDate(${IL}) > g.gd) > 0 AND argMinIf(${P('surface')}, timestamp, ${OPEN} AND toDate(${IL}) > g.gd) != any(g.surf) AS surf_changed
-      FROM events e INNER JOIN (
-        SELECT person_id, toDate(toTimeZone(min(timestamp), 'Asia/Jerusalem')) AS gd, argMin(${P('surface')}, timestamp) AS surf
+      FROM (
+        SELECT person_id AS pid, event, timestamp, properties FROM events
+        WHERE ${SINCE19} AND ${T} AND (${OPEN} OR event IN ('practical_goal_shown', 'practical_goal_checked'))
+      ) e INNER JOIN (
+        SELECT person_id AS gpid, toDate(toTimeZone(min(timestamp), 'Asia/Jerusalem')) AS gd, argMin(${P('surface')}, timestamp) AS surf
         FROM events WHERE event = 'practical_action_completed' AND ${SINCE19} AND ${T} AND ${ILP} GROUP BY person_id
-      ) g ON e.person_id = g.person_id
-      WHERE ${SINCE19} AND ${T} AND (${OPEN} OR e.event IN ('practical_goal_shown', 'practical_goal_checked'))
-      GROUP BY g.person_id, g.gd
+      ) g ON e.pid = g.gpid
+      GROUP BY g.gpid, g.gd
     )`);
 
   // ---------- 0.53: the KPI list of the analysis document (section 14) ----------
