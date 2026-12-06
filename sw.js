@@ -137,13 +137,22 @@ self.addEventListener('push', function (e) {
   try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data ? e.data.text() : '' }; }
   // 0.40 (the fault check of 21.11: 121 reminders sent, 0 taps, and nothing said whether a phone ever showed one):
   // push_shown is recorded when the phone shows the reminder, so "sent" and "shown" can be told apart
-  e.waitUntil(self.registration.showNotification(d.title || 'דריבית', {
-    body: d.body || 'כמה דקות היום, והידע מצטבר. השיעור הבא מחכה.',
-    icon: 'icons/icon-192.png', badge: 'icons/badge-96.png', dir: 'rtl', lang: 'he',
-    tag: d.tag || 'daily', renotify: false, data: { url: d.url || './?source=push' }
+  // 0.56: the daily reminder (tag daily-<date>) shows the person's own line of that day when the page planned one
+  // (app.js webReminderPlan: the goal for tomorrow, the streak, the next lesson by name); otherwise the sender's line
+  var kind = null;
+  var day = /^daily-(\d{4}-\d{2}-\d{2})$/.exec(String(d.tag || ''));
+  e.waitUntil((day ? metaGet('plan') : Promise.resolve('')).then(function (txt) {
+    var p = null;
+    try { p = txt ? JSON.parse(txt)[day[1]] : null; } catch (err) { p = null; }
+    if (p && p.t && p.b) { d.title = p.t; d.body = p.b; kind = String(p.k || 'personal').replace(/[^\w-]/g, '').slice(0, 20); d.url = './?source=push&kind=' + kind; }
+    return self.registration.showNotification(d.title || 'דריבית', {
+      body: d.body || 'כמה דקות היום, והידע מצטבר. השיעור הבא מחכה.',
+      icon: 'icons/icon-192.png', badge: 'icons/badge-96.png', dir: 'rtl', lang: 'he',
+      tag: d.tag || 'daily', renotify: false, data: { url: d.url || './?source=push' }
+    });
   }).then(function () {
     return metaGet('uid').then(function (uid) {
-      if (uid) return capture('push_shown', uid, { tag: String(d.tag || 'daily').slice(0, 40) });
+      if (uid) return capture('push_shown', uid, { tag: String(d.tag || 'daily').slice(0, 40), kind: kind || 'general' });
     });
   }).catch(function () { /* the reminder itself matters more than its record */ }));
 });
