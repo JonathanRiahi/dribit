@@ -7,6 +7,11 @@
   if (window.DRIBIT_MOVING) return;
 
   var CFG = window.DRIBIT_CONFIG;
+  // 0.57.1: a preview of a branch before it merges (raw.githack.com/JonathanRiahi/dribit/<commit>/index.html, or localhost
+  // with ?preview): nothing goes to PostHog or the friends server, every unit is done, and a button opens any challenge.
+  // Never on dribit.app, github.io or inside the iPhone and Android apps.
+  var PREVIEW = /(^|\.)githack\.com$/.test(location.hostname) ||
+    (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]preview\b/.test(location.search));
   var P = CFG.points;
   // days off for the streak (config.daysOff): read by migrate(), so it is set before the state loads
   var DO = CFG.daysOff || { enabled: false, maxHeld: 0, perLevel: 0, invite: 0, inviteEveryDays: 7, friendGift: 0, minStreak: 2 };
@@ -23,7 +28,7 @@
   var SKINS = CFG.skins || { enabled: false, list: [] };
   // friends and groups (config.social, 0.31): read when the state loads (the colors that open through friends)
   var SOC = CFG.social || { enabled: false };
-  var SOC_API = String(SOC.api || '').trim().replace(/\/+$/, '');
+  var SOC_API = PREVIEW ? '' : String(SOC.api || '').trim().replace(/\/+$/, '');
   var SOC_ALL = Math.max(1, Math.floor(SOC.unlockAllAt || 3));
   var SKIN_IDS = ['forest', 'sea', 'sunset', 'galaxy', 'raspberry', 'neon', 'gold', 'bronze', 'diamond'];
   var SKIN_NAME = { forest: 'יער', sea: 'ים', sunset: 'שקיעה', galaxy: 'גלקסיה', raspberry: 'פטל', neon: 'נאון', gold: 'זהב', bronze: 'ארד', diamond: 'יהלום' }; // 0.31: bronze and diamond open only through friends
@@ -1235,7 +1240,7 @@
   }
   function flush() {
     var key = CFG.analytics && CFG.analytics.posthogKey;
-    if (!key || !EQ.length || flushing || navigator.onLine === false) return;
+    if (PREVIEW || !key || !EQ.length || flushing || navigator.onLine === false) return;
     var batch = EQ.slice(0, 100);
     var body = JSON.stringify({ api_key: key, batch: batch });
     flushing = true;
@@ -8696,12 +8701,51 @@
   window.addEventListener('error', function (e) { if (e && e.message) reportError('error', e.message, e.filename, e.lineno, e.colno); });
   window.addEventListener('unhandledrejection', function (e) { var r = e && e.reason; reportError('promise', r && r.message ? r.message : r, r && r.fileName, r && r.lineNumber, r && r.columnNumber); });
 
+  // the preview (see PREVIEW at the top): every lesson done once, the tours and the status question out of the way, and a
+  // button on the side that lists every challenge and opens it, played or not
+  function previewSetup() {
+    if (!S.preview) {
+      (DATA.units || []).forEach(function (u) {
+        (u.lessons || []).forEach(function (l) { if (!S.lessons[l.id] || !S.lessons[l.id].done) S.lessons[l.id] = { done: true, best: 1, plays: 0, fastest: null, day: dayKey() }; });
+      });
+      if (!S.status) S.status = 'sadir';
+      S.onboarded = true;
+      if (S.tour && typeof S.tour === 'object') Object.keys(S.tour).forEach(function (k) { S.tour[k] = true; });
+      S.preview = 1;
+      save();
+    }
+    var bar = document.createElement('div');
+    bar.innerHTML = '<style>#pv-b{position:fixed;left:0;top:42%;z-index:9999;writing-mode:vertical-rl;border:0;border-radius:0 14px 14px 0;' +
+      'padding:14px 9px;min-width:44px;background:#7c4dff;color:#fff;font:700 14px/1.2 system-ui,sans-serif;box-shadow:0 4px 14px rgba(40,20,90,.35)}' +
+      '#pv-l{position:fixed;inset:0;z-index:10000;background:rgba(10,8,20,.55);display:none;align-items:flex-end;justify-content:center}#pv-l.on{display:flex}' +
+      '#pv-c{background:#fff;color:#14112a;width:min(520px,100%);max-height:86vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));font:16px/1.4 system-ui,sans-serif}' +
+      '#pv-c h2{margin:0 0 4px;font-size:20px}#pv-c p{margin:0 0 12px;color:#5b5675;font-size:14px}' +
+      '.pv-i{display:flex;width:100%;text-align:start;gap:12px;align-items:center;border:1px solid #e4e0f3;background:#faf9ff;border-radius:14px;padding:12px;margin:0 0 8px;font:inherit;color:inherit;min-height:56px}' +
+      'body:has([data-act="sim-quit"]) #pv-b{display:none}' +
+      '.pv-n{flex:none;width:30px;height:30px;border-radius:50%;background:#7c4dff;color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px}.pv-i small{display:block;color:#6d6888;font-size:13px}</style>' +
+      '<button id="pv-b" type="button">' + SIMS.length + ' האתגרים</button><div id="pv-l"><div id="pv-c"><h2>תצוגה מקדימה, גרסה ' + esc(CFG.version || '') + '</h2>' +
+      '<p>לא האפליקציה האמיתית: שום נתון לא נשלח, וכל השיעורים מסומנים כגמורים. אפשר לשחק כל אתגר כמה פעמים שרוצים.</p>' +
+      SIMS.map(function (c, i) {
+        var u = UNITS.filter(function (x) { return String(x.id) === String(c.unit); })[0];
+        return '<button class="pv-i" type="button" data-pv="' + esc(c.id) + '"><span class="pv-n">' + (i + 1) + '</span><span><b>' + esc(c.title) + '</b>' +
+          (u ? '<small>בסוף היחידה "' + esc(u.title) + '"</small>' : '') + '</span></button>';
+      }).join('') + '</div></div>';
+    document.body.appendChild(bar);
+    var list = bar.querySelector('#pv-l');
+    bar.querySelector('#pv-b').addEventListener('click', function () { list.classList.add('on'); });
+    list.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('[data-pv]');
+      if (e.target === list || b) list.classList.remove('on');
+      if (b) simSheet(simById(b.getAttribute('data-pv')), 'preview');
+    });
+  }
   function boot(data) {
     DATA = data;
     adoptUid();
     sessionStart();
     indexContent();
     migrateContent();
+    if (PREVIEW) previewSetup();
     root = document.getElementById('app');
     document.documentElement.lang = 'he';
     document.documentElement.dir = 'rtl';
