@@ -2402,11 +2402,12 @@
     var T = (CFG.partner && CFG.partner.table) || {};
     return '<div class="otable">' + ps.map(function (p) {
       var o = p.offer, d = offerData(p, p.optionId, place);
-      var stat = function (cls, label, v) { return '<span class="ot-stat ' + cls + '"><span>' + esc(label) + '</span><b>' + ltr(esc(v)) + '</b></span>'; };
+      // 0.56.2: getExtra = one short line under the sum, for a benefit that is not money (IBI: a year without handling fees)
+      var stat = function (cls, label, v, extra) { return '<span class="ot-stat ' + cls + '"><span>' + esc(label) + '</span><b>' + ltr(esc(v)) + '</b>' + (extra ? '<small class="ot-extra">' + offerFill(p, extra) + '</small>' : '') + '</span>'; };
       return '<details class="offer fold ot-row" ' + d + '><summary class="ot-sum" data-act="partner-offer-open" ' + d + '>' +
         '<span class="ot-top">' + partnerLogo(p) + '<b class="ot-name">' + esc(p.name) + '</b>' +
           '<span class="ot-more"><span class="ot-open">' + esc(T.more || 'פרטים') + '</span><span class="ot-close">' + esc(T.less || 'סגירה') + '</span>' + ICON.chevron + '</span></span>' +
-        '<span class="ot-stats">' + stat('get', T.colGet || 'מקבלים', o.bonus || '') + stat('need', T.colNeed || 'בהפקדה מעל', o.deposit || '') + '</span>' +
+        '<span class="ot-stats">' + stat('get', T.colGet || 'מקבלים', o.bonus || '', o.getExtra) + stat('need', T.colNeed || 'בהפקדה מעל', o.deposit || '') + '</span>' +
         '</summary>' + offerBody(p, p.optionId, place, true) + '</details>';
     }).join('') + '</div>';
   }
