@@ -4672,11 +4672,22 @@
       (!g.avoid || !simHas(g.avoid)) && (typeof g.min !== 'number' || simNet() >= g.min) && (typeof g.minBal !== 'number' || sim.bal >= g.minBal) &&
       (typeof g.low !== 'number' || sim.low >= g.low);
   }
+  function simSnap() {
+    return { bal: sim.bal, low: sim.low, n: sim.picks.length, flags: Object.assign({}, sim.flags), backs: sim.backs.slice(), owe: sim.owe.slice(),
+      coming: sim.coming.slice(), plan: sim.plan.slice(), flow: sim.flow, growth: sim.growth };
+  }
+  function simRestore(x) {
+    sim.bal = x.bal; sim.low = x.low; sim.picks.length = x.n; sim.flags = Object.assign({}, x.flags); sim.backs = x.backs.slice(); sim.owe = x.owe.slice();
+    sim.coming = x.coming.slice(); sim.plan = x.plan.slice(); sim.flow = x.flow; sim.growth = x.growth;
+  }
   function simPick(oid) {
     var ev = sim && !sim.end && simEv(sim.c.events[sim.step]);
-    if (!ev || sim.picked) return;
+    if (!ev) return;
     var raw = ev.options.filter(function (x) { return x.id === oid; })[0];
-    if (!raw) return;
+    if (!raw || (sim.picked && sim.picked.id === raw.id)) return;
+    // 9.12 (his ask): a pick can be changed until "המשך": the step goes back to how it was before the first pick
+    var changed = !!sim.picked;
+    if (changed) simRestore(sim.snap); else sim.snap = simSnap();
     var o = simOpt(raw), cost = simCost(o);
     sim.picked = o;
     sim.bal -= cost;
@@ -4695,7 +4706,7 @@
     if (typeof o.growth === 'number' && isFinite(o.growth)) sim.growth = o.growth; // sold into a deposit: it grows slower from now on
     sim.just = true;
     track('simulation_choice', simProps(sim.c, { step: sim.step + 1, event_id: ev.id, choice_id: raw.id, cost: cost, balance_after: sim.bal,
-      sec: Math.round((Date.now() - sim.at) / 1000), replay: sim.replay }));
+      sec: Math.round((Date.now() - sim.at) / 1000), replay: sim.replay, changed: changed }));
     if (cost) { sfx.coin(); buzz(18, 'light'); } else sfx.pair();
     render();
   }
@@ -4736,7 +4747,7 @@
         sim.now.push(mv); sim.ins.push(mv); sim.bal += amt; sim.low = Math.min(sim.low, sim.bal);
       }
     }
-    sim.picked = null;
+    sim.picked = null; sim.snap = null;
     sim.at = Date.now();
     sfx.tap();
     if (last) { simFinish(); return; }
@@ -4849,10 +4860,10 @@
         '<article class="explain-card has-pic flat sim-event">' + picHtml(ev) + '<h2>' + esc(ev.title) + '</h2><p>' + esc(ev.text) + '</p></article>' +
         '<div class="options sim-opts">' + ev.options.map(function (raw, i) {
           var x = o && o.id === raw.id ? o : simOpt(raw), k = simCost(x);
-          return '<button class="opt' + (o ? (o.id === raw.id ? ' sel' : ' dim') : '') + '" style="--i:' + i + '" data-act="sim-pick" data-id="' + esc(raw.id) + '"' + (o ? ' disabled' : '') + '>' +
+          return '<button class="opt' + (o ? (o.id === raw.id ? ' sel' : ' dim') : '') + '" style="--i:' + i + '" data-act="sim-pick" data-id="' + esc(raw.id) + '"' + (o && o.id === raw.id ? ' aria-pressed="true"' : '') + '>' +
             '<span class="so-l">' + esc(x.label) + (x.note ? '<small>' + esc(x.note) + '</small>' : '') + '</span><span class="so-c' + (k > 0 ? '' : ' free') + '">' + (k < 0 ? nisIn(k) : nis(k)) + '</span></button>';
         }).join('') + '</div>' +
-        (o || sim.step ? '' : '<p class="fine center sim-hint">בוחרים פעם אחת. כמו בחיים, אין ביטול.</p>');
+        (o && !sim.step ? '<p class="fine center sim-hint">אפשר להחליף תשובה עד שלוחצים "המשך".</p>' : '');
       if (o) {
         var left = c.days - simPassed(c, sim.step), neg = sim.bal < 0, cost = sim.picks[sim.picks.length - 1].cost, per = Math.floor(sim.bal / left);
         // money that will still come back (a refund on its way) is said, so a low balance doesn't read as the end of it

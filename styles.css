@@ -2153,7 +2153,7 @@ details.faq p { padding: 0 14px 12px; color: var(--ink-2); font-size: 15px; line
 .sim-opts .so-c.free { background: var(--ok-bg); color: var(--ok-ink); }
 .sim-opts .opt.sel { border-color: var(--q-violet); background: var(--q-violet-soft); box-shadow: 0 3px 0 var(--q-violet); }
 .sim-opts .opt.sel .so-c { background: var(--surface); }
-.sim-opts .opt.dim { box-shadow: none; color: var(--ink-3); background: transparent; }
+.sim-opts .opt.dim { box-shadow: none; color: var(--ink-2); background: transparent; }
 .sim-opts .opt.dim .so-c { background: transparent; color: var(--ink-3); }
 .sim-hint { margin-top: -2px; }
 .sim-after { gap: 12px; }
