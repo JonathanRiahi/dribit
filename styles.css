@@ -2274,6 +2274,9 @@ details.faq p { padding: 0 14px 12px; color: var(--ink-2); font-size: 15px; line
 .ls-go svg { width: 20px; height: 20px; }
 .left-friend { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; line-height: 1.4; color: var(--ok-ink); background: var(--ok-bg); border-radius: var(--r-sm); padding: 9px 12px; }
 .left-friend svg { width: 18px; height: 18px; flex: none; }
+/* 0.60 (E16): the way past the calculator for a new person it does not fit */
+.vf-skip { margin: -4px 0 0; text-align: end; }
+.vf-skip .link { font-size: 14px; }
 
 /* ---------- 0.59: the fuller "you got it" moment (A/B group 'rich', class fx-rich on the player) ---------- */
 .fx-ring, .fx-shine { position: fixed; z-index: 38; pointer-events: none; box-sizing: border-box; }

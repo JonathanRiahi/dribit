@@ -816,6 +816,34 @@
     enLast = n;
   }
 
+  // ---------- 0.60: three more A/B tests (config.returnLandTest, valueFirstTest, lessonShortTest) ----------
+  // Jonathan, 10.12 ("תוסיף את מה שאמרת, 1, 2 ו-3. כמו שאמרת"). Each test splits people 50/50 by their anonymous id and a
+  // salt of its own, so the groups of one test say nothing about another's (and nothing about the reminder-ask test).
+  // abArm(name) = the test's B arm name, 'base', or null when this device is not in the test (the test is off, or it
+  // takes only devices whose first day is on or after its "from" day). null behaves like 'base' and is not counted.
+  // Every event carries ret / val / short for the tests this device is in. ?ret=focus|base, ?val=value|base and
+  // ?short=short|base pin a device (for checking); team devices see the B arm unless pinned.
+  var AB = { ret: { cfg: 'returnLandTest', b: 'focus', salt: 'ret1' }, val: { cfg: 'valueFirstTest', b: 'value', salt: 'val1' },
+    short: { cfg: 'lessonShortTest', b: 'short', salt: 'short1' } };
+  var abCache = {};
+  function abArm(name) {
+    if (abCache.hasOwnProperty(name)) return abCache[name];
+    var t = AB[name], c = CFG[t.cfg] || {}, pin = null;
+    try {
+      var m = new RegExp('[?&]' + name + '=(' + t.b + '|base)\\b').exec(location.search || '');
+      if (m) localStorage.setItem('dribit-ab-' + name, m[1]);
+      pin = localStorage.getItem('dribit-ab-' + name);
+    } catch (e) { /* private mode */ }
+    if (pin === t.b || pin === 'base') return (abCache[name] = pin);
+    if (!c.enabled) return (abCache[name] = null);
+    if (c.from && !(isDayKey(S.firstDay) && S.firstDay >= c.from)) return (abCache[name] = null);
+    if (S.team) return t.b; // not cached: the team mark can be switched off
+    if (!S.uid) return null;
+    var k = String(S.uid) + ':' + (c.key || t.salt), h = 2166136261;
+    for (var i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return (abCache[name] = (h % 1000) / 1000 < (c.share != null ? +c.share : 0.5) ? t.b : 'base');
+  }
+
   // ---------- Content ----------
   var DATA = null, UNITS = [], LESSONS = [], BY_ID = {}, QUESTIONS = {}, SOURCES = Object.create(null);
   // official pages behind fact questions (lessons.json "sources", a question's "src"): https only, on these sites only
@@ -877,6 +905,13 @@
         l.order = LESSONS.length;
         l.vScreens = l.screens.filter(screenShown);
         l.vQuestions = l.questions.filter(visible);
+        // 0.60 (E22): the short first lesson. The dropped cards and their questions are gone everywhere for this person
+        // (the lesson, its points and minutes, practice, reviews), so nothing is ever asked that they were not shown.
+        var SH = CFG.lessonShortTest || {};
+        if (SH.lesson === l.id && abArm('short') === 'short') {
+          l.vScreens = l.vScreens.filter(function (sc) { return (SH.dropScreens || []).indexOf(sc.id) < 0; });
+          l.vQuestions = l.vQuestions.filter(function (q) { return (SH.dropQuestions || []).indexOf(q.id) < 0; });
+        }
         LESSONS.push(l);
       });
     });
@@ -1405,6 +1440,7 @@
     p.reminders_on = !!(S.reminder && S.reminder.on);
     p.fx = fxGroup(); // 0.59: the answer-effects test group
     try { p.rem_ask = remAskGroup(); } catch (e) { /* 0.60: the reminder-ask test group; never stops an event */ }
+    try { ['ret', 'val', 'short'].forEach(function (n) { var a = abArm(n); if (a) p[n] = a; }); } catch (e) { /* 0.60: the other tests' groups */ }
     var d = new Date(); p.local_hour = d.getHours(); p.weekday = d.getDay(); // 0 = Sunday
     if (root) p.view = screenName();
     p.$os = UA.os; if (UA.osv) p.$os_version = UA.osv; p.$browser = UA.browser; p.$device_type = UA.device;
@@ -1516,6 +1552,36 @@
       streak_alive: currentStreak() > 0, reminders: !!(S.reminder && S.reminder.on), has_lesson_in_progress: !!S.inProgress,
       goal_due: !!(DATA && paGoalDue()), // 0.53: a goal from the personal step is waiting for its answer today
       $set: { active_days: S.seenDays, last_active_day: today, last_day_n: dn } });
+    // 0.60 (E21): the first open of a later day is a "return"; returnLand() picks it up once home is on the screen
+    if (S.seenDays > 1) { retPending = { gap: gap, day: today }; try { sessionStorage.setItem(RET_KEY, today); } catch (e) { /* ignore */ } }
+  }
+  // ---------- 0.60: the screen people come back to, as an A/B test (config.returnLandTest, E21) ----------
+  // The why check of 10.12: of 34 new people who came back the next day only 9 finished a lesson, and of the 26 who did
+  // not, 17 left within 30 seconds. Home asks nothing of them. 'focus': the first open of a later day (for someone with
+  // a finished lesson) opens the next lesson's card at once, "טוב שחזרת", one tap from starting, the way a tap on a
+  // reminder already lands (reminderLand). A goal from yesterday still comes first, with nothing over it. 'base': home
+  // as it was. Both arms send return_open (land: lesson | goal | base | push | none), so the test reads the share of
+  // return days that end with a finished lesson. The flag also survives the reload of a new version (sessionStorage).
+  var RET_KEY = 'dribit.retDay.v1', retPending = null;
+  function returnLand() {
+    var r = retPending;
+    if (!r) { try { if (sessionStorage.getItem(RET_KEY) === dayKey()) r = { gap: null, day: dayKey() }; } catch (e) { /* ignore */ } }
+    retPending = null;
+    try { sessionStorage.removeItem(RET_KEY); } catch (e) { /* ignore */ }
+    if (!r || !DATA) return false;
+    // someone who left before the status question meets it first (it fills home), so they are not part of the test
+    var arm = abArm('ret'), cur = currentLesson(), ok = !!(cur && S.onboarded && doneCount() && S.status), goal = ok && !!paGoalDue();
+    var land = !ok ? 'none' : OPEN_SOURCE === 'push' && !r.resume ? 'push' : goal ? 'goal' : arm === 'focus' ? 'lesson' : 'base';
+    track('return_open', { land: land, eligible: ok, gap_days: r.gap, lessons_done_before: doneCount(), has_lesson_in_progress: !!S.inProgress, goal_due: goal, status_set: !!S.status });
+    if (land === 'push' || arm !== 'focus' || !ok) return false;
+    openAsked = true; // nothing else over home in this open
+    if (land === 'lesson') setTimeout(function () { if (view === 'home' && !sheetOpen && !tour) previewSheet(cur.id, 'return'); }, 500);
+    return true;
+  }
+  // 0.60 (E16): a new person in the 'value' arm meets the discharge calculator before the first lesson, once
+  function valueFirstDue() {
+    var t = toolInfo('left_at_discharge');
+    return abArm('val') === 'value' && !hasProgress() && !S.onboarded && !JUMP && !!t && t.open && !toolSeen('left_at_discharge');
   }
   // since the address was opened (performance.now counts from the start of the page load)
   function loadMs() { try { return Math.round(performance.now()); } catch (e) { return Date.now() - BOOT_AT; } }
@@ -2424,7 +2490,7 @@
         : '<button class="btn' + (replay ? ' gold' : '') + '" data-act="start" data-id="' + esc(l.id) + '">' + (replay ? (rec && rec.skipped ? 'ללמוד את השיעור' : 'לעשות שוב') : 'התחל שיעור') + '</button>';
     var enChip = !enOn() || enHidden() ? '' : enFree() ? '<span class="chip">' + batteryIcon(1, 1, true) + 'בלי סוללה ' + (EN.freeFirstDay && S.firstDay === dayKey() ? 'היום' : 'בינתיים') + '</span>'
       : ip || !enNow() ? '' : '<span class="chip">' + batteryIcon(1, 1) + 'צורך פס אחד (יש לך ' + enNow() + ')</span>';
-    openSheet('<div class="eyebrow">יחידה ' + l.unit.n + ' · שיעור ' + l.n + '</div>' +
+    openSheet('<div class="eyebrow">' + (from === 'return' ? (ip ? 'טוב שחזרת · השיעור שהתחלת מחכה לך' : 'טוב שחזרת · השיעור הבא שלך') : 'יחידה ' + l.unit.n + ' · שיעור ' + l.n) + '</div>' +
       '<h3>' + esc(l.title) + '</h3>' +
       '<p class="lead">' + esc(l.what) + '</p>' +
       '<div class="chips"><span class="chip">' + ICON.clock + 'כ-' + lessonMinutes(l) + ' דקות</span>' +
@@ -7607,6 +7673,8 @@
       '<button class="btn" data-act="tool-next-lesson" data-id="' + esc(l.id) + '" data-tool="left_at_discharge">' + ICON.play + (l.id === TL.lesson ? 'לשיעור: ' + esc(l.title.split(':')[0]) : 'לשיעור') + '</button></div>';
     return '<h3>' + esc(toolName('left_at_discharge')) + '</h3>' +
       (leftFrom === 'share_link' ? '<p class="left-friend">' + ICON.user + '<span>חבר שלח לך את זה. כמה זה יוצא אצלך? חצי דקה.</span></p>' : '') +
+      (leftFrom === 'value_first' ? '<p class="left-friend">' + ICON.clock + '<span>לפני השיעור הראשון: חצי דקה, ומספר שהוא רק שלך.</span></p>' +
+        (c ? '' : '<p class="vf-skip"><button class="link" data-act="close-sheet">לא בשבילי, לדלג לשיעור</button></p>') : '') +
       '<p class="lead">' + (sol ? 'שק״ם, משלוחים, קפה. רואים כמה מזה יכול לחכות לך ביום השחרור.' : 'קפה, משלוחים, שטויות. רואים כמה מזה יכול להישאר לך בצד.') + '</p>' +
       leftWhen(st) +
       '<div class="calc-field left-slide"><div class="left-q"><span class="eyebrow">' + (sol ? 'כמה יוצא לך ביום בשק״ם, בערך' : 'כמה יוצא לך ביום, בערך') + '</span><b>' + leftShek(st.daily) + '</b></div>' +
@@ -8782,6 +8850,8 @@
       render(); // a new day may have started
       maybeAsk();
     }
+    // 0.60 (E21): back on a later day in an app that was kept in memory
+    if (retPending) { if (view === 'home' && !sheetOpen && !tour) { retPending.resume = true; returnLand(); } else retPending = null; }
   }
   function onVisibility() {
     if (document.visibilityState === 'hidden') onHidden(); else onShown();
@@ -9009,9 +9079,12 @@
     // 0.58: a new person from a friend's calculator card ("ולך?") gets the calculator first, once, as the card promised
     else if (leftShareRef(OPEN_REF) && leftShareOn() && view === 'home' && !sheetOpen && !carryCode && !exitCode && !hasProgress() && !(S.tools.left && S.tools.left.done) &&
       toolInfo('left_at_discharge') && toolInfo('left_at_discharge').open) { openAsked = true; openTool('left_at_discharge', 'share_link'); }
+    // 0.60 (E16): the 'value' arm of the value-first test: the calculator before the first lesson, once
+    else if (valueFirstDue() && view === 'home' && !sheetOpen && !carryCode && !exitCode) { openAsked = true; track('value_first_shown', { ref: OPEN_REF, source: OPEN_SOURCE }); openTool('left_at_discharge', 'value_first'); }
     else if (showIntro && view === 'home' && !sheetOpen) { openAsked = true; daysOffIntro(); }
-    else if (OPEN_SOURCE !== 'push') maybeAsk();
-    else reminderLand();
+    else if (OPEN_SOURCE !== 'push') { if (!(view === 'home' && !sheetOpen && returnLand())) maybeAsk(); } // 0.60 (E21)
+    else { returnLand(); reminderLand(); }
+    retPending = null;
     registerSW();
     syncPush();
     socQuiet(false);
