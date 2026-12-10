@@ -413,7 +413,7 @@
     var p = isRec(t.plan) ? t.plan : null, lf = isRec(t.left) ? t.left : null;
     return {
       // 0.49 "כמה יישאר לך בשחרור?": enlistment month and year, service months (or months ahead), ₪ a day, ₪ off a day, an optional goal
-      left: lf ? { em: toolNum(lf.em, 12), ey: toolNum(lf.ey, 2100), service: toolNum(lf.service, 120), months: toolNum(lf.months, 120), daily: toolNum(lf.daily, 1e4), cut: toolNum(lf.cut, 1e4),
+      left: lf ? { ed: toolNum(lf.ed, 31), em: toolNum(lf.em, 12), ey: toolNum(lf.ey, 2100), service: toolNum(lf.service, 120), months: toolNum(lf.months, 120), daily: toolNum(lf.daily, 1e4), cut: toolNum(lf.cut, 1e4),
         goal: toolNum(lf.goal, 1e6), done: lf.done === true } : null,
       seen: Array.isArray(t.seen) ? t.seen.filter(function (x, i, a) { return TOOL_IDS.indexOf(x) >= 0 && a.indexOf(x) === i; }) : [],
       // 0.53 per tool: times opened, the first and the last day, and on how many days (tool_returned)
@@ -1364,6 +1364,7 @@
   function acqGuess(first) {
     var ref = String(S.ref || '').toLowerCase(), sf = surface(), ads = adsAnswer(), soc = S.social || {};
     if (ads === true) return { s: 'apple_ads', d: null };
+    if (/^(lp_)?share_/.test(ref)) return { s: 'friend_invite', d: ref.replace(/^lp_/, '') }; // 0.58: share_left = a friend's calculator card
     if (soc.from || ref === 'share' || /^lp_friend/.test(ref) || S.giftPending || S.giftGot || (first && OPEN.r)) return { s: 'friend_invite', d: null };
     if (first && OPEN.g) return { s: 'group_invite', d: null };
     if (first && UTM.utm_source) return { s: acqName(UTM.utm_source) || 'campaign', d: UTM.utm_source + (UTM.utm_campaign ? '/' + UTM.utm_campaign : '') };
@@ -7218,7 +7219,7 @@
   // what is stored: only what the person set (a default that was never touched stays null, so it can follow other numbers)
   // the answer to the personal step of lesson 1, when it fits the slider (it stays on the phone, like every sum here)
   function leftPaAmount() { var C = leftCfg(), a = S.pa && Math.round(+S.pa.amount); return a >= C.dailyMin && a <= Math.max(C.dailyMax, a) && a > 0 ? a : null; }
-  function leftRaw() { var r = S.tools.left || {}; return { em: r.em, ey: r.ey, service: r.service, months: r.months, daily: r.daily, cut: r.cut, goal: r.goal, done: r.done === true }; }
+  function leftRaw() { var r = S.tools.left || {}; return { ed: r.ed, em: r.em, ey: r.ey, service: r.service, months: r.months, daily: r.daily, cut: r.cut, goal: r.goal, done: r.done === true }; }
   function leftState() {
     var r = S.tools.left || {}, C = leftCfg(), whole = function (v, min, max) { if (v == null || v === '') return null; v = Math.round(+v); return v >= min && v <= max ? v : null; };
     // the service length starts from the grant calculator's months when the person already set them there
@@ -7226,7 +7227,7 @@
     // 0.51: the daily sum starts from the answer at the end of lesson 1 (S.pa.amount) until the person moves it here
     var own = whole(r.daily, 1, 1e4), pa = own == null ? leftPaAmount() : null;
     var daily = own || pa || C.dailyDefault, cut = whole(r.cut, 0, 1e4);
-    return { em: whole(r.em, 1, 12), ey: whole(r.ey, 2000, 2100), service: whole(r.service, C.serviceMin, C.serviceMax) || (C.service.indexOf(calcM) >= 0 ? calcM : C.service[0]),
+    return { ed: whole(r.ed, 1, 31), em: whole(r.em, 1, 12), ey: whole(r.ey, 2000, 2100), service: whole(r.service, C.serviceMin, C.serviceMax) || (C.service.indexOf(calcM) >= 0 ? calcM : C.service[0]),
       months: whole(r.months, 1, C.monthsMax) || C.monthsDefault, daily: daily, dailySet: own != null, dailyFrom: own != null ? 'tool' : pa ? 'step' : 'default',
       // until the person moves it, what comes off follows the daily sum (cutShare of it, at least 1 ₪)
       cut: cut != null ? Math.min(cut, daily) : Math.max(1, Math.round(daily * C.cutShare)), cutSet: cut != null, goal: whole(r.goal, 1, 1e6), done: r.done === true };
@@ -7236,15 +7237,25 @@
     if (!leftSoldier()) return { months: st.months };
     if (!st.em || !st.ey) return null;
     var now = new Date(), n = now.getFullYear() * 12 + now.getMonth(), e = st.ey * 12 + st.em - 1, d = e + st.service, left = d - Math.max(n, e);
-    return left > 0 ? { months: left, dm: d % 12, dy: Math.floor(d / 12) } : { over: true };
+    if (left <= 0) return { over: true };
+    var out = { months: left, dm: d % 12, dy: Math.floor(d / 12) };
+    // 0.58 (Jonathan: "יום מדויק"): with the day of the enlistment, the discharge day and the days left to it
+    if (st.ed) {
+      var dd = Math.min(st.ed, new Date(out.dy, out.dm + 1, 0).getDate()), dis = new Date(out.dy, out.dm, dd), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      var days = Math.round((dis - today) / 864e5);
+      if (days <= 0) return { over: true };
+      out.dd = dd; out.days = days;
+    }
+    return out;
   }
   function leftCalc(st) {
     var sp = leftSpan(st), C = leftCfg();
     if (!sp || sp.over) return null;
     var perWeek = leftSoldier() ? C.daysPerWeek : C.daysPerWeekCiv, weeks = Math.round(sp.months * 52 / 12), days = weeks * perWeek;
-    return { months: sp.months, dm: sp.dm, dy: sp.dy, weeks: weeks, perWeek: perWeek, days: days, all: days * st.daily, saving: days * st.cut, out: days * (st.daily - st.cut), stays: st.daily - st.cut,
+    return { months: sp.months, dm: sp.dm, dy: sp.dy, dd: sp.dd, daysLeft: sp.days, weeks: weeks, perWeek: perWeek, days: days, all: days * st.daily, saving: days * st.cut, out: days * (st.daily - st.cut), stays: st.daily - st.cut,
       perMonth: Math.round(st.cut * perWeek * 52 / 12 / 10) * 10 };
   }
+  function leftDaysText(d) { return d === 1 ? 'יום אחד' : d === 2 ? 'יומיים' : fmt(d) + ' ימים'; }
   function leftMonthsText(m) { return m === 1 ? 'חודש אחד' : m === 2 ? 'חודשיים' : m + ' חודשים'; }
   function leftShek(v) { return ltr(fmt(v) + ' ₪'); }
   function leftPct(v, min, max) { return max > min ? Math.max(0, Math.min(1, (v - min) / (max - min))).toFixed(3) : '0'; }
@@ -7271,15 +7282,17 @@
       return '<button data-act="tool-set" data-id="left" data-k="service" data-v="' + m + '" aria-pressed="' + (!other && st.service === m) + '">' + (i ? 'חיילת' : 'חייל') + '<small>' + m + ' חודשים</small></button>';
     }).join('') + '<button data-act="tool-set" data-id="left" data-k="service" data-v="other" aria-pressed="' + other + '">אחר<small>שירות באורך אחר</small></button>';
     return '<div class="calc-field"><span class="eyebrow">' + (S.status === 'pre' ? 'מתי הגיוס שלך' : 'מתי התגייסת') + '</span><div class="left-date">' +
-        leftSelect('em', st.em, 'חודש', LEFT_MONTHS.map(function (n, i) { return [i + 1, n]; })) + leftSelect('ey', st.ey, 'שנה', years.map(function (y) { return [y, String(y)]; })) + '</div>' +
+        leftSelect('ed', st.ed, 'יום', Array.apply(null, Array(31)).map(function (z, i) { return [i + 1, String(i + 1)]; })) + leftSelect('em', st.em, 'חודש', LEFT_MONTHS.map(function (n, i) { return [i + 1, n]; })) + leftSelect('ey', st.ey, 'שנה', years.map(function (y) { return [y, String(y)]; })) + '</div>' +
       '<div class="seg">' + seg + '</div>' + (other ? leftStepper('service', st.service, C.serviceMin, C.serviceMax, 'חודשי שירות') : '') +
       (sp && sp.over ? '<p class="left-out warn">לפי התאריך הזה השירות כבר נגמר. בודקים שוב את החודש, השנה ואורך השירות.</p>'
-        : sp ? '<p class="left-out">' + ICON.check + '<span>השחרור שלך: <b>' + LEFT_MONTHS[sp.dm] + ' ' + sp.dy + '</b>, בעוד ' + leftMonthsText(sp.months) + '.</span></p>' : '') + '</div>';
+        : sp ? '<p class="left-out">' + ICON.check + '<span>השחרור שלך: <b>' + (sp.dd ? sp.dd + ' ב' : '') + LEFT_MONTHS[sp.dm] + ' ' + sp.dy + '</b>, בעוד ' + (sp.days ? leftDaysText(sp.days) : leftMonthsText(sp.months)) + '.</span></p>' : '') + '</div>';
   }
   // the lesson the result leads to: the one in progress, else the stand-alone lesson from the config, else the next on the path
   function leftLesson() {
     var ip = S.inProgress && BY_ID[S.inProgress.lessonId], l = BY_ID[TL.lesson];
     if (ip && shown(ip)) return ip;
+    // 0.58: someone who came from a friend's card and has no lesson yet starts where everyone starts
+    if (!doneCount() && currentLesson()) return currentLesson();
     return shown(l) && !isDone(l.id) ? l : currentLesson();
   }
   function leftGoal(st, c) {
@@ -7308,15 +7321,16 @@
         '<div class="tr-lines"><p>בלי לשנות כלום, ' + (sol ? 'עד השחרור' : 'ב-' + leftMonthsText(c.months)) + ' יוצאים לך על זה ' + leftShek(c.all) + '.</p></div></div>';
     var next = !c || !l ? '' : '<div class="left-next">' + (l.id === TL.lesson
         ? '<p><b>' + (c.perMonth ? leftShek(c.perMonth) + ' בחודש יכולים גם לגדול.' : 'גם סכום קטן בחודש יכול לגדול.') + '</b> איך זה עובד, ומה הסיכון? שיעור של ' + lessonMinutes(l) + ' דקות.</p>'
-        : '<p><b>' + (S.inProgress && S.inProgress.lessonId === l.id ? 'השיעור שהתחלת מחכה לך' : 'השיעור הבא שלך') + ':</b> ' + esc(l.title) + '</p>') +
+        : '<p><b>' + (S.inProgress && S.inProgress.lessonId === l.id ? 'השיעור שהתחלת מחכה לך' : !doneCount() ? 'השיעור הראשון שלך, 3 דקות' : 'השיעור הבא שלך') + ':</b> ' + esc(l.title) + '</p>') +
       '<button class="btn" data-act="tool-next-lesson" data-id="' + esc(l.id) + '" data-tool="left_at_discharge">' + ICON.play + (l.id === TL.lesson ? 'לשיעור: ' + esc(l.title.split(':')[0]) : 'לשיעור') + '</button></div>';
     return '<h3>' + esc(toolName('left_at_discharge')) + '</h3>' +
+      (leftFrom === 'share_link' ? '<p class="left-friend">' + ICON.user + '<span>חבר שלח לך את זה. כמה זה יוצא אצלך? חצי דקה.</span></p>' : '') +
       '<p class="lead">' + (sol ? 'שק״ם, משלוחים, קפה. רואים כמה מזה יכול לחכות לך ביום השחרור.' : 'קפה, משלוחים, שטויות. רואים כמה מזה יכול להישאר לך בצד.') + '</p>' +
       leftWhen(st) +
       '<div class="calc-field left-slide"><div class="left-q"><span class="eyebrow">' + (sol ? 'כמה יוצא לך ביום בשק״ם, בערך' : 'כמה יוצא לך ביום, בערך') + '</span><b>' + leftShek(st.daily) + '</b></div>' +
         leftRange('daily', st.daily, C.dailyMin, Math.max(C.dailyMax, st.daily), C.dailyStep, 'כמה שקלים יוצאים ביום') +
         '<p class="fine">' + (st.dailyFrom === 'step' ? 'זה המספר שענית בסוף השיעור. אפשר להזיז. ' : '') + (sol ? 'ביום רגיל בבסיס: שק״ם, משלוחים, קפה, סיגריות. מחשבים ' + C.daysPerWeek + ' ימים בשבוע, כי בשישי ושבת השק״ם סגור ולא תמיד נשארים.' : 'הכול ביחד: קפה, משלוחים, סיגריות. ממוצע ליום.') + '</p></div>' +
-      result +
+      result + leftShareBox(st, c) +
       (c ? '<div class="calc-field">' + moneyField('left', 'goal', st.goal, 'יש לך יעד? לא חובה', 'למשל 5,000') + '</div>' + leftGoal(st, c) : '') +
       next +
       '<p class="tool-note">החישוב סופר רק כסף שלא יצא מהכיס: בלי ריבית ובלי רווחים. ' + (sol ? 'כדי שהוא באמת יחכה לך, מעבירים אותו הצידה ביום שהמשכורת נכנסת.' : 'כדי שהוא באמת יישאר, מעבירים אותו הצידה ביום שהמשכורת נכנסת.') + '</p>' +
@@ -7361,7 +7375,7 @@
       // the step promises "המספר נשאר בטלפון שלך": while the daily sum is still that answer, not even its range is sent
       daily_band: st.dailyFrom === 'step' ? null : st.daily < 20 ? '<20' : st.daily < 30 ? '20-29' : st.daily < 50 ? '30-49' : '50+', daily_set: st.dailySet, daily_from: st.dailyFrom, cut_set: st.cutSet,
       cut_share_band: sh <= 0 ? '0' : sh < 0.25 ? '<25' : sh < 0.5 ? '25-49' : sh < 0.75 ? '50-74' : '75+',
-      saving_band: st.dailyFrom === 'step' ? null : toolBand(c.saving), goal_set: !!st.goal, goal_reached: st.goal ? c.saving >= st.goal : null, status: S.status };
+      saving_band: st.dailyFrom === 'step' ? null : toolBand(c.saving), day_set: !!st.ed, goal_set: !!st.goal, goal_reached: st.goal ? c.saving >= st.goal : null, status: S.status };
   }
   // once per open of the sheet, the first time a result is on the screen
   var leftFrom = null, leftSent = false;
@@ -7375,6 +7389,110 @@
     // 0.53: how far the discharge is, as a range on the person (never the date), so return can be read by stage of service
     if (leftSoldier()) p.$set.months_to_discharge_band = p.months_band;
     track('tool_completed', p);
+  }
+
+  // ----- 0.58: the result as a card to send to a friend ("ולך?") -----
+  // Jonathan, 10.12 (Lean Startup, the viral engine): a cheap test of whether the calculator's number makes people send
+  // it on. His review of the first card: the line "עד השחרור יוצאים לי על השק״ם 8,000 ₪" is the good part ("מגניב,
+  // אפשר להשתמש בזה כבדיחה"); the saving box and a card without sums go ("אף בן אדם לא ישתף את זה"); the call to
+  // action is "דריבית ב-App Store"; soldiers share what is fun, like how long is left to discharge. So the card is the
+  // months left + what goes out + "ולך?". It goes out only when the person taps the button. The link goes through
+  // dribit.app (source=share_left, and their friend code): iPhones go on to the App Store, the landing still counts the
+  // visit (landing_view source share_left), everyone else opens the app with ref lp_share_left. Measured:
+  // share_clicked / share_completed / share_failed / share_cancelled with from 'left_tool' and ranges only.
+  function leftShareOn() { return TL.share !== false && INVITE.enabled !== false; }
+  function leftShareRef(ref) { return /^(lp_)?share_left$/.test(String(ref || '')); }
+  function leftShareUrl() {
+    var r = socOn() && S.social.ref ? '&r=' + S.social.ref : '';
+    return (TL.shareUrl || 'https://dribit.app/') + '?source=share_left' + r;
+  }
+  function leftShareBox(st, c) {
+    if (!leftShareOn() || !c || !c.all) return '';
+    // a tile that looks like the card it sends (Jonathan: "לשלוח לחבר: ולך?" read broken, and the place was not the best)
+    return '<button class="card tight left-share" data-act="left-share"><span class="ls-mini" aria-hidden="true"><b>' + fmt(c.all) + ' ₪</b><i>ולך?</i></span>' +
+      '<span class="ls-txt"><b>כמה זה אצל החבר׳ה?</b><span>שולחים להם כרטיס עם ' + (leftSoldier() ? (c.daysLeft ? 'הימים שנשארו לך לשחרור' : 'הזמן שנשאר לך לשחרור') + ' ו' : '') + 'כמה יוצא לך</span></span>' +
+      '<span class="ls-go">' + ICON.share + '</span></button>';
+  }
+  function leftShareLines(st, c) {
+    var sol = leftSoldier(), when = sol ? 'עד השחרור' : 'ב-' + leftMonthsText(c.months), what = sol ? 'על שק״ם ומשלוחים' : 'על קפה ומשלוחים';
+    var span = c.daysLeft ? leftDaysText(c.daysLeft) : leftMonthsText(c.months);
+    return { left: sol ? 'עוד ' + span + ' לשחרור' : '', head: when + ' יוצאים לי', what: what, all: fmt(c.all) + ' ₪',
+      text: (sol ? 'עוד ' + span + ' לשחרור, ו' : '') + when + ' יוצאים לי ' + what + ' ' + fmt(c.all) + ' ₪ 😅\nולך? ' + CFG.appName + ' ב-App Store:' };
+  }
+  // a 4:5 picture (fits a WhatsApp chat and a status), drawn at once: the share must start inside the tap
+  function leftShareImage(L) {
+    if (typeof File !== 'function') return null;
+    try {
+      var W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+      var x = cv.getContext('2d');
+      if (!x) return null;
+      var f = 'Assistant, system-ui, sans-serif', mid = W / 2;
+      var t = function (s, y, size, weight, color, dir) { x.direction = dir || 'rtl'; x.textAlign = 'center'; x.fillStyle = color; x.font = weight + ' ' + size + 'px ' + f; x.fillText(s, mid, y); };
+      var pill = function (s, y, size, bg, color) {
+        x.font = '800 ' + size + 'px ' + f; x.direction = 'rtl';
+        var w = x.measureText(s).width + size * 1.6, h = size * 1.9;
+        x.fillStyle = bg; roundBox(x, mid - w / 2, y - h / 2, w, h, h / 2); x.fill();
+        t(s, y + size * 0.36, size, 800, color);
+      };
+      x.fillStyle = '#0E6E58'; x.fillRect(0, 0, W, H);
+      x.fillStyle = '#F2F6F1'; roundBox(x, 56, 56, W - 112, H - 112, 56); x.fill();
+      x.direction = 'rtl'; x.textAlign = 'right'; x.fillStyle = '#0E6E58'; x.font = '800 64px ' + f; x.fillText(CFG.appName, W - 120, 170);
+      if (L.left) pill(L.left, 310, 46, '#F2B630', '#2A1E00');
+      t(L.head, 470, 66, 800, '#12302A');
+      t(L.what, 545, 48, 600, '#4E655E');
+      t(L.all, 760, 200, 800, '#B3261E', 'ltr');
+      t('ולך?', 950, 150, 800, '#0E6E58');
+      pill(CFG.appName + ' ב-App Store', 1090, 54, '#0E6E58', '#FFFFFF');
+      t('dribit.app', 1200, 36, 700, '#4E655E', 'ltr');
+      t(CFG.disclaimer, 1252, 28, 400, '#7A8E87');
+      var data = cv.toDataURL('image/png').split(',')[1];
+      if (!data) return null;
+      var raw = atob(data), u8 = new Uint8Array(raw.length);
+      for (var i = 0; i < raw.length; i++) u8[i] = raw.charCodeAt(i);
+      return new File([u8], 'dribit-shekem.png', { type: 'image/png' });
+    } catch (e) { return null; }
+  }
+  function leftShare() {
+    var st = leftState(), c = leftCalc(st);
+    if (!c || !leftShareOn() || (sharing && Date.now() - sharingAt < 4000)) return;
+    if (socOn() && !S.social.ref) socQuiet(true); // no code yet: this share goes without it, the next one has it
+    var L = leftShareLines(st, c), url = leftShareUrl(), file = null, data = { title: CFG.appName, text: L.text, url: url };
+    try {
+      if (navigator.share && navigator.canShare) {
+        file = leftShareImage(L);
+        // with a picture, the link travels inside the text (some apps drop the url field when files are attached)
+        if (file && navigator.canShare({ files: [file] })) data = { title: CFG.appName, text: L.text + '\n' + url, files: [file] }; else file = null;
+      }
+    } catch (e) { file = null; }
+    var method = navigator.share ? 'native' : 'wa_link', lp = leftProps() || {};
+    var props = { from: 'left_tool', method: method, with_image: !!file, tool_from: leftFrom, months_band: lp.months_band, all_band: lp.saving_band == null ? null : toolBand(c.all),
+      cut_set: lp.cut_set, lessons_done: doneCount(), with_code: socOn() && !!S.social.ref, status: S.status };
+    track('share_clicked', props);
+    if (method === 'native' && sharing) {
+      sharing = false;
+      track('share_failed', { from: 'left_tool', error: 'stuck', with_image: !!file });
+      waInvite(L.text, url); grantInviteOff('wa_link');
+      return;
+    }
+    if (method === 'native') {
+      var p;
+      sharing = true; sharingAt = Date.now();
+      markStepOut();
+      try { p = navigator.share(data); } catch (e) { p = Promise.reject(e); }
+      p.then(function () {
+        sharing = false;
+        track('share_completed', props);
+        grantInviteOff('native');
+        flush();
+      }, function (e) {
+        sharing = false;
+        if (e && (e.name === 'AbortError' || e.name === 'InvalidStateError')) { stepOutAt = 0; track('share_cancelled', { from: 'left_tool' }); return; }
+        track('share_failed', { from: 'left_tool', error: String((e && e.name) || e).slice(0, 60), with_image: !!file });
+        waInvite(L.text, url); grantInviteOff('wa_link');
+      });
+      return;
+    }
+    waInvite(L.text, url); grantInviteOff('wa_link');
   }
 
   // ----- the pikadon checker (level 2) -----
@@ -7778,6 +7896,7 @@
       case 'legal': legalSheet(); break;
       case 'about': aboutSheet(el.getAttribute('data-from')); break;
       case 'invite': invite(el.getAttribute('data-from') || 'home', id); break;
+      case 'left-share': leftShare(); break;
       case 'calc-open': calcSheet(el.getAttribute('data-from') || view); break;
       case 'calc-type': calcSet(function (c) {
         c.type = el.getAttribute('data-v');
@@ -8458,7 +8577,7 @@
       if (ca === 'tool-num') toolTyped(e.target, true);
       else if (ca === 'tool-range') leftRanged(e.target, true);
       // 0.49: the enlistment month and year are plain <select>s (the phone's own wheel)
-      else if (ca === 'tool-sel' && e.target.getAttribute('data-id') === 'left' && /^(em|ey)$/.test(e.target.getAttribute('data-k') || '')) {
+      else if (ca === 'tool-sel' && e.target.getAttribute('data-id') === 'left' && /^(ed|em|ey)$/.test(e.target.getAttribute('data-k') || '')) {
         var sk = e.target.getAttribute('data-k'), sv = +e.target.value || null;
         toolSet('left', function (c) { c[sk] = sv; });
       }
@@ -8597,6 +8716,9 @@
     autoEscape();
     // the lesson card of a ?go= link comes first: no popup over it in this open
     if (JUMP && view === 'home' && !sheetOpen && !carryCode && !exitCode) { openAsked = true; previewSheet(JUMP, 'deep_link'); }
+    // 0.58: a new person from a friend's calculator card ("ולך?") gets the calculator first, once, as the card promised
+    else if (leftShareRef(OPEN_REF) && leftShareOn() && view === 'home' && !sheetOpen && !carryCode && !exitCode && !hasProgress() && !(S.tools.left && S.tools.left.done) &&
+      toolInfo('left_at_discharge') && toolInfo('left_at_discharge').open) { openAsked = true; openTool('left_at_discharge', 'share_link'); }
     else if (showIntro && view === 'home' && !sheetOpen) { openAsked = true; daysOffIntro(); }
     else if (OPEN_SOURCE !== 'push') maybeAsk();
     else reminderLand();

@@ -2,7 +2,7 @@
 window.DRIBIT_CONFIG = {
   appName: 'דריבית',
   appNameEn: 'Dribit',
-  version: '0.56.2',
+  version: '0.58.0',
   tagline: 'כמה דקות ביום. הידע מצטבר כמו ריבית דריבית.',
 
   // המסך הראשון של מי שעוד לא סיים שיעור (0.29): 'home' = מסך הבית עם המסלול, כמו לכולם. 'button' = המסך של כפתור אחד מ-0.22.
@@ -487,7 +487,10 @@ window.DRIBIT_CONFIG = {
     // עוקבים אין קישור שאפשר ללחוץ עליו). lesson = השיעור שהתוצאה מציעה (עומד לבד, בלי ידע מוקדם).
     // התוצאה נשמרת רק בטלפון. למדידה נשלחים טווחים בלבד (tool_completed), אף פעם לא סכומים ולא תאריך.
     left: { service: [32, 24], serviceMin: 12, serviceMax: 60, daysPerWeek: 4, daysPerWeekCiv: 7, dailyMin: 5, dailyMax: 100, dailyStep: 5, dailyDefault: 20,
-      cutShare: 0.4, monthsMax: 60, monthsDefault: 12, lesson: '0.5' },
+      cutShare: 0.4, monthsMax: 60, monthsDefault: 12, lesson: '0.5',
+      // 0.58: כפתור 'לשלוח לחבר: ולך?' בתוצאה (תמונה + טקסט + קישור dribit.app/?source=share_left: אייפון לאפ סטור, השאר לאפליקציה).
+      // false = בלי הכפתור ובלי פתיחת המחשבון למי שהגיע מהקישור
+      share: true },
     bands: [5000, 10000, 20000, 30000, 50000, 100000, 200000]  // למדידה בלבד
   },
 
