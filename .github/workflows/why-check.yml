@@ -1,0 +1,25 @@
+# Why check (10.12.2026): one-off diagnosis of the D1 / lesson leak. Counts only, team excluded.
+name: Why check
+
+on:
+  push:
+    branches: ['claude/project-thread-qgof2w']
+    paths: ['tools/why-check.js', '.github/workflows/why-check.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node tools/why-check.js
+        env:
+          POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
+          POSTHOG_PROJECT_ID: ${{ secrets.POSTHOG_PROJECT_ID }}
+          TEAM_IDS: ${{ secrets.TEAM_IDS }}
