@@ -1598,9 +1598,16 @@
       return actx;
     } catch (e) { return null; }
   }
+  // 0.59 (Jonathan, 10.12: "הסאונד בדיליי"): a sound asked for while the audio is still waking up (the first one after the
+  // app opens) is played the moment it is running, timed from then, instead of being queued on a clock that has not
+  // started yet and coming out late or in a bunch. If it never wakes up (no tap yet on iPhone) the sound is skipped.
+  function whenRunning(a, fn) {
+    try { a.resume().then(function () { if (a.state === 'running') fn(); }, function () { /* ignore */ }); } catch (e) { /* ignore */ }
+  }
   function note(freq, at, dur, type, vol, slideTo) {
     var a = audio();
     if (!a) return;
+    if (a.state !== 'running') { var args = arguments; whenRunning(a, function () { note.apply(null, args); }); return; }
     try {
       var t = a.currentTime + at, o = a.createOscillator(), g = a.createGain();
       o.type = type || 'triangle';
@@ -1693,6 +1700,7 @@
   function bell(freq, at, dur, vol) {
     var a = audio();
     if (!a) return;
+    if (a.state !== 'running') { var args = arguments; whenRunning(a, function () { bell.apply(null, args); }); return; }
     try {
       var out = fxBus(a), t = a.currentTime + at;
       [[1, 1, 'sine'], [2.005, 0.32, 'sine'], [3.01, 0.08, 'triangle']].forEach(function (p) {
@@ -1711,6 +1719,7 @@
   function soft(freq, at, dur, vol, slideTo) {
     var a = audio();
     if (!a) return;
+    if (a.state !== 'running') { var args = arguments; whenRunning(a, function () { soft.apply(null, args); }); return; }
     try {
       var t = a.currentTime + at, o = a.createOscillator(), g = a.createGain(), f = a.createBiquadFilter();
       o.type = 'triangle'; f.type = 'lowpass'; f.frequency.value = 900;
@@ -1800,7 +1809,7 @@
           { transform: 'translate(' + sx + 'px,' + (sy - 26) + 'px) translate(-50%,-50%) scale(1.15)', opacity: 1, offset: 0.22 },
           { transform: 'translate(' + mx + 'px,' + my + 'px) translate(-50%,-50%) scale(.95)', opacity: 1, offset: 0.62 },
           { transform: 'translate(' + tx + 'px,' + ty + 'px) translate(-50%,-50%) scale(.45)', opacity: 0.9 }
-        ], { duration: 720, delay: 120 + i * 95, easing: 'cubic-bezier(.45,0,.55,1)', fill: 'both' }) : null;
+        ], { duration: 540, delay: 60 + i * 70, easing: 'cubic-bezier(.45,0,.55,1)', fill: 'both' }) : null;
         var land = function () {
           c.remove();
           if (!bar.isConnected) return;
@@ -1814,7 +1823,7 @@
             setTimeout(function () { f.remove(); }, 1100);
           }
         };
-        if (anim) anim.onfinish = land; else setTimeout(land, 800);
+        if (anim) anim.onfinish = land; else setTimeout(land, 620);
       })(i);
     }
   }
@@ -8833,7 +8842,15 @@
     }
     window.addEventListener('appinstalled', function () { track('app_installed', { method: 'appinstalled' }); S.installHidden = true; S.installSeen = true; save(); if (view === 'home') render(); });
     // iOS starts audio only from a touch
-    document.addEventListener('touchstart', function unlock() { if (S.sound) audio(); document.removeEventListener('touchstart', unlock); }, { passive: true });
+    // wake the audio up on the first touch, so the first right answer sounds at once (0.59: also mouse and keys, and keep
+    // trying until it is really running: on iPhone a touch that only starts a scroll may not count)
+    var UNLOCK = ['touchstart', 'touchend', 'pointerdown', 'keydown'];
+    var unlock = function () {
+      if (!S.sound) return;
+      var a = audio();
+      if (a && a.state === 'running') UNLOCK.forEach(function (e) { document.removeEventListener(e, unlock, true); });
+    };
+    UNLOCK.forEach(function (e) { document.addEventListener(e, unlock, { passive: true, capture: true }); });
     // 0.28.1: ?team=1 marks this device as a team device (?team=0 undoes it); the parameter then leaves the address,
     // so a link copied from here does not carry it
     var teamIn = /[?&]team=([01])(?=&|$)/.exec(location.search || '');
