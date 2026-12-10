@@ -84,8 +84,16 @@ const FROM_D = "toDate('2026-11-21')";
     countIf(${R.can7('d0', 'td')}), countIf(${R.w1('d0', 'ds', 'td')}), ${R.pct(`countIf(${R.w1('d0', 'ds', 'td')})`, `countIf(${R.can7('d0', 'td')})`)}`;
   const by = (title, expr) => section(`D1 לפי ${title}`, ['segment', ...HEAD], `SELECT ${expr} AS g, ${COLS} FROM (${PP}) GROUP BY g ORDER BY g`);
 
-  // ---- part 2 (second run, 10.12): who are the people who never start, and the real App Store users alone ----
+  // ---- part 3: only people whose first open was on app 0.50+ (their source is known from the first open, no survivor bias) ----
   const by2 = (title, where, expr) => section(`D1 לפי ${title}`, ['segment', ...HEAD], `SELECT ${expr} AS g, ${COLS} FROM (${PP}) WHERE ${where} GROUP BY g ORDER BY g`);
+  const V50 = "match(v0, '^(0\\\\.[5-9][0-9]|[1-9])')";
+  await by2('גרסה 0.50+ בפתיחה הראשונה: משטח', V50, "if(ia, '1 iPhone', if(aa, '2 Android', '3 web'))");
+  await by2('גרסה 0.50+: אייפון, שיעורים ביום 0', `${V50} AND ia`, "multiIf(lc0 = 0 AND ls0 = 0, '0 never started', lc0 = 0, '1 started, none finished', lc0 = 1, '2 one lesson', '3 two+ lessons')");
+  await by2('גרסה 0.50+: אייפון שסיים שיעור, תזכורת', `${V50} AND ia AND lc0 > 0`, "multiIf(rem0 > 0, '1 reminder on', ask0 > 0, '2 asked, not on', '3 never asked')");
+  await by2('גרסה 0.50+: אייפון, מקור', `${V50} AND ia`, "if(src = '', '(none)', src)");
+  if (process.env.PART !== 'all') return;
+
+  if (false) {
   await by2('משטח × התחילו שיעור ביום 0', '1', "concat(if(ia, 'iPhone', if(aa, 'Android', 'web')), ' / ', if(ls0 > 0, 'started', 'never started day 0'))");
   await by2('מקור × שבוע (אייפון בלבד)', 'ia', "concat(if(src = '', '(before 0.50)', src), ' / ', toString(toStartOfWeek(d0, 0)))");
   await by2('אייפון app_store: שיעורים ביום 0', "ia AND src = 'app_store'", "multiIf(lc0 = 0 AND ls0 = 0, '0 never started', lc0 = 0, '1 started, none finished', lc0 = 1, '2 one lesson', '3 two+ lessons')");
@@ -109,7 +117,7 @@ const FROM_D = "toDate('2026-11-21')";
   await section('reminder_sent / push_clicked: כמה תזכורות נשלחו לחדשים ומה נלחץ', ['event', 'kind', 'events', 'people'], `
     SELECT event, ${P('kind')}, count(), uniq(person_id) FROM events WHERE event IN ('reminder_sent', 'push_clicked', 'push_shown') AND ${SINCE} AND ${T} AND person_id IN (SELECT pid FROM (${PP}))
     GROUP BY 1, 2 ORDER BY 1, 3 DESC`);
-  if (process.env.PART !== 'all') return;
+  }
 
   await by('הכל', "'all'");
   await by('משטח (אייפון / אנדרואיד / ווב)', "if(ia, '1 iPhone app', if(aa, '2 Android app', '3 web'))");
