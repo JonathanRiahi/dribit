@@ -459,16 +459,17 @@ const V53 = (v) => `match(${v}, '^(0\\\\.(5[3-9]|[6-9][0-9])|[1-9])')`;
         OR (event = 'lesson_started_from_tool' AND ${P('tool_from')} = 'lesson1_step'))
     ) GROUP BY k ORDER BY k`);
 
-  // 0.51's simulation "לשרוד עד המשכורת": offered, started, finished, and how it ended
-  await section('הסימולציה, מגרסה 0.51: הוצעה, התחילו, סיימו (ישראל)',
-    ['step', 'people', 'times'], `
-    SELECT k, uniq(person_id), count() FROM (
-      SELECT person_id, multiIf(event = 'simulation_offered', '1 saw the circle on the path', event = 'simulation_started', '2 started',
+  // 0.51's simulation "לשרוד עד המשכורת" and from 0.55 one per unit (sim_id): offered, locked circle tapped, started,
+  // finished, and how it ended
+  await section('הסימולציות, מגרסה 0.51: הוצעה, התחילו, סיימו, לפי אתגר (ישראל)',
+    ['challenge', 'step', 'people', 'times'], `
+    SELECT sid, k, uniq(person_id), count() FROM (
+      SELECT person_id, if(${P('sim_id')} = '', 'payday', ${P('sim_id')}) AS sid, multiIf(event = 'simulation_locked_seen', '0 tapped the locked circle',event = 'simulation_offered', '1 saw the circle on the path', event = 'simulation_started', '2 started',
         event = 'simulation_completed', concat('3 finished: ', ${P('outcome')}), event = 'simulation_exited', '4 left in the middle',
         concat('5 rated: ', ${P('v')})) AS k
-      FROM events WHERE event IN ('simulation_offered', 'simulation_started', 'simulation_completed', 'simulation_exited', 'simulation_rated')
+      FROM events WHERE event IN ('simulation_offered', 'simulation_locked_seen', 'simulation_started', 'simulation_completed', 'simulation_exited', 'simulation_rated')
         AND ${SINCE19} AND ${T} AND ${ILP}
-    ) GROUP BY k ORDER BY k`);
+    ) GROUP BY sid, k ORDER BY sid, k`);
 
   // the partner (broker) funnel: who reached a place where the referral offers are visible, and who tapped a link
   const PEV = "('lesson_completed', 'partner_profile_viewed', 'partner_teaser_viewed', 'partner_teaser_tapped', 'partner_card_viewed', 'partner_offer_viewed', 'partner_offer_opened', 'partner_more_opened', 'partner_link_clicked', 'partner_terms_clicked', 'partner_selfcheck', 'invest_intent')";
