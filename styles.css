@@ -1295,7 +1295,7 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adj
 .left-next .btn svg { width: 18px; height: 18px; }
 .tool.redraw .left-sum, .tool.redraw .left-bar i { animation: none; }
 /* the enlistment month and year: the phone's own wheels, in boxes like the typed sums */
-.left-date { display: grid; grid-template-columns: 1.3fr 1fr; gap: 8px; }
+.left-date { display: grid; grid-template-columns: .8fr 1.3fr 1fr; gap: 8px; }
 .left-sel { position: relative; display: block; }
 .left-sel select { width: 100%; -webkit-appearance: none; appearance: none; font: inherit; font-size: 17px; font-weight: 700; color: var(--ink); background: var(--surface); border: 2px solid var(--line); border-radius: var(--r-sm); padding: 12px 14px; padding-inline-end: 36px; box-shadow: 0 3px 0 var(--line); cursor: pointer; }
 .left-sel select:focus { outline: none; border-color: var(--t); box-shadow: 0 0 0 3px var(--t-soft); }
@@ -2252,10 +2252,16 @@ details.faq p { padding: 0 14px 12px; color: var(--ink-2); font-size: 15px; line
 .pa-remind-goal { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: var(--gold-soft); color: var(--ink); font-size: 14.5px; }
 .pa-remind-goal svg { width: 18px; height: 18px; flex: none; color: var(--flame); }
 
-/* 0.58: the calculator's result as a card to send to a friend ("ולך?") */
-.left-share { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; margin-top: 2px; border-top: 2px dashed var(--line); }
-.left-share .btn svg { width: 18px; height: 18px; }
-.left-share .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 15px; font-weight: 700; color: var(--ink-2); }
-.left-share .fine { margin: 0; }
+/* 0.58: the calculator's result as a card to send to a friend ("ולך?"): a tile that looks like the card it sends */
+.left-share { flex-direction: row; align-items: center; gap: 14px; width: 100%; text-align: start; font: inherit; color: inherit; cursor: pointer; border-color: var(--gold); box-shadow: 0 3px 0 var(--gold-deep); }
+.left-share:active { transform: translateY(3px); box-shadow: none; }
+.ls-mini { flex: none; width: 66px; height: 82px; border-radius: 12px; background: #F2F6F1; border: 4px solid #0E6E58; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; transform: rotate(-4deg); }
+.ls-mini b { font-size: 13px; font-weight: 800; color: #B3261E; direction: ltr; white-space: nowrap; }
+.ls-mini i { font-style: normal; font-size: 16px; font-weight: 800; color: #0E6E58; }
+.ls-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.ls-txt b { font-size: 16.5px; color: var(--ink); }
+.ls-txt span { font-size: 14px; color: var(--ink-2); line-height: 1.4; }
+.ls-go { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--gold); color: #2A1E00; }
+.ls-go svg { width: 20px; height: 20px; }
 .left-friend { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; line-height: 1.4; color: var(--ok-ink); background: var(--ok-bg); border-radius: var(--r-sm); padding: 9px 12px; }
 .left-friend svg { width: 18px; height: 18px; flex: none; }
