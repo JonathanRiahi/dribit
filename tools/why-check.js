@@ -84,6 +84,33 @@ const FROM_D = "toDate('2026-11-21')";
     countIf(${R.can7('d0', 'td')}), countIf(${R.w1('d0', 'ds', 'td')}), ${R.pct(`countIf(${R.w1('d0', 'ds', 'td')})`, `countIf(${R.can7('d0', 'td')})`)}`;
   const by = (title, expr) => section(`D1 לפי ${title}`, ['segment', ...HEAD], `SELECT ${expr} AS g, ${COLS} FROM (${PP}) GROUP BY g ORDER BY g`);
 
+  // ---- part 2 (second run, 10.12): who are the people who never start, and the real App Store users alone ----
+  const by2 = (title, where, expr) => section(`D1 לפי ${title}`, ['segment', ...HEAD], `SELECT ${expr} AS g, ${COLS} FROM (${PP}) WHERE ${where} GROUP BY g ORDER BY g`);
+  await by2('משטח × התחילו שיעור ביום 0', '1', "concat(if(ia, 'iPhone', if(aa, 'Android', 'web')), ' / ', if(ls0 > 0, 'started', 'never started day 0'))");
+  await by2('מקור × שבוע (אייפון בלבד)', 'ia', "concat(if(src = '', '(before 0.50)', src), ' / ', toString(toStartOfWeek(d0, 0)))");
+  await by2('אייפון app_store: שיעורים ביום 0', "ia AND src = 'app_store'", "multiIf(lc0 = 0 AND ls0 = 0, '0 never started', lc0 = 0, '1 started, none finished', lc0 = 1, '2 one lesson', '3 two+ lessons')");
+  await by2('אייפון app_store: תזכורת', "ia AND src = 'app_store' AND lc0 > 0", "multiIf(rem0 > 0, '1 reminder on', ask0 > 0, '2 asked, not on', '3 never asked')");
+  await by2('ווב: מקור', 'NOT ia AND NOT aa', "if(src = '', '(before 0.50)', src)");
+  await section('לא התחילו שיעור ביום 0: כמה זמן ראו את המסך הראשון ומה עשו', ['surface', 'people', 'saw start 3s+', 'saw start 10s+', 'saw start 30s+', 'tour started', 'left start screen', 'median sec day 0'], `
+    SELECT if(q.ia, 'iPhone', if(q.aa, 'Android', 'web')), uniq(q.pid),
+      uniqIf(q.pid, e.event = 'start_screen_still' AND toString(e.properties.seconds) = '3'),
+      uniqIf(q.pid, e.event = 'start_screen_still' AND toString(e.properties.seconds) = '10'),
+      uniqIf(q.pid, e.event = 'start_screen_still' AND toString(e.properties.seconds) = '30'),
+      uniqIf(q.pid, e.event = 'tour_started'), uniqIf(q.pid, e.event = 'start_screen_left'), quantile(0.5)(q.sec0)
+    FROM events e INNER JOIN (SELECT pid, ia, aa, sec0, d0 FROM (${PP}) WHERE ls0 = 0) q ON e.person_id = q.pid
+    WHERE e.${SINCE} AND ${DAYE} = q.d0 GROUP BY 1 ORDER BY 1`);
+  await section('מי שחזר ביום 1 ולא סיים שיעור ביום 1: מה עשו ביום 1', ['event', 'people'], `
+    SELECT e.event, uniq(e.person_id) FROM events e INNER JOIN (SELECT pid, d0 FROM (${PP}) WHERE has(ds, addDays(d0, 1)) AND lc1 = 0) q ON e.person_id = q.pid
+    WHERE e.${SINCE} AND ${DAYE} = addDays(q.d0, 1) AND e.event NOT LIKE '$%' GROUP BY e.event ORDER BY uniq(e.person_id) DESC LIMIT 25`);
+  await section('מי שחזר ביום 1 ולא סיים שיעור: כמה זמן היו באפליקציה ביום 1', ['bucket', 'people'], `
+    SELECT multiIf(s < 30, '1 <30s', s < 120, '2 30s-2m', s < 600, '3 2-10m', '4 10m+'), count() FROM (
+      SELECT e.person_id, dateDiff('second', min(e.timestamp), max(e.timestamp)) AS s FROM events e INNER JOIN (SELECT pid, d0 FROM (${PP}) WHERE has(ds, addDays(d0, 1)) AND lc1 = 0) q ON e.person_id = q.pid
+      WHERE e.${SINCE} AND ${DAYE} = addDays(q.d0, 1) GROUP BY e.person_id) GROUP BY 1 ORDER BY 1`);
+  await section('reminder_sent / push_clicked: כמה תזכורות נשלחו לחדשים ומה נלחץ', ['event', 'kind', 'events', 'people'], `
+    SELECT event, ${P('kind')}, count(), uniq(person_id) FROM events WHERE event IN ('reminder_sent', 'push_clicked', 'push_shown') AND ${SINCE} AND ${T} AND person_id IN (SELECT pid FROM (${PP}))
+    GROUP BY 1, 2 ORDER BY 1, 3 DESC`);
+  if (process.env.PART !== 'all') return;
+
   await by('הכל', "'all'");
   await by('משטח (אייפון / אנדרואיד / ווב)', "if(ia, '1 iPhone app', if(aa, '2 Android app', '3 web'))");
   await by('מקור (acquisition_source)', "if(src = '', '(none)', src)");
