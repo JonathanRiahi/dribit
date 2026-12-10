@@ -488,7 +488,8 @@ window.DRIBIT_CONFIG = {
     // התוצאה נשמרת רק בטלפון. למדידה נשלחים טווחים בלבד (tool_completed), אף פעם לא סכומים ולא תאריך.
     left: { service: [32, 24], serviceMin: 12, serviceMax: 60, daysPerWeek: 4, daysPerWeekCiv: 7, dailyMin: 5, dailyMax: 100, dailyStep: 5, dailyDefault: 20,
       cutShare: 0.4, monthsMax: 60, monthsDefault: 12, lesson: '0.5',
-      // 0.58: כפתור 'לשלוח לחבר: ולך?' בתוצאה (תמונה + טקסט + קישור עם ref=share_left). false = בלי הכפתור ובלי פתיחת המחשבון למי שהגיע מהקישור
+      // 0.58: כפתור 'לשלוח לחבר: ולך?' בתוצאה (תמונה + טקסט + קישור dribit.app/?source=share_left: אייפון לאפ סטור, השאר לאפליקציה).
+      // false = בלי הכפתור ובלי פתיחת המחשבון למי שהגיע מהקישור
       share: true },
     bands: [5000, 10000, 20000, 30000, 50000, 100000, 200000]  // למדידה בלבד
   },

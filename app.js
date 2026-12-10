@@ -1364,7 +1364,7 @@
   function acqGuess(first) {
     var ref = String(S.ref || '').toLowerCase(), sf = surface(), ads = adsAnswer(), soc = S.social || {};
     if (ads === true) return { s: 'apple_ads', d: null };
-    if (/^share_/.test(ref)) return { s: 'friend_invite', d: ref }; // 0.58: share_left = a friend's calculator card
+    if (/^(lp_)?share_/.test(ref)) return { s: 'friend_invite', d: ref.replace(/^lp_/, '') }; // 0.58: share_left = a friend's calculator card
     if (soc.from || ref === 'share' || /^lp_friend/.test(ref) || S.giftPending || S.giftGot || (first && OPEN.r)) return { s: 'friend_invite', d: null };
     if (first && OPEN.g) return { s: 'group_invite', d: null };
     if (first && UTM.utm_source) return { s: acqName(UTM.utm_source) || 'campaign', d: UTM.utm_source + (UTM.utm_campaign ? '/' + UTM.utm_campaign : '') };
@@ -7384,34 +7384,31 @@
 
   // ----- 0.58: the result as a card to send to a friend ("ולך?") -----
   // Jonathan, 10.12 (Lean Startup, the viral engine): a cheap test of whether the calculator's number makes people send
-  // it on. The card goes out only when the person taps the button, and they pick whether their sums are on it (with the
-  // switch off, only the question goes, no number of theirs). The link carries ref=share_left (and their friend code,
-  // when there is one), so the new people it brings are counted apart (acquisition_detail share_left). Measured:
-  // share_clicked / share_completed / share_failed with from 'left_tool' and ranges only, like tool_completed.
-  var leftShareSums = true;
+  // it on. His review of the first card: the line "עד השחרור יוצאים לי על השק״ם 8,000 ₪" is the good part ("מגניב,
+  // אפשר להשתמש בזה כבדיחה"); the saving box and a card without sums go ("אף בן אדם לא ישתף את זה"); the call to
+  // action is "דריבית ב-App Store"; soldiers share what is fun, like how long is left to discharge. So the card is the
+  // months left + what goes out + "ולך?". It goes out only when the person taps the button. The link goes through
+  // dribit.app (source=share_left, and their friend code): iPhones go on to the App Store, the landing still counts the
+  // visit (landing_view source share_left), everyone else opens the app with ref lp_share_left. Measured:
+  // share_clicked / share_completed / share_failed / share_cancelled with from 'left_tool' and ranges only.
   function leftShareOn() { return TL.share !== false && INVITE.enabled !== false; }
+  function leftShareRef(ref) { return /^(lp_)?share_left$/.test(String(ref || '')); }
   function leftShareUrl() {
-    var base = String(INVITE.url || '').trim() || (location.origin + location.pathname);
     var r = socOn() && S.social.ref ? '&r=' + S.social.ref : '';
-    return base + (base.indexOf('?') >= 0 ? '&' : '?') + 'ref=share_left' + r;
+    return (TL.shareUrl || 'https://dribit.app/') + '?source=share_left' + r;
   }
   function leftShareBox(st, c) {
     if (!leftShareOn() || !c || !c.all) return '';
     return '<div class="left-share"><button class="btn ghost" data-act="left-share">' + ICON.share + 'לשלוח לחבר: ולך?</button>' +
-      '<div class="toggle-row"><span id="ls-sums">עם הסכומים שלי</span><button class="switch" role="switch" aria-labelledby="ls-sums" aria-checked="' + leftShareSums + '" data-act="left-share-sums"></button></div>' +
-      '<p class="fine">' + (leftShareSums ? 'נשלחת תמונה עם כמה יוצא לך' + (c.saving ? ' וכמה יכול לחכות לך' : '') + ', ושאלה: ולך?' : 'נשלחת רק השאלה, בלי אף מספר שלך.') + '</p></div>';
+      '<p class="fine">נשלחת תמונה עם ' + (leftSoldier() ? 'כמה זמן נשאר לך לשחרור וכמה יוצא לך עד אז' : 'כמה יוצא לך') + ', ושאלה: ולך?</p></div>';
   }
-  function leftShareLines(st, c, sums) {
+  function leftShareLines(st, c) {
     var sol = leftSoldier(), when = sol ? 'עד השחרור' : 'ב-' + leftMonthsText(c.months), what = sol ? 'על שק״ם ומשלוחים' : 'על קפה ומשלוחים';
-    if (!sums) return { q: sol ? ['כמה השק״ם עולה לך', 'עד השחרור?'] : ['כמה יוצא לך', 'על קפה ומשלוחים?'],
-      text: (sol ? 'בדקתי כמה השק״ם והמשלוחים עולים לי עד השחרור.' : 'בדקתי כמה יוצא לי על קפה ומשלוחים.') + '\nולך? בודקים בחצי דקה ב' + CFG.appName + ':' };
-    var save = st.cut > 0 && c.saving > 0;
-    return { head: when + ' יוצאים לי', what: what, all: fmt(c.all) + ' ₪', save: save, cut: fmt(st.cut) + ' ₪', saving: fmt(c.saving) + ' ₪', wait: sol ? 'יחכו לי ביום השחרור' : 'יישארו לי בצד',
-      text: when + ' יוצאים לי ' + what + ' ' + fmt(c.all) + ' ₪.' + (save ? '\nאם אוריד רק ' + fmt(st.cut) + ' ₪ ביום, ' + fmt(c.saving) + ' ₪ ' + (sol ? 'יחכו לי ביום השחרור.' : 'יישארו לי בצד.') : '') +
-        '\nולך? בודקים בחצי דקה ב' + CFG.appName + ':' };
+    return { left: sol ? 'עוד ' + leftMonthsText(c.months) + ' לשחרור' : '', head: when + ' יוצאים לי', what: what, all: fmt(c.all) + ' ₪',
+      text: (sol ? 'עוד ' + leftMonthsText(c.months) + ' לשחרור, ו' : '') + when + ' יוצאים לי ' + what + ' ' + fmt(c.all) + ' ₪ 😅\nולך? ' + CFG.appName + ' ב-App Store:' };
   }
   // a 4:5 picture (fits a WhatsApp chat and a status), drawn at once: the share must start inside the tap
-  function leftShareImage(L, sums) {
+  function leftShareImage(L) {
     if (typeof File !== 'function') return null;
     try {
       var W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
@@ -7419,30 +7416,23 @@
       if (!x) return null;
       var f = 'Assistant, system-ui, sans-serif', mid = W / 2;
       var t = function (s, y, size, weight, color, dir) { x.direction = dir || 'rtl'; x.textAlign = 'center'; x.fillStyle = color; x.font = weight + ' ' + size + 'px ' + f; x.fillText(s, mid, y); };
+      var pill = function (s, y, size, bg, color) {
+        x.font = '800 ' + size + 'px ' + f; x.direction = 'rtl';
+        var w = x.measureText(s).width + size * 1.6, h = size * 1.9;
+        x.fillStyle = bg; roundBox(x, mid - w / 2, y - h / 2, w, h, h / 2); x.fill();
+        t(s, y + size * 0.36, size, 800, color);
+      };
       x.fillStyle = '#0E6E58'; x.fillRect(0, 0, W, H);
       x.fillStyle = '#F2F6F1'; roundBox(x, 56, 56, W - 112, H - 112, 56); x.fill();
       x.direction = 'rtl'; x.textAlign = 'right'; x.fillStyle = '#0E6E58'; x.font = '800 64px ' + f; x.fillText(CFG.appName, W - 120, 170);
-      x.fillStyle = '#4E655E'; x.font = '600 32px ' + f; x.fillText(leftSoldier() ? 'מחשבון השק״ם' : 'מחשבון ההוצאות הקטנות', W - 120, 222);
-      if (sums) {
-        t(L.head, 340, 64, 700, '#12302A');
-        t(L.what, 410, 46, 600, '#4E655E');
-        t(L.all, 600, 170, 800, '#B3261E', 'ltr');
-        if (L.save) {
-          x.fillStyle = '#FCEFC7'; roundBox(x, 140, 670, W - 280, 260, 40); x.fill();
-          t('אם אוריד רק ' + L.cut + ' ביום,', 745, 44, 600, '#5C4500');
-          t(L.wait, 805, 44, 600, '#5C4500');
-          t(L.saving, 900, 88, 800, '#0E6E58', 'ltr');
-        }
-        t('ולך?', L.save ? 1060 : 860, 120, 800, '#0E6E58');
-      } else {
-        t(L.q[0], 340, 72, 800, '#12302A');
-        t(L.q[1], 430, 72, 800, '#12302A');
-        t('?', 800, 360, 800, '#F2B630', 'ltr');
-        t('בדקתי. ולך?', 1000, 76, 800, '#0E6E58');
-      }
-      t('בודקים בחצי דקה, בחינם', 1130, 40, 600, '#4E655E');
-      t(String(INVITE.url || location.host).replace(/^https?:\/\//, '').replace(/\/.*$/, ''), 1192, 44, 700, '#0E6E58', 'ltr');
-      t(CFG.disclaimer, 1250, 28, 400, '#7A8E87');
+      if (L.left) pill(L.left, 310, 46, '#F2B630', '#2A1E00');
+      t(L.head, 470, 66, 800, '#12302A');
+      t(L.what, 545, 48, 600, '#4E655E');
+      t(L.all, 760, 200, 800, '#B3261E', 'ltr');
+      t('ולך?', 950, 150, 800, '#0E6E58');
+      pill(CFG.appName + ' ב-App Store', 1090, 54, '#0E6E58', '#FFFFFF');
+      t('dribit.app', 1200, 36, 700, '#4E655E', 'ltr');
+      t(CFG.disclaimer, 1252, 28, 400, '#7A8E87');
       var data = cv.toDataURL('image/png').split(',')[1];
       if (!data) return null;
       var raw = atob(data), u8 = new Uint8Array(raw.length);
@@ -7454,16 +7444,16 @@
     var st = leftState(), c = leftCalc(st);
     if (!c || !leftShareOn() || (sharing && Date.now() - sharingAt < 4000)) return;
     if (socOn() && !S.social.ref) socQuiet(true); // no code yet: this share goes without it, the next one has it
-    var sums = leftShareSums, L = leftShareLines(st, c, sums), url = leftShareUrl(), file = null, data = { title: CFG.appName, text: L.text, url: url };
+    var L = leftShareLines(st, c), url = leftShareUrl(), file = null, data = { title: CFG.appName, text: L.text, url: url };
     try {
       if (navigator.share && navigator.canShare) {
-        file = leftShareImage(L, sums);
+        file = leftShareImage(L);
         // with a picture, the link travels inside the text (some apps drop the url field when files are attached)
         if (file && navigator.canShare({ files: [file] })) data = { title: CFG.appName, text: L.text + '\n' + url, files: [file] }; else file = null;
       }
     } catch (e) { file = null; }
     var method = navigator.share ? 'native' : 'wa_link', lp = leftProps() || {};
-    var props = { from: 'left_tool', method: method, with_image: !!file, with_sums: sums, tool_from: leftFrom, months_band: lp.months_band, saving_band: sums ? lp.saving_band : null,
+    var props = { from: 'left_tool', method: method, with_image: !!file, tool_from: leftFrom, months_band: lp.months_band, all_band: lp.saving_band == null ? null : toolBand(c.all),
       cut_set: lp.cut_set, lessons_done: doneCount(), with_code: socOn() && !!S.social.ref, status: S.status };
     track('share_clicked', props);
     if (method === 'native' && sharing) {
@@ -7484,7 +7474,7 @@
         flush();
       }, function (e) {
         sharing = false;
-        if (e && (e.name === 'AbortError' || e.name === 'InvalidStateError')) { stepOutAt = 0; track('share_cancelled', { from: 'left_tool', with_sums: sums }); return; }
+        if (e && (e.name === 'AbortError' || e.name === 'InvalidStateError')) { stepOutAt = 0; track('share_cancelled', { from: 'left_tool' }); return; }
         track('share_failed', { from: 'left_tool', error: String((e && e.name) || e).slice(0, 60), with_image: !!file });
         waInvite(L.text, url); grantInviteOff('wa_link');
       });
@@ -7895,7 +7885,6 @@
       case 'about': aboutSheet(el.getAttribute('data-from')); break;
       case 'invite': invite(el.getAttribute('data-from') || 'home', id); break;
       case 'left-share': leftShare(); break;
-      case 'left-share-sums': leftShareSums = !leftShareSums; sfx.tap(); toolRefresh(); track('share_sums_switched', { from: 'left_tool', with_sums: leftShareSums }); break;
       case 'calc-open': calcSheet(el.getAttribute('data-from') || view); break;
       case 'calc-type': calcSet(function (c) {
         c.type = el.getAttribute('data-v');
@@ -8716,7 +8705,7 @@
     // the lesson card of a ?go= link comes first: no popup over it in this open
     if (JUMP && view === 'home' && !sheetOpen && !carryCode && !exitCode) { openAsked = true; previewSheet(JUMP, 'deep_link'); }
     // 0.58: a new person from a friend's calculator card ("ולך?") gets the calculator first, once, as the card promised
-    else if (OPEN_REF === 'share_left' && leftShareOn() && view === 'home' && !sheetOpen && !carryCode && !exitCode && !hasProgress() && !(S.tools.left && S.tools.left.done) &&
+    else if (leftShareRef(OPEN_REF) && leftShareOn() && view === 'home' && !sheetOpen && !carryCode && !exitCode && !hasProgress() && !(S.tools.left && S.tools.left.done) &&
       toolInfo('left_at_discharge') && toolInfo('left_at_discharge').open) { openAsked = true; openTool('left_at_discharge', 'share_link'); }
     else if (showIntro && view === 'home' && !sheetOpen) { openAsked = true; daysOffIntro(); }
     else if (OPEN_SOURCE !== 'push') maybeAsk();
