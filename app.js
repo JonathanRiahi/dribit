@@ -1403,6 +1403,7 @@
     p.path_id = S.startUnit != null ? S.startUnit : null;
     if (DATA) p.energy_left = enOn() && !enFree() ? enNow() : null;
     p.reminders_on = !!(S.reminder && S.reminder.on);
+    p.fx = fxGroup(); // 0.59: the answer-effects test group
     try { p.rem_ask = remAskGroup(); } catch (e) { /* 0.60: the reminder-ask test group; never stops an event */ }
     var d = new Date(); p.local_hour = d.getHours(); p.weekday = d.getDay(); // 0 = Sunday
     if (root) p.view = screenName();
@@ -1591,14 +1592,23 @@
   function audio() {
     if (!S.sound) return null;
     try {
+      // 0.59: iPhone (iOS 17+): sounds mix with the person's music instead of stopping it, and the silent switch mutes them
+      try { if (navigator.audioSession && navigator.audioSession.type !== 'ambient') navigator.audioSession.type = 'ambient'; } catch (e) { /* older phones */ }
       actx = actx || new (window.AudioContext || window.webkitAudioContext)();
       if (actx.state === 'suspended') actx.resume();
       return actx;
     } catch (e) { return null; }
   }
+  // 0.59 (Jonathan, 10.12: "הסאונד בדיליי"): a sound asked for while the audio is still waking up (the first one after the
+  // app opens) is played the moment it is running, timed from then, instead of being queued on a clock that has not
+  // started yet and coming out late or in a bunch. If it never wakes up (no tap yet on iPhone) the sound is skipped.
+  function whenRunning(a, fn) {
+    try { a.resume().then(function () { if (a.state === 'running') fn(); }, function () { /* ignore */ }); } catch (e) { /* ignore */ }
+  }
   function note(freq, at, dur, type, vol, slideTo) {
     var a = audio();
     if (!a) return;
+    if (a.state !== 'running') { var args = arguments; whenRunning(a, function () { note.apply(null, args); }); return; }
     try {
       var t = a.currentTime + at, o = a.createOscillator(), g = a.createGain();
       o.type = type || 'triangle';
@@ -1622,13 +1632,14 @@
   var sfx = {
     tap: function () { note(640, 0, 0.05, 'sine', 0.05); },
     right: function (combo) {
+      if (fxRich()) return fxSfx.right(combo);
       var up = Math.min(combo || 0, 8) * 25;
       note(784 + up, 0, 0.1, 'triangle', 0.16);
       note(1175 + up, 0.08, 0.16, 'triangle', 0.15);
       note(2350 + up, 0.17, 0.12, 'sine', 0.05);
       buzz(18, 'light');
     },
-    wrong: function () { note(220, 0, 0.14, 'square', 0.05, 180); note(160, 0.12, 0.22, 'square', 0.05, 120); buzz([40, 30, 40], 'error'); },
+    wrong: function () { if (fxRich()) return fxSfx.wrong(); note(220, 0, 0.14, 'square', 0.05, 180); note(160, 0.12, 0.22, 'square', 0.05, 120); buzz([40, 30, 40], 'error'); },
     pair: function () { note(988, 0, 0.08, 'triangle', 0.12); note(1319, 0.06, 0.1, 'triangle', 0.1); },
     combo: function (n) {
       [523, 659, 784, 1047, 1319, 1568].slice(0, Math.min(6, 2 + Math.floor(n / 2))).forEach(function (f, i) { note(f, i * 0.07, 0.13, 'square', 0.045); });
@@ -1646,6 +1657,218 @@
     },
     streak: function () { note(300, 0, 0.35, 'sawtooth', 0.035, 900); note(900, 0.3, 0.3, 'triangle', 0.1, 1300); }
   };
+
+  // ---------- 0.59: a fuller "you got it" moment, as an A/B test ----------
+  // Jonathan, 10.12 ("צליל או אפקט כשמישהו עונה תשובה נכונה, משהו שנותן תחושה של הצלחה"), first raised by Nehorai on 9.12.
+  // Half the people (sticky by their anonymous id, config.answerFx) get 'rich': a bell "ka-ching" that climbs with the
+  // run of right answers, a ring and a shine on the right answer, a bigger burst, coins that fly into the progress bar,
+  // the iPhone's success tap and a "3 ברצף!" banner. The other half keep the effects of 0.42 ('base'), so the D1 of
+  // 0.56.0 can still be read on them. Every event carries fx = 'rich' | 'base'.
+  // ?fx=rich or ?fx=base pins this device (for checking); team devices see 'rich' unless pinned.
+  var FXC = CFG.answerFx || {};
+  var fxCached = null;
+  function fxGroup() {
+    if (fxCached) return fxCached;
+    var pin = null;
+    try {
+      var m = /[?&]fx=(rich|base)\b/.exec(location.search || '');
+      if (m) localStorage.setItem('dribit-fx', m[1]);
+      pin = localStorage.getItem('dribit-fx');
+    } catch (e) { /* private mode */ }
+    if (pin === 'rich' || pin === 'base') return (fxCached = pin);
+    if (!FXC.enabled) return (fxCached = 'base');
+    if (S.team) return 'rich'; // not cached: the team mark can be switched off
+    if (!S.uid) return 'base';
+    var k = String(S.uid) + ':' + (FXC.key || 'fx1'), h = 2166136261;
+    for (var i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return (fxCached = (h % 1000) / 1000 < (FXC.share != null ? +FXC.share : 0.5) ? 'rich' : 'base');
+  }
+  function fxRich() { return fxGroup() === 'rich'; }
+
+  // a soft echo that makes the bell ring a little (one per audio context)
+  var fxOut = null;
+  function fxBus(a) {
+    if (fxOut && fxOut.ctx === a) return fxOut.node;
+    try {
+      var dry = a.createGain(), wet = a.createGain(), d = a.createDelay(0.5), fb = a.createGain(), lp = a.createBiquadFilter();
+      d.delayTime.value = 0.105; fb.gain.value = 0.24; wet.gain.value = 0.2; lp.type = 'lowpass'; lp.frequency.value = 5200;
+      dry.connect(a.destination); dry.connect(d); d.connect(lp); lp.connect(fb); fb.connect(d); lp.connect(wet); wet.connect(a.destination);
+      fxOut = { ctx: a, node: dry };
+      return dry;
+    } catch (e) { return a.destination; }
+  }
+  // a bell: the note, a slightly wide octave that shimmers and a faint metallic partial (like a coin on a counter)
+  function bell(freq, at, dur, vol) {
+    var a = audio();
+    if (!a) return;
+    if (a.state !== 'running') { var args = arguments; whenRunning(a, function () { bell.apply(null, args); }); return; }
+    try {
+      var out = fxBus(a), t = a.currentTime + at;
+      [[1, 1, 'sine'], [2.005, 0.32, 'sine'], [3.01, 0.08, 'triangle']].forEach(function (p) {
+        var o = a.createOscillator(), g = a.createGain(), d = dur / (p[0] > 1 ? 1.6 : 1);
+        o.type = p[2];
+        o.frequency.setValueAtTime(freq * p[0], t);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(vol * p[1], t + 0.006);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+        o.connect(g); g.connect(out);
+        o.start(t); o.stop(t + d + 0.03);
+      });
+    } catch (e) { /* no audio */ }
+  }
+  // a soft, round tone through a low-pass filter (the wrong answer: a gentle "hmm", never a buzzer)
+  function soft(freq, at, dur, vol, slideTo) {
+    var a = audio();
+    if (!a) return;
+    if (a.state !== 'running') { var args = arguments; whenRunning(a, function () { soft.apply(null, args); }); return; }
+    try {
+      var t = a.currentTime + at, o = a.createOscillator(), g = a.createGain(), f = a.createBiquadFilter();
+      o.type = 'triangle'; f.type = 'lowpass'; f.frequency.value = 900;
+      o.frequency.setValueAtTime(freq, t);
+      if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(f); f.connect(g); g.connect(a.destination);
+      o.start(t); o.stop(t + dur + 0.03);
+    } catch (e) { /* no audio */ }
+  }
+  var semi = function (f, n) { return f * Math.pow(2, n / 12); };
+  var fxSfx = {
+    // two rising bell notes (a fifth); every right answer in a row lifts them a semitone, up to 7
+    right: function (combo) {
+      var up = Math.max(0, Math.min((combo || 1) - 1, 7)), f = semi(1046.5, up);
+      bell(f / 2, 0, 0.18, 0.05);
+      bell(f, 0, 0.16, 0.17);
+      bell(f * 1.5, 0.085, 0.5, 0.15);
+      buzz([12, 60, 22], 'success');
+    },
+    wrong: function () { soft(311, 0, 0.18, 0.12, 290); soft(233, 0.15, 0.32, 0.11, 208); buzz(45, 'warning'); },
+    combo: function (n) {
+      var top = n >= 8 ? 5 : n >= 5 ? 4 : 3;
+      [0, 4, 7, 12, 16].slice(0, top + 1).forEach(function (s, i) { bell(semi(1046.5, s), i * 0.065, 0.32, 0.1); });
+      bell(semi(1046.5, 24), (top + 1) * 0.065, 0.6, 0.05);
+      buzz([18, 50, 18, 50, 36], 'heavy');
+    },
+    coin: function (i) { bell(semi(2637, (i || 0) * 2), 0, 0.09, 0.035); }
+  };
+
+  // a ring that spreads out from the right answer and a light that sweeps across it
+  function fxRing(el) {
+    var r = el.getBoundingClientRect(), cs = getComputedStyle(el), rad = cs.borderTopLeftRadius || '16px';
+    var box = function (cls) {
+      var d = document.createElement('div');
+      d.className = cls;
+      d.style.left = r.left + 'px'; d.style.top = r.top + 'px'; d.style.width = r.width + 'px'; d.style.height = r.height + 'px'; d.style.borderRadius = rad;
+      document.body.appendChild(d);
+      return d;
+    };
+    var ring = box('fx-ring'), shine = box('fx-shine');
+    shine.innerHTML = '<i></i>';
+    setTimeout(function () { ring.remove(); shine.remove(); }, 900);
+  }
+  // a burst of coins, stars and confetti that flies out and falls a little
+  function fxBurst(x, y, n, colors, spread) {
+    var w = document.createElement('div');
+    w.className = 'fx-burst';
+    w.style.left = x + 'px'; w.style.top = y + 'px';
+    document.body.appendChild(w);
+    for (var i = 0; i < n; i++) {
+      var p = document.createElement('i'), shape = ['coin', 'star', 'bit'][i % 3];
+      p.className = shape;
+      p.style.setProperty('--c', 'var(' + colors[i % colors.length] + ')');
+      w.appendChild(p);
+      var a = (i / n) * Math.PI * 2 + Math.random() * 0.5, d = (spread || 70) * (0.65 + Math.random() * 0.6);
+      var dx = Math.cos(a) * d, dy = Math.sin(a) * d * 0.8, rot = (Math.random() - 0.5) * 540;
+      if (p.animate) {
+        p.animate([
+          { transform: 'translate(-50%,-50%) translate(0,0) rotate(0deg) scale(.4)', opacity: 1 },
+          { transform: 'translate(-50%,-50%) translate(' + dx + 'px,' + dy + 'px) rotate(' + rot / 2 + 'deg) scale(1)', opacity: 1, offset: 0.55 },
+          { transform: 'translate(-50%,-50%) translate(' + dx * 1.15 + 'px,' + (dy + 36) + 'px) rotate(' + rot + 'deg) scale(.5)', opacity: 0 }
+        ], { duration: 760 + Math.random() * 260, easing: 'cubic-bezier(.15,.75,.35,1)', fill: 'forwards' });
+      }
+    }
+    setTimeout(function () { w.remove(); }, 1150);
+  }
+  // coins fly from the right answer into the end of the progress bar, which gulps each one
+  function fxCoins(from, gain) {
+    var bar = root.querySelector('.player-top .progress'), fill = bar && bar.querySelector('i');
+    if (!bar || !fill) return;
+    var s = center(from), br = bar.getBoundingClientRect(), fr = fill.getBoundingClientRect();
+    var rtl = getComputedStyle(bar).direction === 'rtl';
+    var tx = fr.width > 4 ? (rtl ? fr.left + 6 : fr.right - 6) : (rtl ? br.right - 8 : br.left + 8), ty = br.top + br.height / 2;
+    var count = 3;
+    for (var i = 0; i < count; i++) {
+      (function (i) {
+        var c = document.createElement('div');
+        c.className = 'fx-coin';
+        c.innerHTML = ICON.coin;
+        document.body.appendChild(c);
+        var sx = s.x + (i - 1) * 26, sy = s.y, mx = (sx + tx) / 2 + (i - 1) * 30, my = Math.min(sy, ty) - 40 - i * 10;
+        var anim = c.animate ? c.animate([
+          { transform: 'translate(' + sx + 'px,' + sy + 'px) translate(-50%,-50%) scale(.3)', opacity: 0 },
+          { transform: 'translate(' + sx + 'px,' + (sy - 26) + 'px) translate(-50%,-50%) scale(1.15)', opacity: 1, offset: 0.22 },
+          { transform: 'translate(' + mx + 'px,' + my + 'px) translate(-50%,-50%) scale(.95)', opacity: 1, offset: 0.62 },
+          { transform: 'translate(' + tx + 'px,' + ty + 'px) translate(-50%,-50%) scale(.45)', opacity: 0.9 }
+        ], { duration: 540, delay: 60 + i * 70, easing: 'cubic-bezier(.45,0,.55,1)', fill: 'both' }) : null;
+        var land = function () {
+          c.remove();
+          if (!bar.isConnected) return;
+          fxSfx.coin(i);
+          bar.classList.remove('gulp'); void bar.offsetWidth; bar.classList.add('gulp');
+          if (i === count - 1 && gain) {
+            var f = document.createElement('div');
+            f.className = 'float-pts fx-pts'; f.textContent = '+' + gain;
+            f.style.left = tx + 'px'; f.style.top = (ty + 22) + 'px';
+            document.body.appendChild(f);
+            setTimeout(function () { f.remove(); }, 1100);
+          }
+        };
+        if (anim) anim.onfinish = land; else setTimeout(land, 620);
+      })(i);
+    }
+  }
+  function fxComboBanner(n) {
+    var old = document.querySelector('.fx-combo');
+    if (old) old.remove();
+    var b = document.createElement('div'), sub = n >= 8 ? 'בלתי ניתן לעצירה' : n >= 5 ? 'על הגל' : 'ממשיכים ככה';
+    b.className = 'fx-combo' + (n >= 5 ? ' hot' : '');
+    b.setAttribute('role', 'status');
+    b.innerHTML = '<span class="fl">' + ICON.flame + '</span><b>' + n + ' ברצף!</b><span class="sub">' + sub + '</span>';
+    document.body.appendChild(b);
+    var g = document.createElement('div');
+    g.className = 'fx-glow';
+    document.body.appendChild(g);
+    setTimeout(function () {
+      if (!reducedMotion()) { var c = center(b); fxBurst(c.x, c.y, 14, ['--flame', '--gold', '--flame'], 90); }
+    }, 120);
+    setTimeout(function () { b.classList.add('out'); }, 1500);
+    setTimeout(function () { b.remove(); g.remove(); }, 1900);
+  }
+  function celebrateRich(st) {
+    if (!st.right) return;
+    var target = root.querySelector('.opt.right') || root.querySelector('.num-wrap.right') || root.querySelector('.order-slots') ||
+      root.querySelector('.match') || root.querySelector('.verdict .badge');
+    var milestone = [3, 5, 8, 12, 20].indexOf(session.combo) >= 0, comboNow = session.combo;
+    if (target && !reducedMotion()) {
+      fxRing(target);
+      var c = center(target);
+      fxBurst(c.x, c.y, 18, ['--gold', '--ok', '--flame', '--q-accent', '--gold'], Math.min(110, target.getBoundingClientRect().width / 3));
+      if (st.gain) fxCoins(target, st.gain);
+    } else if (st.gain) floatText(target, '+' + st.gain);
+    if (milestone) {
+      setTimeout(function () { fxSfx.combo(comboNow); }, 420);
+      setTimeout(function () { fxComboBanner(comboNow); }, 380);
+    }
+  }
+  // which answers count for the test: the first one a person answers in each group, with the group as a person property
+  function fxNoteFirst() {
+    try {
+      if (localStorage.getItem('dribit-fx-sent')) return;
+      localStorage.setItem('dribit-fx-sent', '1');
+    } catch (e) { return; }
+    track('fx_assigned', { fx_share: FXC.share != null ? +FXC.share : 0.5, $set_once: { fx_group: fxGroup() } });
+  }
 
   function center(el) {
     var r = el.getBoundingClientRect();
@@ -3317,7 +3540,7 @@
       '<button class="icon-btn" data-act="back" aria-label="אחורה"' + (session.idx === 0 ? ' disabled' : '') + '>' + ICON.back + '</button>' +
       '<div class="progress' + (session.combo >= 3 ? ' hot' : '') + '" role="progressbar" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100"><i data-w="' + fillPct(session.idx / stepCount()) + '" style="width:' +
         (session.barW != null ? session.barW : fillPct(session.idx / stepCount())) + '%"></i></div>' +
-      (session.mode === 'skip' ? skipLives() : '<div class="combo">' + (session.combo >= 3 ? ICON.flame + session.combo : '') + '</div>') + '</div>';
+      (session.mode === 'skip' ? skipLives() : '<div class="combo' + (fxRich() && session.combo >= 3 && step() && step().justChecked && step().right ? ' bump' : '') + '">' + (session.combo >= 3 ? ICON.flame + session.combo : '') + '</div>') + '</div>';
   }
 
   function unitOfStep(st) {
@@ -3351,7 +3574,7 @@
   }
   function renderPlayer() {
     var st = step();
-    var cls = 'player u' + unitOfStep(st) + (st.justChecked ? ' just' + (st.right ? ' got' : ' miss') : '') + (session.mode === 'skip' ? ' skip-mode' : '');
+    var cls = 'player u' + unitOfStep(st) + (st.justChecked ? ' just' + (st.right ? ' got' : ' miss') : '') + (session.mode === 'skip' ? ' skip-mode' : '') + (fxRich() ? ' fx-rich' : '');
     var seen = glossSeen(), enter = stepEnter();
     if (st.kind === 'screen') {
       var dots = '';
@@ -3563,6 +3786,7 @@
       return;
     }
     S.answered++;
+    fxNoteFirst();
     if (SESS) { SESS.answers++; if (!right) SESS.wrong++; }
     if (!right) session.wrong = (session.wrong || 0) + 1;
     if (!st.retry) {
@@ -3614,6 +3838,7 @@
 
   // after a right answer: sparkles, floating points and combo cheers
   function celebrate(st) {
+    if (fxRich()) return celebrateRich(st);
     if (!st.right) return;
     var target = root.querySelector('.opt.right') || root.querySelector('.order-slots') || root.querySelector('.verdict .badge');
     burst(target);
@@ -8674,7 +8899,15 @@
     }
     window.addEventListener('appinstalled', function () { track('app_installed', { method: 'appinstalled' }); S.installHidden = true; S.installSeen = true; save(); if (view === 'home') render(); });
     // iOS starts audio only from a touch
-    document.addEventListener('touchstart', function unlock() { if (S.sound) audio(); document.removeEventListener('touchstart', unlock); }, { passive: true });
+    // wake the audio up on the first touch, so the first right answer sounds at once (0.59: also mouse and keys, and keep
+    // trying until it is really running: on iPhone a touch that only starts a scroll may not count)
+    var UNLOCK = ['touchstart', 'touchend', 'pointerdown', 'keydown'];
+    var unlock = function () {
+      if (!S.sound) return;
+      var a = audio();
+      if (a && a.state === 'running') UNLOCK.forEach(function (e) { document.removeEventListener(e, unlock, true); });
+    };
+    UNLOCK.forEach(function (e) { document.addEventListener(e, unlock, { passive: true, capture: true }); });
     // 0.28.1: ?team=1 marks this device as a team device (?team=0 undoes it); the parameter then leaves the address,
     // so a link copied from here does not carry it
     var teamIn = /[?&]team=([01])(?=&|$)/.exec(location.search || '');
