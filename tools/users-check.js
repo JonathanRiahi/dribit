@@ -376,6 +376,24 @@ const V53 = (v) => `match(${v}, '^(0\\\\.(5[3-9]|[6-9][0-9])|[1-9])')`;
       WHERE p.c = 'IL' AND p.d0 >= toDate('2026-11-19')
     ) GROUP BY st ORDER BY count() DESC`);
 
+  // 0.59: the answer-effects A/B test (config.answerFx): new people from Israel split by the group their first app 0.59+
+  // event carried (fx = 'rich' | 'base', sticky per device). D1 / D7 by the same definition, lesson 1 finished on day 0,
+  // and questions answered on day 0. Read with the 95% range in mind: tens of people per group is an indication only.
+  await section('ניסוי האפקטים בתשובה נכונה (0.59, A/B): חדשים מישראל לפי קבוצה. rich = האפקטים החדשים, base = כמו קודם',
+    ['fx', 'people', 'finished a lesson on day 0', 'answers on day 0 (avg)', ...R.HEAD], `
+    SELECT fx, count(), countIf(l0), round(avg(a0), 1), ${R.cols()} FROM (
+      SELECT p.d0 AS d0, p.ds AS ds, ${R.TODAY} AS td, f.fx AS fx, has(p.ld, p.d0) AS l0, countEqual(p.qd, p.d0) AS a0 FROM (
+        SELECT person_id, toDate(toTimeZone(minIf(timestamp, ${OPEN}), 'Asia/Jerusalem')) AS d0, argMinIf(${CTRY}, timestamp, ${OPEN}) AS c,
+          groupUniqArrayIf(toDate(${IL}), ${OPEN}) AS ds, groupArrayIf(toDate(${IL}), event = 'lesson_completed') AS ld,
+          groupArrayIf(toDate(${IL}), event = 'question_answered') AS qd
+        FROM events WHERE (${OPEN} OR event IN ('lesson_completed', 'question_answered')) AND ${SINCE} AND ${T} GROUP BY person_id
+      ) p JOIN (
+        SELECT person_id, argMin(${P('fx')}, timestamp) AS fx FROM events
+        WHERE ${P('fx')} IN ('rich', 'base') AND timestamp >= toDateTime('2026-12-10 00:00:00') AND ${T} GROUP BY person_id
+      ) f ON p.person_id = f.person_id
+      WHERE p.c = 'IL' AND p.d0 >= toDate('2026-12-10')
+    ) GROUP BY fx ORDER BY fx`);
+
   // invites and the viral K: K = new people who came through an invite and finished a lesson / people who were active
   await section('הזמנות ו-K ויראלי (ישראל, מאז 19.11). K = חדשים שהגיעו מהזמנה וסיימו שיעור, חלקי כל מי שפתח את האפליקציה בתקופה',
     ['opened the app', 'tapped "send to a friend"', 'sent an invite', 'invites sent', 'new people who came from an invite', 'of them finished a lesson', 'invites per active person', 'K'], `
