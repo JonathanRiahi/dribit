@@ -12,7 +12,7 @@ on:
         default: ''
   push:
     branches: ['claude/project-thread-c59std']
-    paths: ['tools/users-check.js', '.github/workflows/users-check.yml']
+    paths: ['tools/users-check.js', 'tools/lesson-funnel.js', '.github/workflows/users-check.yml']
 
 permissions:
   contents: read
@@ -26,6 +26,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - run: node tools/lesson-funnel.js
+        continue-on-error: true
+        env:
+          POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
+          POSTHOG_PROJECT_ID: ${{ secrets.POSTHOG_PROJECT_ID }}
+          TEAM_IDS: ${{ secrets.TEAM_IDS }}
       - run: node tools/users-check.js
         env:
           POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
