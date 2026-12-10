@@ -379,7 +379,7 @@ const V53 = (v) => `match(${v}, '^(0\\\\.(5[3-9]|[6-9][0-9])|[1-9])')`;
   // 0.59: the answer-effects A/B test (config.answerFx): new people from Israel split by the group their first app 0.59+
   // event carried (fx = 'rich' | 'base', sticky per device). D1 / D7 by the same definition, lesson 1 finished on day 0,
   // and questions answered on day 0. Read with the 95% range in mind: tens of people per group is an indication only.
-  await section('ניסוי האפקטים בתשובה נכונה (0.59, A/B): חדשים מישראל לפי קבוצה. rich = האפקטים החדשים, base = כמו קודם',
+  await section('האפקטים בתשובה נכונה (0.59): ה-A/B נסגר ב-0.60 בהחלטת יהונתן, rich לכולם. הטבלה היא רק של 10.12, לפני השינוי',
     ['fx', 'people', 'finished a lesson on day 0', 'answers on day 0 (avg)', ...R.HEAD], `
     SELECT fx, count(), countIf(l0), round(avg(a0), 1), ${R.cols()} FROM (
       SELECT p.d0 AS d0, p.ds AS ds, ${R.TODAY} AS td, f.fx AS fx, has(p.ld, p.d0) AS l0, countEqual(p.qd, p.d0) AS a0 FROM (
@@ -520,4 +520,65 @@ const V53 = (v) => `match(${v}, '^(0\\\\.(5[3-9]|[6-9][0-9])|[1-9])')`;
       countIf(event = 'partner_link_returned' AND ${P('away_band')} = '1-5m'), countIf(event = 'partner_link_returned' AND ${P('away_band')} = '5m+')
     FROM events WHERE event IN ('partner_offer_seen', 'partner_offer_opened', 'partner_more_opened', 'partner_selfcheck', 'partner_link_clicked', 'partner_link_returned')
       AND ${SINCE19} AND ${T} AND ${V53(P('app_version'))} GROUP BY 1, 2 ORDER BY 1, 3 DESC`);
+  // 0.60: the reminder-ask A/B test (config.reminderAskTest, E20): new people from Israel split by the group their first
+  // app 0.60+ event carried (rem_ask = 'preview' | 'base', sticky per device, independent of the 0.59 fx groups). Primary:
+  // % who turned the reminder on among those who saw a day-0 ask; then D1 by the one definition. Tens of people per group
+  // is an indication only (read the 95% range): the plan reads it at about 100 people shown per group.
+  await section('ניסוי בקשת התזכורת (0.60, A/B, E20): חדשים מישראל לפי קבוצה. preview = מראים את התזכורת של מחר, base = כמו קודם',
+    ['rem_ask', 'people', 'finished a lesson on day 0', 'saw a day-0 ask', 'turned it on (day 0)', '% on of those who saw', ...R.HEAD], `
+    SELECT ra, count(), countIf(l0), countIf(sh), countIf(sh AND ron), ${R.pct('countIf(sh AND ron)', 'countIf(sh)')}, ${R.cols()} FROM (
+      SELECT p.d0 AS d0, p.ds AS ds, ${R.TODAY} AS td, f.ra AS ra, has(p.ld, p.d0) AS l0, has(p.sd, p.d0) AS sh, has(p.od, p.d0) AS ron FROM (
+        SELECT person_id, toDate(toTimeZone(minIf(timestamp, ${OPEN}), 'Asia/Jerusalem')) AS d0, argMinIf(${CTRY}, timestamp, ${OPEN}) AS c,
+          groupUniqArrayIf(toDate(${IL}), ${OPEN}) AS ds, groupArrayIf(toDate(${IL}), event = 'lesson_completed') AS ld,
+          groupArrayIf(toDate(${IL}), event = 'push_popup_shown' AND ${P('placement')} IN ('pa_goal', 'done')) AS sd,
+          groupArrayIf(toDate(${IL}), event IN ('native_reminder_on', 'push_subscribed') OR (event = 'reminder_ask_result' AND ${P('result')} = 'on')) AS od
+        FROM events WHERE (${OPEN} OR event IN ('lesson_completed', 'push_popup_shown', 'native_reminder_on', 'push_subscribed', 'reminder_ask_result')) AND ${SINCE} AND ${T}
+        GROUP BY person_id
+      ) p JOIN (
+        SELECT person_id, argMin(${P('rem_ask')}, timestamp) AS ra FROM events
+        WHERE ${P('rem_ask')} IN ('preview', 'base') AND timestamp >= toDateTime('2026-12-10 00:00:00') AND ${T} GROUP BY person_id
+      ) f ON p.person_id = f.person_id
+      WHERE p.c = 'IL' AND p.d0 >= toDate('2026-12-10')
+    ) GROUP BY ra ORDER BY ra`);
+  await section('ניסוי בקשת התזכורת: בדיקה שהחלוקה עובדת (אנשים לפי rem_ask, ולפי fx אם ניסוי הצלילים חי)', ['rem_ask', 'fx', 'people'], `
+    SELECT ${P('rem_ask')}, ${P('fx')}, uniq(person_id) FROM events WHERE ${P('rem_ask')} IN ('preview', 'base') AND timestamp >= toDateTime('2026-12-10 00:00:00') AND ${T}
+    GROUP BY 1, 2 ORDER BY 1, 2`);
+  // 0.60: three more A/B tests (config.returnLandTest E21, valueFirstTest E16, lessonShortTest E22). Each event carries
+  // ret / val / short for the tests the device is in. Tens of people per group is an indication only.
+  // E21: a "return day" = a day with return_open (the first open of a later day) for someone eligible (a finished
+  // lesson and a status), not through a reminder tap. Primary: the share of return days that end with a finished lesson.
+  await section('ניסוי המסך כשחוזרים (0.60, A/B, E21): ימי חזרה לפי קבוצה. focus = כרטיס השיעור הבא נפתח מיד, base = מסך הבית',
+    ['ret', 'people', 'return days', 'ended with a finished lesson', '% of return days', 'started a lesson', '% started', 'people who finished a lesson on a return day'], `
+    SELECT r.ret, uniq(r.person_id), count(), countIf(l.fin > 0), ${R.pct('countIf(l.fin > 0)', 'count()')}, countIf(l.st > 0), ${R.pct('countIf(l.st > 0)', 'count()')}, uniqIf(r.person_id, l.fin > 0) FROM (
+      SELECT person_id, toDate(${IL}) AS d, argMin(${P('ret')}, timestamp) AS ret FROM events
+      WHERE event = 'return_open' AND ${P('eligible')} = 'true' AND ${P('land')} != 'push' AND ${P('ret')} IN ('focus', 'base') AND ${CTRY} = 'IL' AND ${T}
+        AND timestamp >= toDateTime('2026-12-10 00:00:00') GROUP BY person_id, d
+    ) r LEFT JOIN (
+      SELECT person_id, toDate(${IL}) AS d, countIf(event = 'lesson_completed') AS fin, countIf(event = 'lesson_started') AS st FROM events
+      WHERE event IN ('lesson_completed', 'lesson_started') AND timestamp >= toDateTime('2026-12-10 00:00:00') AND ${T} GROUP BY person_id, d
+    ) l ON r.person_id = l.person_id AND r.d = l.d
+    GROUP BY r.ret ORDER BY r.ret`);
+  await section('ניסוי המסך כשחוזרים: return_open לפי קבוצה ומה נפתח (land)', ['ret', 'land', 'events', 'people'], `
+    SELECT ${P('ret')}, ${P('land')}, count(), uniq(person_id) FROM events WHERE event = 'return_open' AND timestamp >= toDateTime('2026-12-10 00:00:00') AND ${T} GROUP BY 1, 2 ORDER BY 1, 2`);
+  // E16 and E22: new people from Israel by the group their first event carried
+  const NEWBY = (prop, arms) => `
+    SELECT f.g AS g, count(), countIf(p.s0), ${R.pct('countIf(p.s0)', 'count()')}, countIf(p.l0), ${R.pct('countIf(p.l0)', 'count()')}, ${R.pct('countIf(p.l0)', 'countIf(p.s0)')}, countIf(p.l02), ${R.cols('p.d0', 'p.ds', 'td')} FROM (
+      SELECT person_id, toDate(toTimeZone(minIf(timestamp, ${OPEN}), 'Asia/Jerusalem')) AS d0, argMinIf(${CTRY}, timestamp, ${OPEN}) AS c, ${R.TODAY} AS td,
+        groupUniqArrayIf(toDate(${IL}), ${OPEN}) AS ds, has(groupArrayIf(toDate(${IL}), event = 'lesson_started'), d0) AS s0,
+        has(groupArrayIf(toDate(${IL}), event = 'lesson_completed'), d0) AS l0, countEqual(groupArrayIf(toDate(${IL}), event = 'lesson_completed'), d0) >= 2 AS l02
+      FROM events WHERE (${OPEN} OR event IN ('lesson_started', 'lesson_completed')) AND ${SINCE} AND ${T} GROUP BY person_id
+    ) p JOIN (
+      SELECT person_id, argMin(${P(prop)}, timestamp) AS g FROM events
+      WHERE ${P(prop)} IN (${arms}) AND timestamp >= toDateTime('2026-12-10 00:00:00') AND ${T} GROUP BY person_id
+    ) f ON p.person_id = f.person_id
+    WHERE p.c = 'IL' AND p.d0 >= toDate('2026-12-10') GROUP BY g ORDER BY g`;
+  const NEWHEAD = ['people', 'started a lesson on day 0', '% started', 'finished a lesson on day 0', '% finished', '% finished of starters', 'finished 2+ on day 0', ...R.HEAD];
+  await section('ניסוי ערך לפני לימוד (0.60, A/B, E16, מ-14.12): חדשים מישראל לפי קבוצה. value = המחשבון לפני שיעור 1, base = כמו קודם',
+    ['val', ...NEWHEAD], NEWBY('val', "'value', 'base'"));
+  await section('ניסוי ערך לפני לימוד: כמה מקבוצת value ראו את המחשבון, הגיעו לתוצאה והמשיכו ממנו לשיעור', ['saw the calculator first', 'got a result', 'went on to the lesson from it'], `
+    SELECT uniqIf(person_id, event = 'value_first_shown'), uniqIf(person_id, event = 'tool_completed' AND ${P('from')} = 'value_first'),
+      uniqIf(person_id, event = 'lesson_started_from_tool' AND ${P('val')} = 'value')
+    FROM events WHERE event IN ('value_first_shown', 'tool_completed', 'lesson_started_from_tool') AND timestamp >= toDateTime('2026-12-10 00:00:00') AND ${T} AND ${CTRY} = 'IL'`);
+  await section('ניסוי שיעור 1 קצר (0.60, A/B, E22, כבוי עד שמדליקים): חדשים מישראל לפי קבוצה. short = 3 כרטיסים ו-3 שאלות, base = 5 ו-5',
+    ['short', ...NEWHEAD], NEWBY('short', "'short', 'base'"));
 })().catch((e) => { console.error(e.message); process.exit(1); });

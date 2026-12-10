@@ -2251,6 +2251,15 @@ details.faq p { padding: 0 14px 12px; color: var(--ink-2); font-size: 15px; line
 .pa-remind .btn.text { margin-top: -6px; }
 .pa-remind-goal { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: var(--gold-soft); color: var(--ink); font-size: 14.5px; }
 .pa-remind-goal svg { width: 18px; height: 18px; flex: none; color: var(--flame); }
+/* 0.60: the B side of the reminder-ask test: tomorrow's reminder as the phone will show it */
+.rem-preview { display: flex; align-items: flex-start; gap: 11px; margin: 6px 0 10px; padding: 12px 13px; border-radius: 20px; text-align: start;
+  background: var(--surface-2); border: 1px solid var(--line); box-shadow: 0 8px 22px rgba(0, 0, 0, .10); }
+.rem-preview .rp-ic { width: 38px; height: 38px; border-radius: 9px; flex: none; }
+.rem-preview .rp-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; font-size: 14.5px; line-height: 1.35; color: var(--ink); }
+.rem-preview .rp-top { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--ink-3); }
+.rem-preview .rp-top span:first-child { font-weight: 700; color: var(--ink-2); }
+.rem-preview b { font-weight: 700; }
+.rem-preview .rp-body { color: var(--ink-2); }
 
 /* 0.58: the calculator's result as a card to send to a friend ("ולך?"): a tile that looks like the card it sends */
 .left-share { flex-direction: row; align-items: center; gap: 14px; width: 100%; text-align: start; font: inherit; color: inherit; cursor: pointer; border-color: var(--gold); box-shadow: 0 3px 0 var(--gold-deep); }
@@ -2265,6 +2274,9 @@ details.faq p { padding: 0 14px 12px; color: var(--ink-2); font-size: 15px; line
 .ls-go svg { width: 20px; height: 20px; }
 .left-friend { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; line-height: 1.4; color: var(--ok-ink); background: var(--ok-bg); border-radius: var(--r-sm); padding: 9px 12px; }
 .left-friend svg { width: 18px; height: 18px; flex: none; }
+/* 0.60 (E16): the way past the calculator for a new person it does not fit */
+.vf-skip { margin: -4px 0 0; text-align: end; }
+.vf-skip .link { font-size: 14px; }
 
 /* ---------- 0.59: the fuller "you got it" moment (A/B group 'rich', class fx-rich on the player) ---------- */
 .fx-ring, .fx-shine { position: fixed; z-index: 38; pointer-events: none; box-sizing: border-box; }
