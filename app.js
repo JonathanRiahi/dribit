@@ -1403,6 +1403,7 @@
     p.path_id = S.startUnit != null ? S.startUnit : null;
     if (DATA) p.energy_left = enOn() && !enFree() ? enNow() : null;
     p.reminders_on = !!(S.reminder && S.reminder.on);
+    try { p.rem_ask = remAskGroup(); } catch (e) { /* 0.60: the reminder-ask test group; never stops an event */ }
     var d = new Date(); p.local_hour = d.getHours(); p.weekday = d.getDay(); // 0 = Sunday
     if (root) p.view = screenName();
     p.$os = UA.os; if (UA.osv) p.$os_version = UA.osv; p.$browser = UA.browser; p.$device_type = UA.device;
@@ -3873,9 +3874,11 @@
       var rg = paGoal(s.paGoal);
       return '<div class="pa-wrap gutter"><div class="pa-top"><span class="eyebrow">' + esc(PA.eyebrow || 'ועכשיו אצלך') + '</span></div>' +
         '<article class="explain-card flat pa-card pa-remind"><div class="ask-ic">' + ICON.bell + '</div>' +
-        (rg ? '<p class="pa-remind-goal">' + ICON.target + '<span>היעד שלך למחר: <b>' + esc(rg.label) + '</b></span></p>' : '') +
+        (s.pa.preview ? '<h2>' + esc(RAT.title) + '</h2>' + remPreviewHtml(s.pa.preview) +
+          '<p class="lead-line">' + (IS_NATIVE ? 'ועוד הודעה בבוקר, רק בימים שעוד לא עשית שיעור. ' : 'רק אם עוד לא עשית שיעור באותו יום. ') + esc(RAT.off) + '</p>'
+        : (rg ? '<p class="pa-remind-goal">' + ICON.target + '<span>היעד שלך למחר: <b>' + esc(rg.label) + '</b></span></p>' : '') +
         '<h2>' + esc(PA.remindTitle || 'להזכיר לך מחר לבדוק איך הלך?') + '</h2>' +
-        '<p class="lead-line">' + (IS_NATIVE ? 'הודעה קצרה מחר אחר הצהריים, ועוד אחת בבוקר בימים שעוד לא עשית שיעור.' : 'הודעה קצרה מחר בערב, רק אם עוד לא עשית שיעור.') + '</p>' +
+        '<p class="lead-line">' + (IS_NATIVE ? 'הודעה קצרה מחר אחר הצהריים, ועוד אחת בבוקר בימים שעוד לא עשית שיעור.' : 'הודעה קצרה מחר בערב, רק אם עוד לא עשית שיעור.') + '</p>') +
         (S.share || IS_NATIVE ? '' : '<p class="fine">התזכורת עובדת דרך נתוני השימוש, ולכן הדלקה שלה מדליקה גם את שיתוף נתוני השימוש האנונימיים.</p>') +
         '<button class="btn gold" data-act="pa-remind-on">' + ICON.bell + esc(PA.remindYes || 'כן, תזכירו לי') + '</button>' +
         '<button class="btn text" data-act="pa-remind-no">' + esc(PA.remindNo || 'לא צריך') + '</button>' +
@@ -3936,7 +3939,9 @@
     s.pa.stage = 'remind';
     openAsked = true; // no second popup over home in this open
     try { localStorage.setItem(DONE_ASK_KEY, dayKey()); } catch (e) { /* ignore */ } // and no second ask on leaving the done screen
-    track('push_popup_shown', { state: 'off', placement: 'pa_goal', n: askCount('notif'), lessons_done: doneCount(), goal_set: true, goal: g.id });
+    s.pa.preview = remAskGroup() === 'preview' ? remPreviewItem() : null; // 0.60: the B side shows tomorrow's reminder
+    track('push_popup_shown', { state: 'off', placement: 'pa_goal', n: askCount('notif'), lessons_done: doneCount(), goal_set: true, goal: g.id,
+      preview_kind: s.pa.preview ? s.pa.preview.kind : null });
     viewIn = true; render(); window.scrollTo(0, 0);
   }
   function paRemindOn(btn) {
@@ -4273,17 +4278,69 @@
         '<button class="btn gold" data-act="open-browser" data-from="done_ask">' + ICON.ext + 'לפתוח בדפדפן</button>' + skip);
       return;
     }
-    track('push_popup_shown', { state: st, placement: 'done', n: askCount('notif'), lessons_done: doneCount(), goal_set: !!(session.paGoal && paGoal(session.paGoal)) });
+    var pv = st === 'off' && remAskGroup() === 'preview' ? remPreviewItem() : null; // 0.60: the B side shows tomorrow's reminder
+    track('push_popup_shown', { state: st, placement: 'done', n: askCount('notif'), lessons_done: doneCount(), goal_set: !!(session.paGoal && paGoal(session.paGoal)),
+      preview_kind: pv ? pv.kind : null });
     openSheet('<div class="ask-ic">' + ICON.bell + '</div>' + (st === 'install'
       ? '<h3>תזכורת יומית באייפון</h3><p class="lead">באייפון התראות עובדות רק מהאפליקציה שבמסך הבית. מוסיפים אותה פעם אחת, וההתקדמות עוברת לשם לבד.</p>' +
         '<button class="btn gold" data-act="install" data-placement="done_ask">' + ICON.addHome + 'איך מוסיפים</button>'
       // 0.50: with a goal for tomorrow, the ask opens with it (on the iPhone app tomorrow evening's reminder names the goal)
+      : pv ? '<h3>' + esc(RAT.title) + '</h3>' + remPreviewHtml(pv) +
+        '<p class="lead">' + (IS_NATIVE ? 'עד שתי הודעות ביום, בבוקר ואחר הצהריים' : 'הודעה אחת בערב') + ', רק בימים שעוד לא עשית שיעור. ' + esc(RAT.off) + '</p>' +
+        (S.share || IS_NATIVE ? '' : '<p class="fine">התזכורת עובדת דרך נתוני השימוש, ולכן הדלקה שלה מדליקה גם את שיתוף נתוני השימוש האנונימיים.</p>') +
+        '<button class="btn gold" data-act="done-ask-on">' + ICON.bell + 'להדליק תזכורת</button>'
       : '<h3>להדליק תזכורת יומית?</h3><p class="lead">' + (session.paGoal && paGoal(session.paGoal) ? 'מחר בודקים איך הלך עם היעד שלך. ' : '') +
         (IS_NATIVE ? 'שתי הודעות קצרות ביום, בבוקר ואחר הצהריים' : 'הודעה קצרה אחת בערב') + ', רק בימים שעוד לא עשית שיעור. ככה הרצף לא נשבר.</p>' +
         (S.share || IS_NATIVE ? '' : '<p class="fine">התזכורת עובדת דרך נתוני השימוש, ולכן הדלקה שלה מדליקה גם את שיתוף נתוני השימוש האנונימיים.</p>') +
         '<button class="btn gold" data-act="done-ask-on">' + ICON.bell + 'להדליק תזכורת</button>') + skip);
   }
   function doneAskGo() { var t = doneThen; doneThen = null; if (t) t(); }
+  // ---------- 0.60: the reminder ask as an A/B test ----------
+  // Jonathan, 10.12 ("כן תעשה", after the "why is the data bad" check): people who turned the reminder on in their first
+  // day came back the next day 62% of the time, people who said no 19%, and 20 of 35 said no. Half the people (sticky by
+  // their anonymous id, config.reminderAskTest, a salt of its own so it does not follow the 0.59 answer-effects groups)
+  // get 'preview': instead of a question about a reminder, the reminder itself as it will arrive tomorrow (their goal,
+  // their streak or their next lesson by name, from the same reminderPersonal() the phone will use), and a line that one
+  // tap in the profile turns it off. The other half keep the ask as it was ('base'), so 0.56.0 can still be read on them.
+  // Only the day-0 asks change (after the goal, and on leaving the done screen); the popup over home is the same for all.
+  // Every event carries rem_ask = 'preview' | 'base'. ?remask=preview or ?remask=base pins this device (for checking);
+  // team devices see 'preview' unless pinned.
+  var RAT = { title: 'ככה תיראה התזכורת שלך מחר', off: 'מכבים בלחיצה אחת בפרופיל.' };
+  var remAskCached = null;
+  function remAskGroup() {
+    if (remAskCached) return remAskCached;
+    var pin = null;
+    try {
+      var m = /[?&]remask=(preview|base)\b/.exec(location.search || '');
+      if (m) localStorage.setItem('dribit-remask', m[1]);
+      pin = localStorage.getItem('dribit-remask');
+    } catch (e) { /* private mode */ }
+    if (pin === 'preview' || pin === 'base') return (remAskCached = pin);
+    var RATC = CFG.reminderAskTest || {};
+    if (!RATC.enabled) return (remAskCached = 'base');
+    if (S.team) return 'preview'; // not cached: the team mark can be switched off
+    if (!S.uid) return 'base';
+    var k = String(S.uid) + ':' + (RATC.key || 'rem1'), h = 2166136261;
+    for (var i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return (remAskCached = (h % 1000) / 1000 < (RATC.share != null ? +RATC.share : 0.5) ? 'preview' : 'base');
+  }
+  // tomorrow's reminder, written now: with a goal for tomorrow, the afternoon one that asks about it; otherwise the
+  // morning one (the streak, or the next lesson by name). null = nothing to show (then the old ask is shown)
+  function remPreviewItem() {
+    try {
+      var d = new Date(), goal = !!(S.pa && S.pa.goal && !S.pa.checked && S.pa.goalDay === dayKey());
+      var at = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, goal ? 17 : 9, 30, 0, 0).getTime();
+      var r = reminderPersonal([{ id: 'preview', day: 1, slot: goal ? 1 : 0, at: at }]);
+      return r && r[0] && r[0].body ? r[0] : null;
+    } catch (e) { return null; }
+  }
+  function remPreviewHtml(it) {
+    var when = IS_NATIVE ? (it.kind === 'goal' ? 'מחר אחר הצהריים' : 'מחר בבוקר') : 'מחר בערב';
+    return '<div class="rem-preview" aria-label="' + esc('התזכורת של ' + when + ': ' + it.title + '. ' + it.body) + '" role="img">' +
+      '<img class="rp-ic" src="icons/icon-192.png" alt="" width="38" height="38">' +
+      '<div class="rp-txt"><span class="rp-top"><span>' + esc(CFG.appName) + '</span><span>' + when + '</span></span>' +
+      (it.title && it.title !== CFG.appName ? '<b>' + esc(it.title) + '</b>' : '') + '<span class="rp-body">' + esc(it.body) + '</span></div></div>';
+  }
   // 0.17 (30.10, "קודם כל ליצור הוק"): the done screen names the next lesson, so there is something to come back for.
   // Only when a next lesson exists and it is not the one just finished.
   function nextUpCard(l) {

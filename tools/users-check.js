@@ -502,4 +502,27 @@ const V53 = (v) => `match(${v}, '^(0\\\\.(5[3-9]|[6-9][0-9])|[1-9])')`;
       countIf(event = 'partner_link_returned' AND ${P('away_band')} = '1-5m'), countIf(event = 'partner_link_returned' AND ${P('away_band')} = '5m+')
     FROM events WHERE event IN ('partner_offer_seen', 'partner_offer_opened', 'partner_more_opened', 'partner_selfcheck', 'partner_link_clicked', 'partner_link_returned')
       AND ${SINCE19} AND ${T} AND ${V53(P('app_version'))} GROUP BY 1, 2 ORDER BY 1, 3 DESC`);
+  // 0.60: the reminder-ask A/B test (config.reminderAskTest, E20): new people from Israel split by the group their first
+  // app 0.60+ event carried (rem_ask = 'preview' | 'base', sticky per device, independent of the 0.59 fx groups). Primary:
+  // % who turned the reminder on among those who saw a day-0 ask; then D1 by the one definition. Tens of people per group
+  // is an indication only (read the 95% range): the plan reads it at about 100 people shown per group.
+  await section('ניסוי בקשת התזכורת (0.60, A/B, E20): חדשים מישראל לפי קבוצה. preview = מראים את התזכורת של מחר, base = כמו קודם',
+    ['rem_ask', 'people', 'finished a lesson on day 0', 'saw a day-0 ask', 'turned it on (day 0)', '% on of those who saw', ...R.HEAD], `
+    SELECT ra, count(), countIf(l0), countIf(sh), countIf(sh AND ron), ${R.pct('countIf(sh AND ron)', 'countIf(sh)')}, ${R.cols()} FROM (
+      SELECT p.d0 AS d0, p.ds AS ds, ${R.TODAY} AS td, f.ra AS ra, has(p.ld, p.d0) AS l0, has(p.sd, p.d0) AS sh, has(p.od, p.d0) AS ron FROM (
+        SELECT person_id, toDate(toTimeZone(minIf(timestamp, ${OPEN}), 'Asia/Jerusalem')) AS d0, argMinIf(${CTRY}, timestamp, ${OPEN}) AS c,
+          groupUniqArrayIf(toDate(${IL}), ${OPEN}) AS ds, groupArrayIf(toDate(${IL}), event = 'lesson_completed') AS ld,
+          groupArrayIf(toDate(${IL}), event = 'push_popup_shown' AND ${P('placement')} IN ('pa_goal', 'done')) AS sd,
+          groupArrayIf(toDate(${IL}), event IN ('native_reminder_on', 'push_subscribed') OR (event = 'reminder_ask_result' AND ${P('result')} = 'on')) AS od
+        FROM events WHERE (${OPEN} OR event IN ('lesson_completed', 'push_popup_shown', 'native_reminder_on', 'push_subscribed', 'reminder_ask_result')) AND ${SINCE} AND ${T}
+        GROUP BY person_id
+      ) p JOIN (
+        SELECT person_id, argMin(${P('rem_ask')}, timestamp) AS ra FROM events
+        WHERE ${P('rem_ask')} IN ('preview', 'base') AND timestamp >= toDateTime('2026-12-10 00:00:00') AND ${T} GROUP BY person_id
+      ) f ON p.person_id = f.person_id
+      WHERE p.c = 'IL' AND p.d0 >= toDate('2026-12-10')
+    ) GROUP BY ra ORDER BY ra`);
+  await section('ניסוי בקשת התזכורת: בדיקה שהחלוקה עובדת (אנשים לפי rem_ask, ולפי fx אם ניסוי הצלילים חי)', ['rem_ask', 'fx', 'people'], `
+    SELECT ${P('rem_ask')}, ${P('fx')}, uniq(person_id) FROM events WHERE ${P('rem_ask')} IN ('preview', 'base') AND timestamp >= toDateTime('2026-12-10 00:00:00') AND ${T}
+    GROUP BY 1, 2 ORDER BY 1, 2`);
 })().catch((e) => { console.error(e.message); process.exit(1); });
