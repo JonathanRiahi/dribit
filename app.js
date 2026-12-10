@@ -4697,7 +4697,7 @@
     // money that moves later: back = on a day of the story (a refund in, or a card charge out), owe = payments already
     // committed to (the rest of the installments), coming = money due after the end (a salary paid next month), plan = a
     // thing put off (a repair): said at the end, never counted as a debt
-    if (isRec(o.back) && simAmt(o.back) && o.back.day > ev.day) sim.backs.push({ day: Math.min(sim.c.days, Math.floor(o.back.day)), amount: simAmt(o.back), text: String(o.back.text || ''), of: ev.id, cut: o.back.cut === true, label: o.back.label ? String(o.back.label) : null });
+    if (isRec(o.back) && simAmt(o.back) && o.back.day > ev.day) sim.backs.push({ day: Math.min(sim.c.days, Math.floor(o.back.day)), amount: simAmt(o.back), text: String(o.back.text || ''), of: ev.id, cut: o.back.cut === true, label: o.back.label ? String(o.back.label) : null, verb: o.back.verb ? String(o.back.verb) : null });
     if (simAmt(o.owe) > 0) sim.owe.push({ amount: simAmt(o.owe), text: String(o.owe.text || ''), of: ev.id });
     if (simAmt(o.coming) > 0) sim.coming.push({ amount: simAmt(o.coming), text: String(o.coming.text || ''), of: ev.id });
     if (simAmt(o.plan) > 0) sim.plan.push({ amount: simAmt(o.plan), text: String(o.plan.text || ''), of: ev.id });
@@ -4869,11 +4869,13 @@
         // money that will still come back (a refund on its way) is said, so a low balance doesn't read as the end of it
         // (card charges that land together are said as one sum: "ביום 30 ירדו 1,020 ₪")
         var back = sim.backs.filter(function (b) { return b.amount > 0 && !b.cut; })[0], charges = sim.backs.filter(function (b) { return b.amount < 0 || b.cut; });
-        var charge = charges.length ? { day: charges[0].day, amount: charges.reduce(function (a, b) { return a + b.amount; }, 0) } : null;
+        var charge = charges.length ? { day: charges[0].day, amount: charges.reduce(function (a, b) { return a + b.amount; }, 0),
+          // verb: money that leaves without being spent (deposits that stop during a trip) is said as what it is
+          verb: charges.every(function (b) { return b.verb && b.verb === charges[0].verb; }) ? charges[0].verb : null } : null;
         var line = neg ? (c.minusLine || 'החשבון במינוס: ' + nis(-sim.bal) + ' חוב לבנק.')
           : simP(c) === 'day' && c.daily > 0 ? 'נשארו ' + nis(sim.bal) + ' ' + simForDays(left) + ', ' + nis(per) + ' ' + w[4] + '.' + (!back && per < c.daily ? ' זה פחות מ-' + nis(c.daily) + ' שיוצאים ביום.' : '')
           : esc(c.balLabel || 'בחשבון') + ': ' + nis(sim.bal) + '.';
-        line += (back ? ' ב' + simWhen(c, back.day) + ' ייכנסו ' + nis(back.amount) + '.' : '') + (charge ? ' ב' + simWhen(c, charge.day) + ' ירדו ' + nis(-charge.amount) + '.' : '');
+        line += (back ? ' ב' + simWhen(c, back.day) + ' ייכנסו ' + nis(back.amount) + '.' : '') + (charge ? ' ב' + simWhen(c, charge.day) + ' ' + esc(charge.verb || 'ירדו') + ' ' + nis(-charge.amount) + '.' : '');
         var h = cost > 0 ? 'ירדו ' + nis(cost) : cost < 0 ? 'נכנסו ' + nis(-cost)
           : simAmt(o.owe) > 0 ? 'התחייבת ל-' + nis(simAmt(o.owe))
           : isRec(o.back) && simAmt(o.back) > 0 ? 'ייכנסו ' + nis(simAmt(o.back)) + ' ב' + simWhen(c, o.back.day)
