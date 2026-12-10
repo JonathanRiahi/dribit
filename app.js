@@ -4896,7 +4896,7 @@
   // the end: what is left on the goal day, where the money went, and what to take from it
   function simDone() {
     var c = sim.c, e = sim.end.e, net = sim.end.net, neg = net < 0, spent = 0, earned = 0, top = null, daily = sim.paidDaily, fresh = c === SIM && !doneCount() && !!currentLesson();
-    var owe = simSum(sim.owe), w = simW(c);
+    var owe = simSum(sim.owe), w = simW(c), nextL = !fresh && enCanStart() ? currentLesson() : null;
     sim.picks.forEach(function (p) { if (p.cost > 0) spent += p.cost; else earned -= p.cost; if (p.cost > 0 && (!top || p.cost > top.cost)) top = p; });
     sim.ins.forEach(function (b) { if (b.amount > 0) earned += b.amount; });
     var fill = function (t) {
@@ -4928,7 +4928,12 @@
       sim.coming.map(function (b) { return '<li class="in fut"><span><b>ייכנס אחר כך</b><small>' + esc(b.text) + '</small></span><b>' + nisIn(b.amount) + '</b></li>'; }).join('') +
       sim.plan.map(function (b) { return '<li class="fut"><span><b>עוד ברשימה</b><small>' + esc(b.text) + '</small></span><b>' + nis(b.amount) + '</b></li>'; }).join('');
     // the story's own lesson when it has one (config insight), else the small daily spending against the purchases
-    var insight = c.insight ? '<p>' + esc(c.insight) + '</p>' : daily > 0 ? '<p><b>' + nis(c.daily) + ' ביום נשמע כמו כלום.</b> ב-' + c.days + ' ימים זה ' + nis(daily) +
+    // 10.12: a choice that cut the daily spending (coffee from home) is said with what it saved, after what it cost
+    var full = simP(c) === 'day' && c.daily > 0 ? c.daily * c.days : 0, cutPaid = 0;
+    sim.picks.forEach(function (p) { if (typeof p.o.dailyAdd === 'number' && p.o.dailyAdd < 0 && p.cost > 0) cutPaid += p.cost; });
+    var insight = c.insight ? '<p>' + esc(c.insight) + '</p>' : daily > 0 && full > daily ? '<p><b>' + nis(c.daily) + ' ביום נשמע כמו כלום.</b> ב-' + c.days + ' ימים זה היה ' + nis(full) +
+      '. אצלך יצאו ' + nis(daily) + (cutPaid ? ', ועוד ' + nis(cutPaid) + ' על הקנייה שהורידה את זה. ביחד חסכת ' + nis(full - daily - cutPaid) + '.' : '.') + '</p>'
+      : daily > 0 ? '<p><b>' + nis(c.daily) + ' ביום נשמע כמו כלום.</b> ב-' + c.days + ' ימים זה ' + nis(daily) +
       (!top ? ', וזה כל מה שירד לך מהחשבון.' : top.cost < daily ? ', יותר מכל קנייה אחת שעשית בדרך.' : '.') + '</p>' : '';
     if (sim.low < 0 && sim.bal >= 0) insight += '<p>הנקודה הכי נמוכה בדרך: מינוס ' + nis(-sim.low) + '. כסף שמגיע מאוחר לא משלם את מה שיוצא באמצע.</p>';
     if (sim.coming.length) insight += c.countComing ? '<p>' + nis(simSum(sim.coming)) + ' לא בחשבון היום, אבל הם שלך, ולכן נספרו בסוף.</p>'
@@ -4951,6 +4956,9 @@
       rate + legalLine(true) + '<div class="spacer"></div>' +
       '<div class="done-foot">' + (fresh
         ? '<button class="btn" data-act="sim-lesson">להתחיל את השיעור הראשון</button>' +
+          '<div class="row sim-more"><button class="btn text" data-act="sim-start" data-sim="' + esc(c.id) + '" data-from="again">לנסות שוב</button><button class="btn text" data-act="sim-home">חזרה למסלול</button></div>'
+        // 10.12: 12 of 14 who finished the first challenge went home and only 2 on to a lesson, so the main button is the next lesson
+        : nextL ? '<button class="btn gold" data-act="sim-lesson">' + ICON.play + (S.inProgress && S.inProgress.lessonId === nextL.id ? 'להמשיך בשיעור' : 'לשיעור הבא') + '</button>' +
           '<div class="row sim-more"><button class="btn text" data-act="sim-start" data-sim="' + esc(c.id) + '" data-from="again">לנסות שוב</button><button class="btn text" data-act="sim-home">חזרה למסלול</button></div>'
         : '<button class="btn" data-act="sim-home">המשך</button>' +
           '<button class="btn text" data-act="sim-start" data-sim="' + esc(c.id) + '" data-from="again">לנסות שוב עם החלטות אחרות</button>') +
