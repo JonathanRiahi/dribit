@@ -5544,7 +5544,7 @@
   // 0.61 (Jonathan, 13.12: "עדיפות שההודעות יהיו על סטריק ממשהו אחר", with a fire emoji like Duolingo and chess.com):
   // the streak comes first, and every title but the goal question and the goodbye is a 🔥 line about the streak.
   // - Alive that day (today before a lesson, tomorrow after one, or later days a held day off will cover): morning
-  //   "🔥 רצף של N ימים" (or "עוד שמור" when days off covered the gap); evening "🔥 ... נגמר בחצות" from a streak of 1
+  //   "🔥 רצף של N ימים" (or "עוד שמור" when days off covered the gap); evening "🔥 הרצף נגמר בחצות" from a streak of 1
   //   (was 2), or "יום חופש ישמור הלילה" when one is left to cover tonight.
   // - Broken: a streak that can still be rescued (config.streakRepair) says so; any other streak of 2+ says once that it
   //   broke and invites day 1. Other days keep the old bodies (next lesson, its line, the unit's topic, the general
@@ -5570,7 +5570,9 @@
       if (rep) return { alive: false, missed: (+R.withinDays || 0) - rep.daysLeft + i, lost: rep.value };
       return { alive: false, missed: 0, lost: 0 };
     };
-    var fire = ['🔥 הרצף שלך מחכה', '🔥 מתחילים רצף היום?', '🔥 יום 1 ברצף מחכה לך', '🔥 רצף חדש מתחיל בשיעור אחד'];
+    // 0.61.1 (Jonathan, 13.12, a screenshot: "🔥 רצף חדש מתחיל בשיעור א..."): the iPhone lock screen shows the title on one
+    // line next to the time, so every title stays at 20 characters or less (the 🔥 counts 2) and the rest goes in the body
+    var fire = ['🔥 הרצף שלך מחכה', '🔥 מתחילים רצף היום?', '🔥 יום 1 ברצף מחכה', '🔥 מדליקים רצף חדש?'];
     var saidBroken = false, out = [];
     items.forEach(function (it) {
       var i = it.day, sl = it.slot, day = new Date(it.at);
@@ -5588,32 +5590,32 @@
       } else if (st.alive) {
         if (sl === 0) {
           if (st.missed) {
-            t = '🔥 הרצף של ' + streak + ' ימים עוד שמור';
-            b = (st.missed === 1 ? 'יום חופש כיסה את אתמול.' : 'ימי חופש כיסו את ההפסקה.') + ' ' + one + ' היום, והרצף עולה ל-' + (streak + 1) + '.'; k = 'streak_off';
+            t = '🔥 הרצף עוד שמור';
+            b = (st.missed === 1 ? 'יום חופש כיסה את אתמול' : 'ימי חופש כיסו את ההפסקה') + ', והרצף של ' + streak + ' ימים נשאר. ' + one + ' היום, והוא עולה ל-' + (streak + 1) + '.'; k = 'streak_off';
           } else {
             t = streak === 1 ? '🔥 אתמול התחלת רצף' : '🔥 רצף של ' + streak + ' ימים';
             b = one + ' היום, והרצף עולה ל-' + (streak + 1) + '.' + nxNext; k = 'streak';
           }
         } else if (DO.enabled && streak >= DO.minStreak && st.left > 0) {
-          t = '🔥 יום חופש ישמור הלילה על הרצף'; b = 'רוצה לשמור אותו ליום עמוס? ' + what + ' עכשיו, והוא נשאר אצלך.'; k = 'late_off';
+          t = '🔥 הרצף מוגן הלילה'; b = 'יום חופש ישמור על הרצף של ' + streak + ' ימים. רוצה לשמור את יום החופש ליום עמוס? ' + what + ' עכשיו.'; k = 'late_off';
         } else {
-          t = streak === 1 ? '🔥 הרצף שהתחלת אתמול נגמר בחצות' : '🔥 הרצף של ' + streak + ' ימים נגמר בחצות';
-          b = 'עוד יש זמן. ' + what + ' שומר עליו.'; k = 'late';
+          t = '🔥 הרצף נגמר בחצות';
+          b = (streak === 1 ? 'הרצף שהתחלת אתמול' : 'הרצף של ' + streak + ' ימים') + '. עוד יש זמן: ' + what + ' שומר עליו.'; k = 'late';
         }
       } else if (st.lost >= (+R.minStreak || 7) && st.missed >= 1 && st.missed <= (+R.withinDays || 0)) {
-        if (sl === 0) { t = '🔥 אפשר עוד להציל את הרצף'; b = 'הרצף של ' + st.lost + ' ימים נשבר. ' + R.questions + ' שאלות, ' + R.toPass + ' נכונות לפחות, והוא חוזר.'; k = 'repair'; }
-        else if (st.missed === +R.withinDays) { t = '🔥 הזדמנות אחרונה להציל את הרצף'; b = 'הרצף של ' + st.lost + ' ימים חוזר אחרי ' + R.questions + ' שאלות. מחר כבר לא.'; k = 'repair'; }
+        if (sl === 0) { t = '🔥 אפשר להציל את הרצף'; b = 'הרצף של ' + st.lost + ' ימים נשבר. ' + R.questions + ' שאלות, ' + R.toPass + ' נכונות לפחות, והוא חוזר.'; k = 'repair'; }
+        else if (st.missed === +R.withinDays) { t = '🔥 הזדמנות אחרונה'; b = 'הרצף של ' + st.lost + ' ימים חוזר אחרי ' + R.questions + ' שאלות. מחר כבר לא.'; k = 'repair'; }
         else { line(); t = fire[0]; }
       } else if (sl === 0 && st.lost >= 2 && !saidBroken && st.missed >= 1 && st.missed <= 2) {
         saidBroken = true;
-        t = '🔥 הרצף של ' + st.lost + ' ימים נשבר'; b = 'מתחילים חדש היום? ' + what + ', וזה יום 1.'; k = 'restart';
+        t = '🔥 הרצף נשבר'; b = 'הרצף של ' + st.lost + ' ימים נגמר. מתחילים חדש היום? ' + what + ', וזה יום 1.'; k = 'restart';
       } else if (!nx) {
         if (sl === 0) { t = '🔥 מתחילים רצף היום?'; b = 'סיימת את כל השיעורים. תרגול של שתי דקות שומר על מה שלמדת.'; k = 'practice'; } else line();
       } else if (sl === 1) {
-        if (i === 10 && topic[1]) { t = '🔥 רצף חדש מתחיל בשיעור אחד'; b = topic[1]; k = 'topic'; } else line();
+        if (i === 10 && topic[1]) { t = '🔥 מדליקים רצף חדש?'; b = topic[1]; k = 'topic'; } else line();
       } else if (i <= 1) { t = '🔥 מתחילים רצף היום?'; b = 'השיעור הבא שלך, ' + min + ' דקות: ' + nx.title; k = 'next'; }
-      else if (i === 2 && nx.what) { t = '🔥 יום 1 ברצף מחכה לך'; b = nx.what; k = 'what'; }
-      else if (i === 3 && topic[0]) { t = '🔥 רצף חדש מתחיל בשיעור אחד'; b = topic[0]; k = 'topic'; }
+      else if (i === 2 && nx.what) { t = '🔥 יום 1 ברצף מחכה'; b = nx.what; k = 'what'; }
+      else if (i === 3 && topic[0]) { t = '🔥 מדליקים רצף חדש?'; b = topic[0]; k = 'topic'; }
       else if (i === 7) { t = '🔥 שבוע בלי רצף'; b = 'השיעור הבא, "' + nx.title + '", לוקח ' + min + ' דקות. אפשר להמשיך מאיפה שעצרת.'; k = 'week'; }
       else line();
       if (!b) return;
