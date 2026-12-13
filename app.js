@@ -5496,9 +5496,11 @@
     var plan = {};
     Object.keys(perDay).forEach(function (key) {
       var m = perDay[key][0], e = perDay[key][1], evening = e && /^(goal|late|late_off)$/.test(e.kind);
-      // one reminder a day on the web: the evening's own news first, else the morning's personal line. The general lines
-      // and "we stop here" stay the sender's (it keeps sending every day, so "we stop" would not be true)
-      var r = evening ? e : m && m.kind !== 'line' && m.kind !== 'last' ? m : e && e.kind !== 'line' && e.kind !== 'last' ? e : null;
+      // one reminder a day on the web: the evening's own news first, else the morning's personal line. "We stop here"
+      // stays the sender's (it keeps sending every day, so "we stop" would not be true). 0.61: a general line now comes
+      // under a 🔥 streak title, so it is planned too (it used to be left to the sender's line)
+      var own = function (x) { return x && x.kind !== 'line' && x.kind !== 'last'; }, gen = function (x) { return x && x.kind === 'line'; };
+      var r = evening ? e : own(m) ? m : own(e) ? e : gen(m) ? m : gen(e) ? e : null;
       if (r) plan[key] = { t: r.title, b: r.body, k: r.kind };
     });
     metaPut('plan', JSON.stringify(plan));
@@ -5537,47 +5539,83 @@
   //   the week-away line. Evening: with a streak of 2+ that ends tonight, "ends at midnight" (or, with a day off held,
   //   that the day off will cover it); otherwise a line from config.reminders.messages (by date and slot, never the same
   //   twice in a row) or the next lesson.
-  // Each reminder has a kind (streak, late, late_off, next, what, topic, week, line, last, practice) for push_clicked.
-  // The title carries the news: the phone already shows the app's name above it.
+  // Each reminder has a kind (streak, streak_off, late, late_off, repair, restart, next, what, topic, week, line, last,
+  // practice, goal) for push_clicked. The title carries the news: the phone already shows the app's name above it.
+  // 0.61 (Jonathan, 13.12: "עדיפות שההודעות יהיו על סטריק ממשהו אחר", with a fire emoji like Duolingo and chess.com):
+  // the streak comes first, and every title but the goal question and the goodbye is a 🔥 line about the streak.
+  // - Alive that day (today before a lesson, tomorrow after one, or later days a held day off will cover): morning
+  //   "🔥 רצף של N ימים" (or "עוד שמור" when days off covered the gap); evening "🔥 ... נגמר בחצות" from a streak of 1
+  //   (was 2), or "יום חופש ישמור הלילה" when one is left to cover tonight.
+  // - Broken: a streak that can still be rescued (config.streakRepair) says so; any other streak of 2+ says once that it
+  //   broke and invites day 1. Other days keep the old bodies (next lesson, its line, the unit's topic, the general
+  //   lines) under a 🔥 title that invites a new streak.
   function reminderPersonal(items) {
     var today = dayKey(), done = S.lastDay === today, streak = currentStreak(), nx = currentLesson();
     var ladder = RCFG.ladder || [0, 1, 2, 3, 5, 7, 10, 13], last = ladder[ladder.length - 1];
     var msgs = RCFG.messages || [], topic = nx && RCFG.unitLines ? RCFG.unitLines[String(nx.unit.id)] || [] : [];
     var min = nx ? lessonMinutes(nx) : 3, nxNext = nx ? ' הבא בתור: ' + nx.title : '';
-    var what = nx ? 'שיעור של ' + min + ' דקות' : 'תרגול של שתי דקות', cover = DO.enabled && streak >= DO.minStreak && S.daysOff > 0;
+    var what = nx ? 'שיעור של ' + min + ' דקות' : 'תרגול של שתי דקות', one = nx ? 'שיעור אחד' : 'תרגול קצר';
+    var R = CFG.streakRepair || {}, rep = streak ? null : repairInfo();
     var pg = paOn() && S.pa && S.pa.id === PA.id && S.pa.goal && !S.pa.checked && isDayKey(S.pa.goalDay) ? paGoal(S.pa.goal) : null;
-    var out = [];
+    // the streak on day i if no lesson comes before it: alive (with the days off still held), or broken (with the
+    // streak that broke and the days missed so far, for the rescue)
+    var offFrom = streak && isDayKey(S.lastDay) ? dayKey(addDays(parseDay(S.lastDay), 1)) : '';
+    var state = function (i) {
+      if (streak > 0) {
+        var missed = done ? i - 1 : i;
+        if (missed <= 0) return { alive: true, missed: 0, left: S.daysOff || 0 };
+        if (DO.enabled && streak >= DO.minStreak && S.daysOff >= missed && offFrom >= (S.offSince || '')) return { alive: true, missed: missed, left: S.daysOff - missed };
+        return { alive: false, missed: missed, lost: streak };
+      }
+      if (rep) return { alive: false, missed: (+R.withinDays || 0) - rep.daysLeft + i, lost: rep.value };
+      return { alive: false, missed: 0, lost: 0 };
+    };
+    var fire = ['🔥 הרצף שלך מחכה', '🔥 מתחילים רצף היום?', '🔥 יום 1 ברצף מחכה לך', '🔥 רצף חדש מתחיל בשיעור אחד'];
+    var saidBroken = false, out = [];
     items.forEach(function (it) {
       var i = it.day, sl = it.slot, day = new Date(it.at);
       if (ladder.indexOf(i) < 0) return;
-      var live = streak > 0 && ((i === 0 && !done) || (i === 1 && done)); // the streak is still alive that day
+      var st = state(i);
       var doy = Math.floor((new Date(day.getFullYear(), day.getMonth(), day.getDate()) - new Date(day.getFullYear(), 0, 1)) / 864e5);
       var t = null, b = null, k = 'line';
-      var line = function () { if (msgs.length) { t = CFG.appName; b = msgs[(doy * 2 + sl) % msgs.length]; k = 'line'; } };
-      var next = function () { t = 'השיעור הבא שלך, ' + min + ' דקות'; b = nx.title; k = 'next'; };
+      var line = function () { if (msgs.length) { t = fire[(doy + sl) % fire.length]; b = msgs[(doy * 2 + sl) % msgs.length]; k = 'line'; } };
       // 0.50: on the day of the goal from the personal step, the evening reminder asks about it (kind 'goal')
       if (pg && sl === 1 && daysBetween(S.pa.goalDay, dayKey(day)) === 1) {
         t = 'היעד שלך להיום: ' + pg.label; b = 'איך הלך? נכנסים, מסמנים, ומקבלים ' + (+PA.checkPoints || 0) + ' נקודות.'; k = 'goal';
       } else if (i === last) {
         if (sl === 0) return;
         t = 'נעצור כאן עם התזכורות'; b = 'נראה שהן לא עוזרות כרגע. ' + (nx ? 'השיעור הבא, "' + nx.title + '", יחכה לך מתי שנוח לך.' : 'אפשר לחזור לתרגל מתי שנוח לך.'); k = 'last';
-      } else if (!nx) {
-        if (sl === 0) { t = 'סיימת את כל השיעורים'; b = 'תרגול של שתי דקות שומר על מה שלמדת.'; k = 'practice'; } else line();
-      } else if (live) {
+      } else if (st.alive) {
         if (sl === 0) {
-          t = streak === 1 ? 'אתמול התחלת רצף' : 'רצף של ' + streak + ' ימים';
-          b = 'שיעור אחד היום, והרצף עולה ל-' + (streak + 1) + '.' + nxNext; k = 'streak';
-        } else if (streak >= 2) {
-          k = cover ? 'late_off' : 'late';
-          t = cover ? 'יום חופש ישמור הלילה על הרצף' : 'הרצף של ' + streak + ' ימים נגמר בחצות';
-          b = cover ? 'רוצה לשמור אותו ליום עמוס? ' + what + ' עכשיו, והוא נשאר אצלך.' : 'עוד יש זמן. ' + what + ' שומר עליו.';
-        } else next();
-      } else if (i <= 1) { if (sl === 0) next(); else line(); }
-      else if (i === 2) { if (sl === 0 && nx.what) { t = 'חוזרים לשיעור הבא?'; b = nx.what; k = 'what'; } else line(); }
-      else if (i === 3) { if (sl === 0 && topic[0]) { t = nx.unit.title; b = topic[0]; k = 'topic'; } else line(); }
-      else if (i === 7) { if (sl === 0) { t = 'שבוע בלי שיעור'; b = 'השיעור הבא, "' + nx.title + '", לוקח ' + min + ' דקות. אפשר להמשיך מאיפה שעצרת.'; k = 'week'; } else line(); }
-      else if (i === 10 && sl === 1 && topic[1]) { t = nx.unit.title; b = topic[1]; k = 'topic'; }
-      else if (sl === 0) line(); else next();
+          if (st.missed) {
+            t = '🔥 הרצף של ' + streak + ' ימים עוד שמור';
+            b = (st.missed === 1 ? 'יום חופש כיסה את אתמול.' : 'ימי חופש כיסו את ההפסקה.') + ' ' + one + ' היום, והרצף עולה ל-' + (streak + 1) + '.'; k = 'streak_off';
+          } else {
+            t = streak === 1 ? '🔥 אתמול התחלת רצף' : '🔥 רצף של ' + streak + ' ימים';
+            b = one + ' היום, והרצף עולה ל-' + (streak + 1) + '.' + nxNext; k = 'streak';
+          }
+        } else if (DO.enabled && streak >= DO.minStreak && st.left > 0) {
+          t = '🔥 יום חופש ישמור הלילה על הרצף'; b = 'רוצה לשמור אותו ליום עמוס? ' + what + ' עכשיו, והוא נשאר אצלך.'; k = 'late_off';
+        } else {
+          t = streak === 1 ? '🔥 הרצף שהתחלת אתמול נגמר בחצות' : '🔥 הרצף של ' + streak + ' ימים נגמר בחצות';
+          b = 'עוד יש זמן. ' + what + ' שומר עליו.'; k = 'late';
+        }
+      } else if (st.lost >= (+R.minStreak || 7) && st.missed >= 1 && st.missed <= (+R.withinDays || 0)) {
+        if (sl === 0) { t = '🔥 אפשר עוד להציל את הרצף'; b = 'הרצף של ' + st.lost + ' ימים נשבר. ' + R.questions + ' שאלות, ' + R.toPass + ' נכונות לפחות, והוא חוזר.'; k = 'repair'; }
+        else if (st.missed === +R.withinDays) { t = '🔥 הזדמנות אחרונה להציל את הרצף'; b = 'הרצף של ' + st.lost + ' ימים חוזר אחרי ' + R.questions + ' שאלות. מחר כבר לא.'; k = 'repair'; }
+        else { line(); t = fire[0]; }
+      } else if (sl === 0 && st.lost >= 2 && !saidBroken && st.missed >= 1 && st.missed <= 2) {
+        saidBroken = true;
+        t = '🔥 הרצף של ' + st.lost + ' ימים נשבר'; b = 'מתחילים חדש היום? ' + what + ', וזה יום 1.'; k = 'restart';
+      } else if (!nx) {
+        if (sl === 0) { t = '🔥 מתחילים רצף היום?'; b = 'סיימת את כל השיעורים. תרגול של שתי דקות שומר על מה שלמדת.'; k = 'practice'; } else line();
+      } else if (sl === 1) {
+        if (i === 10 && topic[1]) { t = '🔥 רצף חדש מתחיל בשיעור אחד'; b = topic[1]; k = 'topic'; } else line();
+      } else if (i <= 1) { t = '🔥 מתחילים רצף היום?'; b = 'השיעור הבא שלך, ' + min + ' דקות: ' + nx.title; k = 'next'; }
+      else if (i === 2 && nx.what) { t = '🔥 יום 1 ברצף מחכה לך'; b = nx.what; k = 'what'; }
+      else if (i === 3 && topic[0]) { t = '🔥 רצף חדש מתחיל בשיעור אחד'; b = topic[0]; k = 'topic'; }
+      else if (i === 7) { t = '🔥 שבוע בלי רצף'; b = 'השיעור הבא, "' + nx.title + '", לוקח ' + min + ' דקות. אפשר להמשיך מאיפה שעצרת.'; k = 'week'; }
+      else line();
       if (!b) return;
       out.push({ id: it.id, kind: k, at: it.at, title: t || CFG.appName, body: b });
     });
