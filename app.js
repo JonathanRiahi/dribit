@@ -5900,7 +5900,7 @@
     track('tour_started', { screen: v, steps: steps.length, lessons_done: doneCount(), n: v === 'start' ? askCount('startTour') : undefined });
     requestAnimationFrame(function () { if (tour) { el.classList.add('on'); tourShow(); tourWatch(); } });
   }
-  // 0.61.2 (Shalev's screenshot, 15.12: the gold ring sat about 26px above the first lesson's circle). The ring is placed
+  // 0.61.2 (a user's screenshot, 15.12: the gold ring sat about 26px above the first lesson's circle). The ring is placed
   // once, in screen coordinates, and the page under it can still move: on a first open the fonts arrive after the first
   // paint, the unit's title wraps to a second line, and the whole path slides down while the ring stays. So while a tour
   // is on show, every frame checks where the lit element is now, and the ring and the bubble follow it at once.
