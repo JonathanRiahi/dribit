@@ -4127,7 +4127,10 @@
   // _checked / _again / _ended.
   var PA = CFG.practicalAction || { enabled: false };
   function paOn() { return !!(PA.enabled && okWord(PA.id) && Array.isArray(PA.amounts) && PA.amounts.length && Array.isArray(PA.goals) && PA.goals.length); }
-  function paGoal(id) { return (PA.goals || []).filter(function (g) { return g && g.id === id && g.label; })[0] || null; }
+  function paGoal(id) { return (PA.goals || []).concat(paZeroOn() ? PA.zeroGoals : []).filter(function (g) { return g && g.id === id && g.label; })[0] || null; }
+  // 0.62: "0 ₪" for people who don't buy small things at all (a user who saves, 15.12), with goals of its own
+  function paZeroOn() { return !!(PA.zero && Array.isArray(PA.zeroGoals) && PA.zeroGoals.length); }
+  function paGoalsFor(a) { return a === 0 && paZeroOn() ? PA.zeroGoals : PA.goals; }
   // Jonathan 3.12: not 30 days and not 22. The שק"ם is closed on Friday and Saturday and people are not on base every
   // day, so a week counts 4 days (Sunday to Wednesday), the same number as the release calculator. A year is 52 weeks.
   function paWeekDays() { return +PA.daysPerWeek > 0 ? +PA.daysPerWeek : 4; }
@@ -4158,7 +4161,7 @@
         (PA.lead ? '<p class="lead-line">' + esc(PA.lead) + '</p>' : '') +
         '<div class="pa-amounts">' + PA.amounts.map(function (a) {
           return '<button class="tile-btn" data-act="pa-amount" data-v="' + (+a) + '">' + shekels(+a) + '</button>';
-        }).join('') + '</div>' +
+        }).join('') + (paZeroOn() ? '<button class="tile-btn pa-zero" data-act="pa-amount" data-v="0">' + shekels(0) + '<span>' + esc(PA.zero.button || '') + '</span></button>' : '') + '</div>' +
         (PA.privacy ? '<p class="fine center">' + ICON.lock + esc(PA.privacy) + '</p>' : '') + '</article></div>';
     }
     if (s.pa.stage === 'remind') {
@@ -4175,7 +4178,21 @@
         '<button class="btn text" data-act="pa-remind-no">' + esc(PA.remindNo || 'לא צריך') + '</button>' +
         '</article></div>';
     }
-    var a = s.pa.amount, m = paMonth(a);
+    var a = s.pa.amount, m = paMonth(a), goals = paGoalsFor(a);
+    if (a === 0 && paZeroOn()) {
+      var Z = PA.zero, cmp = +Z.compare || 20;
+      return '<div class="pa-wrap gutter">' + top('להמשיך בלי יעד') +
+        '<div class="pa-result pa-saver"><span class="pa-eq">' + shekels(0) + ' ביום</span>' +
+          '<span class="pa-trophy">' + ICON.trophy + '</span>' +
+          '<b class="pa-big">' + esc(Z.title || 'הכסף נשאר אצלך') + '</b>' +
+          '<span class="pa-year">מי שמוציא ' + shekels(cmp) + ' ביום מגיע לכ-' + shekels(paMonth(cmp)) + ' בחודש וכ-' + shekels(paYear(cmp)) + ' בשנה. אצלך הם נשארים.</span>' +
+          '<span class="fine">לפי ' + paWeekDays() + ' ימים בשבוע</span></div>' +
+        (Z.note ? '<p class="pa-note">' + esc(Z.note) + '</p>' : '') +
+        '<h2 class="pa-goal-title">' + ICON.target + esc(Z.goalTitle || PA.goalTitle || 'מה היעד שלך למחר?') + '</h2>' +
+        '<div class="pa-goals">' + goals.map(function (g) {
+          return '<button class="pa-goal" data-act="pa-goal" data-v="' + esc(g.id) + '"><span><b>' + esc(g.label) + '</b><span>' + esc(g.note || '') + '</span></span>' + ICON.chevron + '</button>';
+        }).join('') + '</div></div>';
+    }
     return '<div class="pa-wrap gutter">' + top('להמשיך בלי יעד') +
       '<div class="pa-result"><span class="pa-eq">' + shekels(a) + ' ביום</span>' +
         '<b class="pa-big">כ-<bdi dir="ltr"><span data-pa-count="' + m + '">' + fmt(m) + '</span> ₪</bdi> בחודש</b>' +
@@ -4183,17 +4200,18 @@
         '<span class="fine">לפי ' + paWeekDays() + ' ימים בשבוע</span></div>' +
       (PA.resultNote ? '<p class="pa-note">' + esc(PA.resultNote) + '</p>' : '') +
       '<h2 class="pa-goal-title">' + ICON.target + esc(PA.goalTitle || 'מה היעד שלך למחר?') + '</h2>' +
-      '<div class="pa-goals">' + PA.goals.map(function (g) {
+      '<div class="pa-goals">' + goals.map(function (g) {
         var keep = paSaved(g, a), sub = keep >= a ? shekels(keep) + ' נשארים אצלך' : keep > 0 ? 'עד ' + shekels(a - keep) + ' ביום' : esc(g.note || 'בלי לשנות כלום, רק לשים לב');
         return '<button class="pa-goal" data-act="pa-goal" data-v="' + esc(g.id) + '"><span><b>' + esc(g.label) + '</b><span>' + sub + '</span></span>' + ICON.chevron + '</button>';
       }).join('') + '</div></div>';
   }
   function paAmount(v) {
     var s = session;
-    if (!s || !s.pa || s.pa.stage !== 'ask' || PA.amounts.map(Number).indexOf(v) < 0) return;
+    if (!s || !s.pa || s.pa.stage !== 'ask' || (PA.amounts.map(Number).indexOf(v) < 0 && !(v === 0 && paZeroOn()))) return;
     s.pa.amount = v; s.pa.stage = 'goal';
     if (S.pa) { S.pa.amount = v; save(); }
-    track('practical_action_answered', { action_id: PA.id, sec: paSec(s) }); // never the amount
+    // never the amount; 0.62: only whether it was the "0 ₪" button (says no more than the goal ids that follow it)
+    track('practical_action_answered', { action_id: PA.id, sec: paSec(s), zero: v === 0 });
     sfx.tap();
     viewIn = true; render(); window.scrollTo(0, 0);
     paCountUp();
@@ -4213,7 +4231,7 @@
   }
   function paPick(id) {
     var s = session, g = paGoal(id);
-    if (!s || !s.pa || s.pa.stage !== 'goal' || !g || !S.pa) return;
+    if (!s || !s.pa || s.pa.stage !== 'goal' || !g || !S.pa || paGoalsFor(s.pa.amount).indexOf(g) < 0) return;
     S.pa.goal = g.id; S.pa.goalDay = dayKey(); S.pa.checked = null; S.pa.n = 1;
     save();
     track('practical_action_completed', { action_id: PA.id, goal: g.id, sec: paSec(s), $set: { practical_goal: g.id } });
@@ -5832,7 +5850,7 @@
           text: 'כל כמה שלבים נפתח כלי שמחשב בשבילך. כאן רואים כמה נקודות חסרות עד הכלי הבא.' },
         first
           ? { sel: '.tool-list > :first-child', title: 'כלי פתוח', text: 'לוחצים, עונים על כמה שאלות, והכלי מחשב. הסכומים שלך נשארים רק בטלפון.' }
-          : { sel: '.tool-list > :first-child', title: 'כלי נעול', text: 'לוחצים כדי לראות מה הוא עושה ואיזה שיעור מקרב אליו.' }
+          : { sel: '.tool-rows > :first-child', title: 'כלי נעול', text: 'לוחצים כדי לראות מה הוא עושה ואיזה שיעור מקרב אליו.' }
       ];
     }
     if (id === 'profile') return [
@@ -7208,7 +7226,7 @@
     }
     if (id === 'pikadon_check') {
       var w = wishById(S.tools.check && S.tools.check.wish);
-      return w ? 'בדקת: ' + esc(w.label) + '. ' + (w.ok ? 'מותר מהיום ה-14 אחרי השחרור' : 'לא בחמש השנים הראשונות') : '';
+      return w ? 'בדקת: ' + esc(w.label) + ' · ' + (w.ok ? 'מותר' : 'לא ב-5 השנים הראשונות') : '';
     }
     if (id === 'time_machine' && S.tools.growth) { var g = growthState(); return 'בדקת: ' + money(g.amount) + ' ל-' + yearsText(g.years); }
     if (id === 'fees' && S.tools.fees) { var f = feesState(); return 'בדקת: פער של ' + pctText(f.gap) + ' ל-' + yearsText(f.years); }
@@ -7220,15 +7238,33 @@
     }
     return '';
   }
+  // 0.62 (a user call, 15.12: "בארגז כלים, זה נראה מבולגן וקשה לקרוא"): each open tool is its short name and one line,
+  // the question it answers, or the answer once it was used. The long teaser stays in the locked sheet and the label.
+  function toolQ(id) {
+    var civ = S.status === 'civ';
+    return { left_at_discharge: toolName(id), discharge: 'כמה מענק ופיקדון יהיו לך?', pikadon_check: 'על מה מותר להוציא את הפיקדון?',
+      time_machine: civ ? 'מה 10 שנים עושות לסכום שבצד?' : 'מה 10 שנים עושות למענק שלך?', fees: 'כמה עולה חצי אחוז דמי ניהול?',
+      my_plan: civ ? 'לכל שקל שבצד יש תפקיד' : 'לכל שקל מהצבא יש תפקיד' }[id] || '';
+  }
   function toolCard(t, from) {
-    var seen = toolSeen(t.id), nt = nextTool();
-    var chip = t.open ? (seen ? '<span class="chip ok">פתוח</span>' : '<span class="chip gold">חדש</span>') : '<span class="chip lvl">' + ICON.lock + 'שלב ' + t.level + '</span>';
-    var sub = t.open ? toolSummary(t.id) || esc(toolTeaser(t.id)) : esc(toolTeaser(t.id));
-    return '<button class="tool-card t-' + t.id + (t.open ? ' open' : ' locked' + (nt && nt.id === t.id ? ' next' : '')) + '" data-act="tool" data-id="' + t.id + '" data-from="' + from + '"' +
-      (t.open ? '' : ' aria-label="' + esc(toolName(t.id).replace(/\?$/, '')) + (TOOL_FEM[t.id] ? ', נעולה, נפתחת בשלב ' : ', נעול, נפתח בשלב ') + t.level + '. ' + esc(toolTeaser(t.id)) + '"') + '>' +
-      '<span class="tc-ic">' + toolIcon(t.id) + (t.open ? '' : '<i class="tc-lock">' + ICON.lock + '</i>') + '</span>' +
-      '<span class="tc-txt"><span class="tc-top"><b>' + esc(toolName(t.id)) + '</b>' + chip + '</span><span class="tc-sub">' + sub + '</span></span>' +
+    var seen = toolSeen(t.id), sum = toolSummary(t.id);
+    return '<button class="tool-card t-' + t.id + '" data-act="tool" data-id="' + t.id + '" data-from="' + from + '">' +
+      '<span class="tc-ic">' + toolIcon(t.id) + '</span>' +
+      '<span class="tc-txt"><span class="tc-top"><b>' + esc(toolShort(t.id)) + '</b>' + (seen ? '' : '<span class="chip gold">חדש</span>') + '</span>' +
+      '<span class="tc-sub' + (sum ? ' done' : '') + '">' + (sum ? ICON.check + '<span>' + sum + '</span>' : esc(toolQ(t.id))) + '</span></span>' +
       ICON.chevron + '</button>';
+  }
+  // a locked tool is one short row; the next one carries the points still missing and the bar
+  function toolRow(t, next, from) {
+    var label = esc(toolName(t.id).replace(/\?$/, '')) + (TOOL_FEM[t.id] ? ', נעולה, נפתחת בשלב ' : ', נעול, נפתח בשלב ') + t.level + '. ' + esc(toolTeaser(t.id));
+    var h = '<button class="tool-row t-' + t.id + (next ? ' tools-next' : '') + '" data-act="tool" data-id="' + t.id + '" data-from="' + from + '" aria-label="' + label + '">' +
+      '<span class="tr-ic">' + toolIcon(t.id) + '</span><span class="tr-txt"><b>' + esc(toolShort(t.id)) + '</b>';
+    if (next) {
+      var pts = toolPointsTo(t), r = levelInfo(S.xp), base = CFG.levels[r.i].min, goal = CFG.levels[t.level - 1].min;
+      h += '<span class="tr-sub">עוד ' + plural(pts, 'נקודה אחת', 'נקודות') + ' · ' + lessonsToGo(pts).replace(/\.$/, '') + '</span>' +
+        '<span class="bar gold"><i style="width:' + fillPct(goal > base ? (S.xp - base) / (goal - base) : 0) + '%"></i></span>';
+    }
+    return h + '</span><span class="tr-lvl">' + ICON.lock + 'שלב ' + t.level + '</span></button>';
   }
   function toolLadder(tl, from) {
     return '<ul class="tool-ladder">' + tl.map(function (t) {
@@ -7237,20 +7273,14 @@
     }).join('') + '</ul>';
   }
   function renderTools() {
-    var tl = toolList(), open = tl.filter(function (t) { return t.open; }), locked = tl.filter(function (t) { return !t.open; }), nt = locked[0];
-    var html = '<div class="page tools-page"><h1>הכלים שלך</h1><p class="sub">' + (locked.length ? 'כל כמה שלבים נפתח כלי חדש. ' : '') + 'בוחרים, והאפליקציה מחשבת.</p>';
-    if (nt) {
-      var pts = toolPointsTo(nt), r = levelInfo(S.xp), base = CFG.levels[r.i].min, goal = CFG.levels[nt.level - 1].min;
-      html += '<button class="tools-next" data-act="tool" data-id="' + nt.id + '" data-from="tools">' +
-        '<span class="rank-badge">' + toolIcon(nt.id) + '</span>' +
-        '<span class="rank-txt"><b>הכלי הבא: ' + esc(toolShort(nt.id)) + ' · עוד ' + plural(pts, 'נקודה אחת', 'נקודות') + '</b><span>' + lessonsToGo(pts) + '</span></span>' +
-        '<span class="bar gold"><i style="width:' + fillPct(goal > base ? (S.xp - base) / (goal - base) : 0) + '%"></i></span></button>';
-    }
-    html += '<div class="tool-list">' + open.concat(locked).map(function (t) { return toolCard(t, 'tools'); }).join('') + '</div>';
+    var tl = toolList(), open = tl.filter(function (t) { return t.open; }), locked = tl.filter(function (t) { return !t.open; });
+    var html = '<div class="page tools-page"><h1>הכלים שלך</h1><p class="sub">עונים על כמה שאלות, והאפליקציה מחשבת.</p>';
+    if (open.length) html += '<h2 class="tools-h">פתוחים לך</h2><div class="tool-list">' + open.map(function (t) { return toolCard(t, 'tools'); }).join('') + '</div>';
+    if (locked.length) html += '<h2 class="tools-h">נפתחים בהמשך</h2><div class="tool-rows">' + locked.map(function (t, i) { return toolRow(t, i === 0, 'tools'); }).join('') + '</div>';
     var nsk = nextSkin(), allSk = !nsk && skinList().length > 0; // 0.12: with every tool open, the next color is what points still bring
     if (!locked.length) html += '<p class="fine center">פתחת את כל הכלים' + (allSk ? ' והצבעים' : '') + '.' +
       (nsk ? ' הצבע הבא: ' + esc(skinName(nsk.id)) + ', בשלב ' + nsk.level + '.' : DO.enabled && !levelInfo(S.xp).last ? ' כל שלב נוסף עדיין נותן יום חופש לרצף.' : '') + '</p>';
-    html += '<p class="fine center">' + esc(CFG.disclaimer) + '. הסכומים שלך נשארים בטלפון.</p>';
+    html += '<p class="fine center">' + ICON.lock + 'הסכומים שלך נשארים בטלפון.</p>';
     if (CFG.about) html += '<p class="fine center about-link"><button class="legal-line" data-act="about" data-from="tools">' + ICON.user + esc(CFG.about.link) + '</button></p>';
     return html + '</div>';
   }
