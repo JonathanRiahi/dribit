@@ -5850,7 +5850,7 @@
           text: 'כל כמה שלבים נפתח כלי שמחשב בשבילך. כאן רואים כמה נקודות חסרות עד הכלי הבא.' },
         first
           ? { sel: '.tool-list > :first-child', title: 'כלי פתוח', text: 'לוחצים, עונים על כמה שאלות, והכלי מחשב. הסכומים שלך נשארים רק בטלפון.' }
-          : { sel: '.tool-rows > :first-child', title: 'כלי נעול', text: 'לוחצים כדי לראות מה הוא עושה ואיזה שיעור מקרב אליו.' }
+          : { sel: '.tool-list > :first-child', title: 'כלי נעול', text: 'לוחצים כדי לראות מה הוא עושה ואיזה שיעור מקרב אליו.' }
       ];
     }
     if (id === 'profile') return [
@@ -7238,33 +7238,45 @@
     }
     return '';
   }
-  // 0.62 (a user call, 15.12: "בארגז כלים, זה נראה מבולגן וקשה לקרוא"): each open tool is its short name and one line,
-  // the question it answers, or the answer once it was used. The long teaser stays in the locked sheet and the label.
+  // 0.62 (a user call, 15.12: "בארגז כלים, זה נראה מבולגן וקשה לקרוא"; Jonathan: "אולי אפילו זה יותר מדי פיצ'רים"):
+  // the tab is one grid of same-size tiles, open and locked together. A tile is an icon and a short name, and one more
+  // small thing at most: "חדש", the answer once the tool was used, "שלב N" when locked, or the bar on the next one.
+  // The long teaser stays in the locked sheet and in the label for screen readers.
   function toolQ(id) {
     var civ = S.status === 'civ';
     return { left_at_discharge: toolName(id), discharge: 'כמה מענק ופיקדון יהיו לך?', pikadon_check: 'על מה מותר להוציא את הפיקדון?',
       time_machine: civ ? 'מה 10 שנים עושות לסכום שבצד?' : 'מה 10 שנים עושות למענק שלך?', fees: 'כמה עולה חצי אחוז דמי ניהול?',
       my_plan: civ ? 'לכל שקל שבצד יש תפקיד' : 'לכל שקל מהצבא יש תפקיד' }[id] || '';
   }
-  function toolCard(t, from) {
-    var seen = toolSeen(t.id), sum = toolSummary(t.id);
-    return '<button class="tool-card t-' + t.id + '" data-act="tool" data-id="' + t.id + '" data-from="' + from + '">' +
-      '<span class="tc-ic">' + toolIcon(t.id) + '</span>' +
-      '<span class="tc-txt"><span class="tc-top"><b>' + esc(toolShort(t.id)) + '</b>' + (seen ? '' : '<span class="chip gold">חדש</span>') + '</span>' +
-      '<span class="tc-sub' + (sum ? ' done' : '') + '">' + (sum ? ICON.check + '<span>' + sum + '</span>' : esc(toolQ(t.id))) + '</span></span>' +
-      ICON.chevron + '</button>';
-  }
-  // a locked tool is one short row; the next one carries the points still missing and the bar
-  function toolRow(t, next, from) {
-    var label = esc(toolName(t.id).replace(/\?$/, '')) + (TOOL_FEM[t.id] ? ', נעולה, נפתחת בשלב ' : ', נעול, נפתח בשלב ') + t.level + '. ' + esc(toolTeaser(t.id));
-    var h = '<button class="tool-row t-' + t.id + (next ? ' tools-next' : '') + '" data-act="tool" data-id="' + t.id + '" data-from="' + from + '" aria-label="' + label + '">' +
-      '<span class="tr-ic">' + toolIcon(t.id) + '</span><span class="tr-txt"><b>' + esc(toolShort(t.id)) + '</b>';
-    if (next) {
-      var pts = toolPointsTo(t), r = levelInfo(S.xp), base = CFG.levels[r.i].min, goal = CFG.levels[t.level - 1].min;
-      h += '<span class="tr-sub">עוד ' + plural(pts, 'נקודה אחת', 'נקודות') + ' · ' + lessonsToGo(pts).replace(/\.$/, '') + '</span>' +
-        '<span class="bar gold"><i style="width:' + fillPct(goal > base ? (S.xp - base) / (goal - base) : 0) + '%"></i></span>';
+  // the answer on an open tile, as short as it gets ('' = not used yet)
+  function toolTileSub(id) {
+    if (id === 'left_at_discharge') { var lc = leftCalc(leftState()); return lc && lc.saving ? leftShek(lc.saving) + (leftSoldier() ? ' בשחרור' : ' בצד') : ''; }
+    if (id === 'discharge') { var e = calcEstimate(S.calc && calcState()); return e ? leftShek(e.pikadon + e.grant) + ' בשחרור' : ''; }
+    if (id === 'pikadon_check') { var w = wishById(S.tools.check && S.tools.check.wish); return w ? 'בדקת: ' + esc(w.label) : ''; }
+    if (id === 'my_plan') {
+      var c = planCalc(), st = planState();
+      if (!c || !c.complete) return '';
+      return st.savedAt && Date.now() - st.savedAt > planCfg().revisit * 864e5 ? '<b class="revisit">לבדוק שוב?</b>' : 'התוכנית מוכנה';
     }
-    return h + '</span><span class="tr-lvl">' + ICON.lock + 'שלב ' + t.level + '</span></button>';
+    return toolSummary(id) ? 'בדקת' : '';
+  }
+  function toolTile(t, next, from) {
+    var sub = '', cls = 'tool-tile t-' + t.id;
+    if (t.open) {
+      var ans = toolTileSub(t.id);
+      sub = ans ? '<span class="tt-ans">' + ICON.check + '<span>' + ans + '</span></span>' : !toolSeen(t.id) ? '<span class="chip gold">חדש</span>' : '';
+    } else if (next) {
+      var pts = toolPointsTo(t), r = levelInfo(S.xp), base = CFG.levels[r.i].min, goal = CFG.levels[t.level - 1].min;
+      cls += ' locked tools-next';
+      sub = '<span class="tt-pts">עוד ' + plural(pts, 'נקודה', 'נק׳') + '</span><span class="bar gold"><i style="width:' + fillPct(goal > base ? (S.xp - base) / (goal - base) : 0) + '%"></i></span>';
+    } else {
+      cls += ' locked';
+      sub = '<span class="tt-lvl">' + ICON.lock + 'שלב ' + t.level + '</span>';
+    }
+    var label = esc(toolShort(t.id)) + '. ' + (t.open ? esc(toolQ(t.id)) : (TOOL_FEM[t.id] ? 'נעולה, נפתחת בשלב ' : 'נעול, נפתח בשלב ') + t.level + '. ' + esc(toolTeaser(t.id)));
+    return '<button class="' + cls + '" data-act="tool" data-id="' + t.id + '" data-from="' + from + '" aria-label="' + label + '">' +
+      '<span class="tt-ic">' + toolIcon(t.id) + (t.open ? '' : '<i class="tc-lock">' + ICON.lock + '</i>') + '</span>' +
+      '<b class="tt-name">' + esc(toolShort(t.id)) + '</b>' + sub + '</button>';
   }
   function toolLadder(tl, from) {
     return '<ul class="tool-ladder">' + tl.map(function (t) {
@@ -7274,9 +7286,9 @@
   }
   function renderTools() {
     var tl = toolList(), open = tl.filter(function (t) { return t.open; }), locked = tl.filter(function (t) { return !t.open; });
-    var html = '<div class="page tools-page"><h1>הכלים שלך</h1><p class="sub">עונים על כמה שאלות, והאפליקציה מחשבת.</p>';
-    if (open.length) html += '<h2 class="tools-h">פתוחים לך</h2><div class="tool-list">' + open.map(function (t) { return toolCard(t, 'tools'); }).join('') + '</div>';
-    if (locked.length) html += '<h2 class="tools-h">נפתחים בהמשך</h2><div class="tool-rows">' + locked.map(function (t, i) { return toolRow(t, i === 0, 'tools'); }).join('') + '</div>';
+    var html = '<div class="page tools-page"><h1>הכלים שלך</h1><p class="sub">בוחרים כלי, והוא מחשב בשבילך.</p>';
+    html += '<div class="tool-list">' + open.map(function (t) { return toolTile(t, false, 'tools'); }).join('') +
+      locked.map(function (t, i) { return toolTile(t, i === 0, 'tools'); }).join('') + '</div>';
     var nsk = nextSkin(), allSk = !nsk && skinList().length > 0; // 0.12: with every tool open, the next color is what points still bring
     if (!locked.length) html += '<p class="fine center">פתחת את כל הכלים' + (allSk ? ' והצבעים' : '') + '.' +
       (nsk ? ' הצבע הבא: ' + esc(skinName(nsk.id)) + ', בשלב ' + nsk.level + '.' : DO.enabled && !levelInfo(S.xp).last ? ' כל שלב נוסף עדיין נותן יום חופש לרצף.' : '') + '</p>';
