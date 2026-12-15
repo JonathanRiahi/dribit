@@ -1722,6 +1722,8 @@ img { -webkit-user-drag: none; }
 #tour { position: fixed; inset: 0; z-index: 26; touch-action: none; opacity: 0; transition: opacity .25s ease; --tour-scrim: rgba(16, 24, 22, .68); }
 #tour.on { opacity: 1; }
 #tour.out { opacity: 0; transition-duration: .22s; }
+/* 0.61.2: the page moved under the ring (fonts arrived, a card opened): the ring and the bubble follow at once, with no glide */
+#tour.follow .tour-hole, #tour.follow .tour-tip { transition: none; }
 .tour-hole {
   position: fixed; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; border-radius: 20px;
   box-shadow: 0 0 0 200vmax var(--tour-scrim);

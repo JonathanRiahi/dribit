@@ -5898,7 +5898,24 @@
     el.addEventListener('touchmove', function (e) { e.preventDefault(); }, { passive: false });
     window.addEventListener('resize', tourResize);
     track('tour_started', { screen: v, steps: steps.length, lessons_done: doneCount(), n: v === 'start' ? askCount('startTour') : undefined });
-    requestAnimationFrame(function () { if (tour) { el.classList.add('on'); tourShow(); } });
+    requestAnimationFrame(function () { if (tour) { el.classList.add('on'); tourShow(); tourWatch(); } });
+  }
+  // 0.61.2 (a user's screenshot, 15.12: the gold ring sat about 26px above the first lesson's circle). The ring is placed
+  // once, in screen coordinates, and the page under it can still move: on a first open the fonts arrive after the first
+  // paint, the unit's title wraps to a second line, and the whole path slides down while the ring stays. So while a tour
+  // is on show, every frame checks where the lit element is now, and the ring and the bubble follow it at once.
+  function tourWatch() {
+    if (!tour) return;
+    var t = tourTarget(tour.steps[tour.i]), a = tour.at;
+    if (t && a) {
+      var r = t.getBoundingClientRect();
+      if (Math.abs(r.left - a.l) > 0.5 || Math.abs(r.top - a.t) > 0.5 || Math.abs(r.width - a.w) > 0.5 || Math.abs(r.height - a.h) > 0.5) {
+        tour.el.classList.add('follow');
+        tourPlace(true);
+        track('tour_moved', { screen: tour.id, step: tour.i + 1, dy: Math.round(r.top - a.t), dx: Math.round(r.left - a.l) });
+      }
+    }
+    tour.raf = requestAnimationFrame(tourWatch);
   }
   function tourTarget(st) {
     var t = root && root.querySelector(st.sel);
@@ -5919,6 +5936,7 @@
       '<h3>' + esc(st.title) + '</h3><p>' + esc(st.text) + '</p>' +
       '<button class="btn tt-next" data-tour="next">' + (last ? 'הבנתי' : 'הבא') + '</button>';
     tip.classList.remove('in');
+    tour.el.classList.remove('follow');
     tourPlace(false);
     void tip.offsetWidth;
     tip.classList.add('in');
@@ -5950,6 +5968,7 @@
         B = box(); r = B.r;
       }
     }
+    tour.at = { l: r.left, t: r.top, w: r.width, h: r.height };
     var pad = st.shape === 'circle' ? 10 : 6;
     var x = r.left - pad, y = r.top - pad, w = r.width + pad * 2, h = r.height + pad * 2;
     if (st.shape === 'circle') { var d = Math.max(w, h); x = r.left + r.width / 2 - d / 2; y = r.top + r.height / 2 - d / 2; w = h = d; }
@@ -6018,6 +6037,7 @@
     if (!tour) return;
     var t = tour;
     tour = null;
+    cancelAnimationFrame(t.raf);
     window.removeEventListener('resize', tourResize);
     track('tour_finished', { screen: t.id, how: how, step: t.i + 1, steps: t.steps.length, by: t.by, nudges: t.nudges });
     if (t.id === 'start' && (how === 'go' || how === 'skipped')) startTourMark();
