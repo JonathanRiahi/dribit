@@ -83,9 +83,14 @@ const USED = "event IN ('tool_used', 'tool_completed', 'calculator_used')";
 
   // 2. visits to the page, by week
   await section('2. ביקורים בעמוד הכלים לפי שבוע (כל האנשים מישראל, לא רק חדשים): אנשים, ביקורים, ומאיפה הגיעו',
-    ['week from', 'people', 'visits', 'from the nav bar', 'from the intro', 'from elsewhere'], `
-    SELECT toString(toStartOfWeek(toDate(${IL}), 0)) AS w, uniq(person_id), count(), countIf(${P('from')} = 'nav'), countIf(${P('from')} = 'intro'), countIf(${P('from')} NOT IN ('nav', 'intro'))
-    FROM events WHERE event = 'tools_viewed' AND ${FROM19} AND ${T} AND ${ILP} GROUP BY w ORDER BY w`);
+    ['week from (Sun)', 'people on the tools page', '% of people active that week', 'people active that week', 'visits', 'from the nav bar', 'from the intro', 'from elsewhere'], `
+    SELECT v.w, v.pp, round(100 * v.pp / greatest(a.ap, 1)), a.ap, v.n, v.nav, v.intro, v.other FROM (
+      SELECT toString(toStartOfWeek(toDate(${IL}), 0)) AS w, uniq(person_id) AS pp, count() AS n, countIf(${P('from')} = 'nav') AS nav, countIf(${P('from')} = 'intro') AS intro, countIf(${P('from')} NOT IN ('nav', 'intro')) AS other
+      FROM events WHERE event = 'tools_viewed' AND ${FROM19} AND ${T} AND ${ILP} GROUP BY w) v
+    LEFT JOIN (
+      SELECT toString(toStartOfWeek(toDate(${IL}), 0)) AS w, uniq(person_id) AS ap
+      FROM events WHERE ${OPEN} AND ${FROM19} AND ${T} AND ${ILP} GROUP BY w) a ON v.w = a.w
+    ORDER BY v.w`);
 
   // 3. how long people stay on the page (the $screen event after it carries the seconds)
   await section('3. כמה זמן נשארים בעמוד הכלים (לפי המסך הבא), ולאן הולכים משם',
@@ -101,13 +106,13 @@ const USED = "event IN ('tool_used', 'tool_completed', 'calculator_used')";
 
   // 4. per tool: from unlocked to used, returned and a lesson after it
   await section('4. כל כלי לחוד (אנשים מישראל מאז 19.11): נפתח להם, לחצו על נעול, פתחו, השתמשו, חזרו ביום אחר, עברו לשיעור, שיתפו או העתיקו',
-    ['tool', 'unlocked', 'tapped while locked', 'opened (people)', 'opens', 'first opens', 'used, got a result (people)', '% used of opened', 'came back on another day', 'lesson right after', 'shared or copied'], `
-    SELECT ${TID} AS tid, uniqIf(person_id, event = 'tool_unlocked'), uniqIf(person_id, event = 'tool_locked_tapped'), uniqIf(person_id, event = 'tool_opened'),
-      countIf(event = 'tool_opened'), countIf(event = 'tool_opened' AND ${P('first_open')} = 'true'), uniqIf(person_id, ${USED}),
-      round(100 * uniqIf(person_id, ${USED}) / greatest(uniqIf(person_id, event = 'tool_opened'), 1)),
+    ['tool', 'unlocked', 'tapped while locked', 'opened (people, incl. calculator from a lesson card)', 'opens', 'first opens', 'used, got a result (people)', '% used of opened', 'came back on another day', 'lesson right after', 'shared or copied'], `
+    SELECT ${TID} AS tid, uniqIf(person_id, event = 'tool_unlocked'), uniqIf(person_id, event = 'tool_locked_tapped'), uniqIf(person_id, event IN ('tool_opened', 'calculator_opened')),
+      countIf(event IN ('tool_opened', 'calculator_opened')), countIf(event = 'tool_opened' AND ${P('first_open')} = 'true'), uniqIf(person_id, ${USED}),
+      round(100 * uniqIf(person_id, ${USED}) / greatest(uniqIf(person_id, event IN ('tool_opened', 'calculator_opened')), 1)),
       uniqIf(person_id, event = 'tool_returned'), uniqIf(person_id, event = 'lesson_started_from_tool'),
       uniqIf(person_id, (event = 'share_completed' AND ${P('from')} = 'left_tool') OR (event = 'plan_copied' AND ${P('ok')} = 'true'))
-    FROM events WHERE (event IN ${TOOL_EV} OR event = 'calculator_used') AND ${FROM19} AND ${T} AND ${ILP}
+    FROM events WHERE (event IN ${TOOL_EV} OR event = 'calculator_opened') AND ${FROM19} AND ${T} AND ${ILP}
       AND (event != 'share_completed' OR ${P('from')} = 'left_tool')
     GROUP BY tid ORDER BY 4 DESC`);
 
@@ -146,5 +151,5 @@ const USED = "event IN ('tool_used', 'tool_completed', 'calculator_used')";
         ('amount_band', ${P('amount_band')}), ('years', ${P('years')}), ('verdict', ${P('verdict')}), ('service_type', ${P('service_type')}), ('source', ${P('source')})]) AS kv,
         kv.1 AS k, kv.2 AS v
       FROM events WHERE ${USED} AND ${FROM19} AND ${T} AND ${ILP}
-    ) WHERE v NOT IN ('', 'null') GROUP BY tid, k, v ORDER BY tid, k, 4 DESC`);
+    ) WHERE isNotNull(v) AND v NOT IN ('', 'null') GROUP BY tid, k, v ORDER BY tid, k, 4 DESC`);
 })().catch((e) => { console.error(String(e.message || e)); process.exit(1); });
