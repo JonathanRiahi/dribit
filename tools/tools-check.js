@@ -54,7 +54,7 @@ const USED = "event IN ('tool_used', 'tool_completed', 'calculator_used')";
 
   // every person from Israel: first open day (Israel time) and whether they finished lesson 1 on that day
   const PPL = `
-    SELECT person_id, d0, fin0 FROM (
+    SELECT person_id, d0, fl = d0 AS fin0 FROM (
       SELECT person_id, toDate(toTimeZone(minIf(timestamp, ${OPEN}), 'Asia/Jerusalem')) AS d0, argMinIf(${CTRY}, timestamp, ${OPEN}) AS c,
         minIf(toDate(${IL}), event = 'lesson_completed') AS fl
       FROM events WHERE (${OPEN} OR event = 'lesson_completed') AND ${SINCE} AND ${T} GROUP BY person_id HAVING countIf(${OPEN}) > 0
@@ -64,7 +64,7 @@ const USED = "event IN ('tool_used', 'tool_completed', 'calculator_used')";
 
   // 1. how many reach the tools page at all
   await section('1. מי מגיע לעמוד הכלים: חדשים מישראל מאז 19.11 (כמה מהם ראו את העמוד אי פעם, פתחו כלי, השתמשו בכלי)',
-    ['group', 'people', 'saw the tools page', '% saw', 'opened a tool (any way)', '% opened', 'used a tool (got a result)', '% used', 'opened a tool on 2+ days', 'went from a tool to a lesson'], `
+    ['group', 'people', 'saw the tools page', '% saw', 'opened a tool (any way)', '% opened', 'used a tool (got a result)', '% used', 'came back to a tool on another day', 'went from a tool to a lesson'], `
     SELECT g, count(), countIf(tv), round(100 * countIf(tv) / count()), countIf(op), round(100 * countIf(op) / count()), countIf(us), round(100 * countIf(us) / count()), countIf(rt), countIf(ls)
     FROM (
       SELECT p.person_id AS pid, p.fin0 AS fin0, coalesce(e.tv, 0) AS tv, coalesce(e.op, 0) AS op, coalesce(e.us, 0) AS us, coalesce(e.rt, 0) AS rt, coalesce(e.ls, 0) AS ls, coalesce(e.f1, 0) AS f1
