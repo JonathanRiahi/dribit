@@ -83,6 +83,10 @@ const CAPTURE_TIMEOUT_MS = 20000;
 const PUSH_TIMEOUT_MS = 30000;
 const VAPID_PRIVATE = (process.env.VAPID_PRIVATE_KEY || '').trim();
 
+// 0.61 (Jonathan, 13.12: the reminders lead with the streak, with a fire emoji): the daily line's title. It shows only on
+// days the phone planned nothing of its own (app.js webReminderPlan writes the person's streak lines for two weeks after
+// each open), so it says nothing that may be false: no streak number, no "broken".
+const TITLE = '🔥 הרצף שלך מחכה';
 // the same lines as config.reminders.messages (0.44), one per date so two days in a row never repeat
 const MESSAGES = [
   'שיעור אחד של 3 דקות, וזה כבר בכיס.',
@@ -232,7 +236,7 @@ async function main() {
   const which = Math.floor((Date.UTC(+t.date.slice(0, 4), +t.date.slice(5, 7) - 1, +t.date.slice(8, 10)) - Date.UTC(+t.date.slice(0, 4), 0, 1)) / 864e5) % MESSAGES.length;
   // a tag per day: a new day's reminder pops up even if yesterday's is still in the notification list (one tag for every
   // day made the new one quietly replace the old one, with no sound or banner)
-  const payload = JSON.stringify({ title: 'דריבית', body: MESSAGES[which], url: './?source=push', tag: 'daily-' + t.date });
+  const payload = JSON.stringify({ title: TITLE, body: MESSAGES[which], url: './?source=push', tag: 'daily-' + t.date });
   const events = [];
   const sentRecord = (s) => ({ event: 'reminder_sent', distinct_id: s.uid, properties: { weekday: t.weekday, message: which, push_service: host(s.endpoint), run: RUN } });
   // the same people again, a few hundred per event, once under each of the sender's own ids (a comma would break the

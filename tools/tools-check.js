@@ -1,0 +1,150 @@
+/* Tools check (16.12.2026, Jonathan: "how many come into the tools page and everything that tells us if it is relevant
+   and how good it is"). Measurement only: it reads events the app already sends (tools_viewed, tool_opened, tool_used,
+   tool_completed, calculator_used, tool_returned, tool_unlocked, tool_locked_tapped, lesson_started_from_tool,
+   share_completed from the discharge tool, plan_copied, $screen). Nothing in the app changes.
+   People = Israel (country of the first open), team left out (tools/team.js). Counts only, never an id (public log). */
+'use strict';
+
+const API_KEY = (process.env.POSTHOG_API_KEY || '').trim();
+const PH_API = (process.env.POSTHOG_API_HOST || 'https://eu.posthog.com').replace(/\/$/, '');
+let PROJECT = (process.env.POSTHOG_PROJECT_ID || '').trim();
+const { loadTeam } = require('./team');
+
+async function api(pathname, body) {
+  const r = await fetch(PH_API + pathname, {
+    method: body ? 'POST' : 'GET',
+    headers: { Authorization: `Bearer ${API_KEY}`, 'Content-Type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  if (!r.ok) throw new Error(`PostHog ${pathname} answered ${r.status}: ${(await r.text()).replace(/\s+/g, ' ').slice(0, 200)}`);
+  return r.json();
+}
+async function hogql(query) {
+  const j = await api(`/api/projects/${PROJECT}/query/`, { query: { kind: 'HogQLQuery', query }, refresh: 'force_blocking' });
+  return j.results || [];
+}
+const print = (title, head, rows) => {
+  console.log(`\n=== ${title} ===`);
+  console.log('  ' + head.join(' | '));
+  for (const r of rows) console.log('  ' + r.map((x) => (x === null || x === undefined || x === '' ? '-' : String(x))).join(' | '));
+};
+async function section(title, head, query) {
+  try { print(title, head, await hogql(query)); } catch (e) { console.log(`\n=== ${title} === FAILED: ${String(e.message || e).slice(0, 300)}`); }
+}
+
+const IL = "toTimeZone(timestamp, 'Asia/Jerusalem')";
+const CTRY = 'toString(properties.$geoip_country_code)';
+const OPEN = "event IN ('app_opened', 'day_started')";
+const SINCE = "timestamp >= toDateTime('2026-10-01 00:00:00')";
+const FROM19 = "timestamp >= toDateTime('2026-11-19 00:00:00', 'Asia/Jerusalem')";
+const P = (k) => `toString(properties.${k})`;
+// one tool id for every event of a tool (the discharge calculator sends calculator_*; the rest send tool_id)
+const TID = `if(event IN ('calculator_used', 'calculator_opened', 'calculator_official_clicked'), 'discharge', if(event = 'share_completed', 'left_at_discharge', if(event = 'plan_copied', 'my_plan', ${P('tool_id')})))`;
+const TOOL_EV = "('tool_unlocked', 'tool_locked_tapped', 'tool_opened', 'tool_used', 'tool_completed', 'calculator_used', 'tool_returned', 'lesson_started_from_tool', 'share_completed', 'plan_copied')";
+const USED = "event IN ('tool_used', 'tool_completed', 'calculator_used')";
+
+(async () => {
+  if (!API_KEY) throw new Error('POSTHOG_API_KEY is missing.');
+  if (!PROJECT) PROJECT = String(((await api('/api/projects/')).results || [])[0].id);
+  const now = await hogql(`SELECT toString(toTimeZone(now(), 'Asia/Jerusalem'))`);
+  console.log(`Tools check (Israel, team out). Now: ${now[0] && now[0][0]}`);
+  const team = await loadTeam(hogql);
+  const T = team.not();
+  console.log(team.line());
+
+  // every person from Israel: first open day (Israel time) and whether they finished lesson 1 on that day
+  const PPL = `
+    SELECT person_id, d0, fin0 FROM (
+      SELECT person_id, toDate(toTimeZone(minIf(timestamp, ${OPEN}), 'Asia/Jerusalem')) AS d0, argMinIf(${CTRY}, timestamp, ${OPEN}) AS c,
+        minIf(toDate(${IL}), event = 'lesson_completed') AS fl
+      FROM events WHERE (${OPEN} OR event = 'lesson_completed') AND ${SINCE} AND ${T} GROUP BY person_id HAVING countIf(${OPEN}) > 0
+    ) WHERE c = 'IL'`;
+  const ILP = `person_id IN (SELECT person_id FROM (${PPL}))`;
+  const NEWP = `person_id IN (SELECT person_id FROM (${PPL}) WHERE d0 >= toDate('2026-11-19'))`;
+
+  // 1. how many reach the tools page at all
+  await section('1. מי מגיע לעמוד הכלים: חדשים מישראל מאז 19.11 (כמה מהם ראו את העמוד אי פעם, פתחו כלי, השתמשו בכלי)',
+    ['group', 'people', 'saw the tools page', '% saw', 'opened a tool (any way)', '% opened', 'used a tool (got a result)', '% used', 'opened a tool on 2+ days', 'went from a tool to a lesson'], `
+    SELECT g, count(), countIf(tv), round(100 * countIf(tv) / count()), countIf(op), round(100 * countIf(op) / count()), countIf(us), round(100 * countIf(us) / count()), countIf(rt), countIf(ls)
+    FROM (
+      SELECT p.person_id AS pid, p.fin0 AS fin0, coalesce(e.tv, 0) AS tv, coalesce(e.op, 0) AS op, coalesce(e.us, 0) AS us, coalesce(e.rt, 0) AS rt, coalesce(e.ls, 0) AS ls, coalesce(e.f1, 0) AS f1
+      FROM (SELECT person_id, d0, fl IS NOT NULL AND fl = d0 AS fin0 FROM (
+        SELECT person_id, toDate(toTimeZone(minIf(timestamp, ${OPEN}), 'Asia/Jerusalem')) AS d0, argMinIf(${CTRY}, timestamp, ${OPEN}) AS c,
+          minIf(toDate(${IL}), event = 'lesson_completed') AS fl
+        FROM events WHERE (${OPEN} OR event = 'lesson_completed') AND ${SINCE} AND ${T} GROUP BY person_id HAVING countIf(${OPEN}) > 0
+      ) WHERE c = 'IL' AND d0 >= toDate('2026-11-19')) p
+      LEFT JOIN (
+        SELECT person_id, countIf(event = 'tools_viewed') > 0 AS tv, countIf(event = 'tool_opened' OR event = 'calculator_opened') > 0 AS op, countIf(${USED}) > 0 AS us,
+          countIf(event = 'tool_returned') > 0 AS rt, countIf(event = 'lesson_started_from_tool') > 0 AS ls, countIf(event = 'lesson_completed') > 0 AS f1
+        FROM events WHERE ${FROM19} AND ${T} GROUP BY person_id
+      ) e ON p.person_id = e.person_id
+    ) ARRAY JOIN arrayFilter(x -> x != '', ['1 all new', if(f1, '2 finished a lesson', ''), if(NOT f1, '3 never finished a lesson', '')]) AS g
+    GROUP BY g ORDER BY g`);
+
+  // 2. visits to the page, by week
+  await section('2. ביקורים בעמוד הכלים לפי שבוע (כל האנשים מישראל, לא רק חדשים): אנשים, ביקורים, ומאיפה הגיעו',
+    ['week from', 'people', 'visits', 'from the nav bar', 'from the intro', 'from elsewhere'], `
+    SELECT toString(toStartOfWeek(toDate(${IL}), 0)) AS w, uniq(person_id), count(), countIf(${P('from')} = 'nav'), countIf(${P('from')} = 'intro'), countIf(${P('from')} NOT IN ('nav', 'intro'))
+    FROM events WHERE event = 'tools_viewed' AND ${FROM19} AND ${T} AND ${ILP} GROUP BY w ORDER BY w`);
+
+  // 3. how long people stay on the page (the $screen event after it carries the seconds)
+  await section('3. כמה זמן נשארים בעמוד הכלים (לפי המסך הבא), ולאן הולכים משם',
+    ['next screen', 'times', 'people', 'median seconds on the tools page', 'left within 5 s'], `
+    SELECT ${P('$screen_name')}, count(), uniq(person_id), round(median(toFloat(properties.prev_sec))), countIf(toFloat(properties.prev_sec) < 5)
+    FROM events WHERE event = '$screen' AND ${P('prev_screen')} = 'tools' AND ${FROM19} AND ${T} AND ${ILP}
+    GROUP BY 1 ORDER BY 2 DESC LIMIT 12`);
+  await section('3ב. כל הביקורים בעמוד הכלים ביחד',
+    ['visits', 'people', 'median seconds', 'p75 seconds', 'left within 5 s', '% left within 5 s'], `
+    SELECT count(), uniq(person_id), round(median(toFloat(properties.prev_sec))), round(quantile(0.75)(toFloat(properties.prev_sec))),
+      countIf(toFloat(properties.prev_sec) < 5), round(100 * countIf(toFloat(properties.prev_sec) < 5) / count())
+    FROM events WHERE event = '$screen' AND ${P('prev_screen')} = 'tools' AND ${FROM19} AND ${T} AND ${ILP}`);
+
+  // 4. per tool: from unlocked to used, returned and a lesson after it
+  await section('4. כל כלי לחוד (אנשים מישראל מאז 19.11): נפתח להם, לחצו על נעול, פתחו, השתמשו, חזרו ביום אחר, עברו לשיעור, שיתפו או העתיקו',
+    ['tool', 'unlocked', 'tapped while locked', 'opened (people)', 'opens', 'first opens', 'used, got a result (people)', '% used of opened', 'came back on another day', 'lesson right after', 'shared or copied'], `
+    SELECT ${TID} AS tid, uniqIf(person_id, event = 'tool_unlocked'), uniqIf(person_id, event = 'tool_locked_tapped'), uniqIf(person_id, event = 'tool_opened'),
+      countIf(event = 'tool_opened'), countIf(event = 'tool_opened' AND ${P('first_open')} = 'true'), uniqIf(person_id, ${USED}),
+      round(100 * uniqIf(person_id, ${USED}) / greatest(uniqIf(person_id, event = 'tool_opened'), 1)),
+      uniqIf(person_id, event = 'tool_returned'), uniqIf(person_id, event = 'lesson_started_from_tool'),
+      uniqIf(person_id, (event = 'share_completed' AND ${P('from')} = 'left_tool') OR (event = 'plan_copied' AND ${P('ok')} = 'true'))
+    FROM events WHERE (event IN ${TOOL_EV} OR event = 'calculator_used') AND ${FROM19} AND ${T} AND ${ILP}
+      AND (event != 'share_completed' OR ${P('from')} = 'left_tool')
+    GROUP BY tid ORDER BY 4 DESC`);
+
+  // 5. where each tool is opened from (the tools page, a lesson card, the profile...)
+  await section('5. מאיפה פותחים כל כלי (tool_opened.from)',
+    ['tool', 'from', 'opens', 'people'], `
+    SELECT ${P('tool_id')}, ${P('from')}, count(), uniq(person_id)
+    FROM events WHERE event = 'tool_opened' AND ${FROM19} AND ${T} AND ${ILP} GROUP BY 1, 2 ORDER BY 1, 3 DESC`);
+
+  // 6. per day, last 14 days
+  await section('6. לפי יום, 14 ימים אחרונים (ישראל): אנשים בעמוד הכלים, פתיחות כלי, שימושים, חזרה לכלי',
+    ['day', 'people on the tools page', 'page visits', 'people who opened a tool', 'tool opens', 'people who used a tool', 'came back to a tool'], `
+    SELECT toString(toDate(${IL})) AS d, uniqIf(person_id, event = 'tools_viewed'), countIf(event = 'tools_viewed'), uniqIf(person_id, event = 'tool_opened'),
+      countIf(event = 'tool_opened'), uniqIf(person_id, ${USED}), uniqIf(person_id, event = 'tool_returned')
+    FROM events WHERE event IN ('tools_viewed', 'tool_opened', 'tool_used', 'tool_completed', 'calculator_used', 'tool_returned')
+      AND timestamp >= now() - INTERVAL 14 DAY AND ${T} AND ${ILP} GROUP BY d ORDER BY d`);
+
+  // 7. do tools go with coming back? Only people who finished a lesson on day 0, so the tool is not just a sign of a keen person
+  //    who would come back anyway (it still is partly: read it as a hint, not as proof)
+  await section('7. האם כלים הולכים יחד עם חזרה? חדשים מישראל מאז 19.11 שסיימו שיעור ביום הראשון, לפי האם פתחו כלי באותו יום. (רמז, לא הוכחה: מי שפותח כלי הוא גם מי שממילא מתעניין יותר)',
+    ['opened a tool on day 0', 'people', 'D1 eligible', 'came back on day 1', 'D1 %', 'week-1 eligible', 'back on days 1-7', 'week-1 %'], `
+    SELECT t0, count(), countIf(e1), countIf(e1 AND b1), round(100 * countIf(e1 AND b1) / greatest(countIf(e1), 1)), countIf(e7), countIf(e7 AND b7), round(100 * countIf(e7 AND b7) / greatest(countIf(e7), 1))
+    FROM (
+      SELECT p.person_id, p.d0 AS d0, has(o.ds, p.d0) AS t0d, if(has(o.ds, p.d0), 'yes', 'no') AS t0,
+        p.d0 + 1 < today() AS e1, has(a.ds, p.d0 + 1) AS b1, p.d0 + 8 <= today() AS e7, arrayExists(x -> x > p.d0 AND x <= p.d0 + 7, a.ds) AS b7
+      FROM (SELECT person_id, d0 FROM (${PPL}) WHERE d0 >= toDate('2026-11-19') AND fin0) p
+      LEFT JOIN (SELECT person_id, groupUniqArray(toDate(${IL})) AS ds FROM events WHERE (event = 'tool_opened' OR event = 'calculator_opened') AND ${FROM19} AND ${T} GROUP BY person_id) o ON p.person_id = o.person_id
+      LEFT JOIN (SELECT person_id, groupUniqArray(toDate(${IL})) AS ds FROM events WHERE ${OPEN} AND ${FROM19} AND ${T} GROUP BY person_id) a ON p.person_id = a.person_id
+    ) GROUP BY t0 ORDER BY t0 DESC`);
+
+  // 8. what people chose inside the tools (ranges only)
+  await section('8. מה בחרו בתוך הכלים (טווחים בלבד, בלי סכומים)',
+    ['tool', 'choice', 'value', 'times', 'people'], `
+    SELECT tid, k, v, count(), uniq(person_id) FROM (
+      SELECT person_id, ${TID} AS tid, arrayJoin([('months_band', ${P('months_band')}), ('daily_band', ${P('daily_band')}), ('goal_set', ${P('goal_set')}),
+        ('amount_band', ${P('amount_band')}), ('years', ${P('years')}), ('verdict', ${P('verdict')}), ('service_type', ${P('service_type')}), ('source', ${P('source')})]) AS kv,
+        kv.1 AS k, kv.2 AS v
+      FROM events WHERE ${USED} AND ${FROM19} AND ${T} AND ${ILP}
+    ) WHERE v NOT IN ('', 'null') GROUP BY tid, k, v ORDER BY tid, k, 4 DESC`);
+})().catch((e) => { console.error(String(e.message || e)); process.exit(1); });

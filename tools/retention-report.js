@@ -3,13 +3,13 @@
    invite link, or anything else (the direct app link, mostly friends). Reads PostHog with HogQL, like landing-report.js.
    Prints only counts: never a phone, email, name or person id (the Actions log of this repository is public).
 
-   Definitions (Israel time):
-     new person  = the first day the app sent anything from this person is on or after SINCE
-     day 0       = that first day
-     D1          = used the app on day 0 + 1          D7  = used the app on day 0 + 7
-     week 1      = used the app on any day 1..7       (with few people, this one moves first)
-     "used"      = any event the app itself sends (app_opened, lesson_*, ...). Reminders sent by the server don't count.
-   A person counts toward D1 only once day 1 is over, and toward D7 only once day 7 is over.
+   Definitions (Israel time). Since 2.12.2026 they come from tools/retention-def.js, the one definition every report
+   shares (before, "used" here was any event the app sent, and tools/users-check.js counted opens only):
+     new person  = the first open (app_opened or day_started) is on or after SINCE
+     day 0       = the day of that first open
+     D1          = opened the app on day 0 + 1          D7  = opened the app on day 0 + 7, that day exactly
+     week 1      = opened the app on any day 1..7       (with few people, this one moves first)
+   A person counts toward D1 only once day 1 is over, and toward D7 and week 1 only once day 7 is over.
 
    Optional: CREATE_DASHBOARD=1 also creates (or refreshes) the PostHog dashboard "דריבית: מי חוזר" with Retention
    insights. That needs a personal API key with insight:write and dashboard:write; with read-only keys it prints how to
@@ -26,6 +26,7 @@ const SINCE = /^\d{4}-\d{2}-\d{2}$/.test(process.env.SINCE || '') ? process.env.
 const CREATE = /^(1|true|yes)$/i.test(process.env.CREATE_DASHBOARD || '');
 let PROJECT = (process.env.POSTHOG_PROJECT_ID || '').trim();
 const { loadTeam } = require('./team');
+const R = require('./retention-def');
 
 async function api(pathname, body, method) {
   const r = await fetch(PH_API + pathname, {
@@ -54,8 +55,8 @@ const COHORT = `multiIf(startsWith(ref0, 'lp_'), 'dribit.app', ref0 = 'share', '
 // one row per person: first day, every day they used the app, first lesson day, and the ref of their first open
 let PER_PERSON = `
   SELECT person_id,
-    min(d) AS d0,
-    groupUniqArray(d) AS days,
+    minIf(d, ${R.OPEN}) AS d0,
+    groupUniqArrayIf(d, ${R.OPEN}) AS days,
     minIf(d, event = 'lesson_completed') AS first_lesson,
     coalesce(argMinIf(ref, timestamp, event = 'app_opened' AND ref != ''), '') AS ref_open,
     any(pref) AS ref_person
@@ -63,7 +64,7 @@ let PER_PERSON = `
     SELECT person_id, event, timestamp, ${DAY} AS d, coalesce(toString(properties.ref), '') AS ref,
       coalesce(toString(person.properties.first_ref), '') AS pref
     FROM events WHERE ${APP_EVENT} AND __T__)
-  GROUP BY person_id`;
+  GROUP BY person_id HAVING countIf(${R.OPEN}) > 0`;
 
 const pct = (n, of) => (of ? `${Math.round((100 * n) / of)}%` : '-');
 
@@ -79,17 +80,19 @@ const pct = (n, of) => (of ? `${Math.round((100 * n) / of)}%` : '-');
   const team = await loadTeam(hogql);
   PER_PERSON = PER_PERSON.replace('__T__', team.not());
   console.log(team.line());
+  for (const l of R.LINES) console.log(l);
   console.log('Test phones that were never marked still count. The friends pilot (paid week from 16.10) is before the default date.');
 
   const base = `
     SELECT person_id, d0, days, first_lesson, if(ref_person != '' AND ref_person != 'none', ref_person, ref_open) AS ref0
     FROM (${PER_PERSON}) WHERE d0 >= toDate('${SINCE}')`;
+  const TD = `toDate('${today}')`;
   const sums = `
     count() AS people,
     countIf(first_lesson = d0) AS lesson_day0,
-    countIf(d0 + 1 < toDate('${today}')) AS can_d1, countIf(d0 + 1 < toDate('${today}') AND has(days, d0 + 1)) AS d1,
-    countIf(d0 + 7 < toDate('${today}')) AS can_d7, countIf(d0 + 7 < toDate('${today}') AND has(days, d0 + 7)) AS d7,
-    countIf(d0 + 7 < toDate('${today}') AND arrayExists(x -> x >= d0 + 1 AND x <= d0 + 7, days)) AS w1,
+    countIf(${R.can1('d0', TD)}) AS can_d1, countIf(${R.d1('d0', 'days', TD)}) AS d1,
+    countIf(${R.can7('d0', TD)}) AS can_d7, countIf(${R.d7('d0', 'days', TD)}) AS d7,
+    countIf(${R.w1('d0', 'days', TD)}) AS w1,
     countIf(arrayExists(x -> x > d0, days)) AS ever_back`;
 
   const show = (label, r) => {
