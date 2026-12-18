@@ -116,9 +116,9 @@ const V53 = (v) => `match(${v}, '^(0\\\\.(5[3-9]|[6-9][0-9])|[1-9])')`;
 
   // yesterday and today, one row per group: new (first open that day) vs returning (first open earlier)
   for (const [label, off] of [['אתמול', 1], ['היום עד עכשיו', 0]]) {
-    print(`${label} (ישראל): חדשים מול חוזרים`, ['group', 'people', 'IL', 'iPhone app', 'android web', 'started a lesson that day', 'finished a lesson that day'], await hogql(`
+    print(`${label} (ישראל): חדשים מול חוזרים`, ['group', 'people', 'IL', 'iPhone app', 'android web', 'started a lesson that day', 'finished a lesson that day', 'iPhone app finished a lesson that day'], await hogql(`
       SELECT if(toDate(toTimeZone(p.t0, 'Asia/Jerusalem')) = y.d, 'new', 'returning') AS g, count(), countIf(a.c = 'IL'), countIf(a.ia), countIf(a.aw AND NOT a.ia),
-        countIf(a.st), countIf(a.fin)
+        countIf(a.st), countIf(a.fin), countIf(a.ia AND a.fin)
       FROM (
         SELECT person_id, argMin(${CTRY}, timestamp) AS c, max(${IOS_APP}) AS ia, max(${ANDROID_WEB}) AS aw,
           countIf(event = 'lesson_started') > 0 AS st, countIf(event = 'lesson_completed') > 0 AS fin
@@ -181,8 +181,10 @@ const V53 = (v) => `match(${v}, '^(0\\\\.(5[3-9]|[6-9][0-9])|[1-9])')`;
     SELECT src, count(), countIf(st), countIf(fin), countIf(fin0), countIf(nfin >= 3), ${R.cols()}
     FROM (${COH}) WHERE c = 'IL' GROUP BY src ORDER BY count() DESC`);
 
-  print('מאז 19.11: חדשים מישראל לפי יום ראשון (כמה התחילו, סיימו, חזרו למחרת)', ['first day', 'new IL', 'iPhone app', 'started', 'finished 1+', 'came back next day', 'active 2+ days'], await hogql(`
-    SELECT d0, count(), countIf(ia), countIf(st), countIf(fin), countIf(has(ds, addDays(d0, 1))), countIf(length(ds) >= 2)
+  print('מאז 19.11: חדשים מישראל לפי יום ראשון (כמה התחילו, סיימו, חזרו למחרת)', ['first day', 'new IL', 'iPhone app', 'started', 'finished 1+', 'came back next day', 'active 2+ days',
+      'iPhone started', 'iPhone finished 1+', 'iPhone came back next day'], await hogql(`
+    SELECT d0, count(), countIf(ia), countIf(st), countIf(fin), countIf(has(ds, addDays(d0, 1))), countIf(length(ds) >= 2),
+      countIf(ia AND st), countIf(ia AND fin), countIf(ia AND has(ds, addDays(d0, 1)))
     FROM (${COH}) WHERE c = 'IL' GROUP BY d0 ORDER BY d0`));
 
   // ---------- 0.50: the new events ----------
