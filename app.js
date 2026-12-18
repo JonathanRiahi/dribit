@@ -8017,8 +8017,13 @@
   }
 
   // ----- the time machine (level 3; civ level 2) -----
-  // the lump sum grows once a year, monthly deposits at the end of each month: the convention of the lessons
-  function fv(A, m, r, y) { return A * Math.pow(1 + r, y) + (r > 0 ? m * (Math.pow(1 + r / 12, 12 * y) - 1) / (r / 12) : 12 * y * m); }
+  // r is the real yearly rate: the monthly rate is its 12th root, so 12 months give exactly r (not r / 12,
+  // which would add up to more). Deposits at the end of each month. The lessons use the same convention.
+  function fv(A, m, r, y) {
+    if (!(r > 0)) return A + 12 * y * m;
+    var g = Math.pow(1 + r, y), rm = Math.pow(1 + r, 1 / 12) - 1;
+    return A * g + m * (g - 1) / rm;
+  }
   function roundShow(v) { return v < 100000 ? Math.round(v / 100) * 100 : Math.round(v / 1000) * 1000; }
   // what the 0% total would buy then, in today's prices, if prices rise by infl each year
   function realValue(A, m, y, infl) { return (A + 12 * y * m) / Math.pow(1 + infl, y); }
