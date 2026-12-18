@@ -201,6 +201,8 @@
       lessons: {},       // lessonId -> { done, best, plays, fastest, skipped (0.42: opened by a skip test), day (0.53: the day it was first finished) }
       missions: {},      // lessonId -> { steps: [bool], done: bool }
       mistakes: {},      // questionId -> times answered wrong (goes down when answered right)
+      asked: {},         // 0.64: questionId -> the review round it last came back in (askedN counts the rounds). Stays on this device.
+      askedN: 0,
       answered: 0, correct: 0,
       inProgress: null,  // the unfinished lesson, so the app reopens on the same screen
       ratings: {}, intent: {}, amount: {}, installHidden: false,
@@ -364,6 +366,8 @@
       return isRec(m) ? { steps: Array.isArray(m.steps) ? m.steps.slice(0, 20).map(function (x) { return x === true; }) : [], done: m.done === true } : null;
     });
     s.mistakes = cleanMap(s.mistakes, function (v) { return Math.floor(num0(v)); });
+    s.asked = cleanMap(s.asked, function (v) { var n = Math.floor(num0(v)); return n > 0 ? n : null; });
+    s.askedN = Math.floor(num0(s.askedN));
     ['ratings', 'intent', 'amount'].forEach(function (k) { s[k] = cleanMap(s[k], function (v) { return okWord(v) ? v : null; }); });
     s.tools = cleanTools(s.tools);
     s.skins = cleanSkins(s.skins);
@@ -885,9 +889,79 @@
     }
     return null;
   }
+  // ---------- 0.64: the review bank (data/review.json) ----------
+  // A friend of Jonathan's who did every review round (18.12): "השאלות חוזרות על עצמן וקצת קלות מדי". A review used to be
+  // the lesson's own questions again, word for word, picked with no memory of the round before. Now:
+  // - questions: lesson id -> questions that come back ONLY in review rounds (practice, the review question that closes
+  //   a lesson, the streak rescue, a skip test), never inside the lesson: the same idea in a new story with new numbers,
+  //   one step harder. They earn review points and count as mistakes like any other question.
+  // - skip: lesson questions that are too easy to come back (they stay in their lesson).
+  // - topics: questions that ask about the same idea ("קודם קרן חירום" was asked in nine lessons): one per round.
+  // The file is optional: without it (or with a broken one) reviews work as before, from the lessons' questions.
+  var RB = { questions: Object.create(null), skip: Object.create(null), topic: Object.create(null) };
+  function reviewInit(raw) {
+    RB = { questions: Object.create(null), skip: Object.create(null), topic: Object.create(null) };
+    if (!isRec(raw)) return;
+    (Array.isArray(raw.skip) ? raw.skip : []).forEach(function (id) { if (typeof id === 'string') RB.skip[id] = true; });
+    if (isRec(raw.topics)) Object.keys(raw.topics).forEach(function (t) {
+      (Array.isArray(raw.topics[t]) ? raw.topics[t] : []).forEach(function (id) { if (typeof id === 'string') RB.topic[id] = t; });
+    });
+    if (isRec(raw.questions)) Object.keys(raw.questions).forEach(function (lid) {
+      RB.questions[lid] = (Array.isArray(raw.questions[lid]) ? raw.questions[lid] : []).filter(function (q) {
+        return isRec(q) && typeof q.id === 'string' && typeof q.prompt === 'string' && (q.type === 'multipleChoice' || q.type === 'trueFalse') &&
+          Array.isArray(q.options) && q.options.length >= 2 && q.options.every(function (o) { return typeof o === 'string'; }) &&
+          q.correctIndex === Math.floor(q.correctIndex) && q.correctIndex >= 0 && q.correctIndex < q.options.length &&
+          (!q.audience || Array.isArray(q.audience)) && (!q.feedback || Array.isArray(q.feedback));
+      });
+    });
+  }
+  // what can come back from a lesson: its own questions (not a match, a guess or a too-easy one) and its bank questions
+  function reviewPool(l) { return l.vQuestions.filter(reviewable).filter(function (q) { return !RB.skip[q.id]; }).concat(l.rQuestions || []); }
+  // Picks n questions for a review round. First the open mistakes (in a round of several, at most `mistakes` of them,
+  // so a round is never only the same mistakes again: "תיקון טעויות" is the place for all of them), then bank questions
+  // that never came back, then lesson questions that never came back, then whatever came back longest ago. What came
+  // back in the last two rounds waits for the end of the line. In one round: one question per topic (and not a topic of
+  // the round before), at most `perLesson`
+  // from one lesson and at most `tf` true/false ones (a coin toss). When the pool is too small the limits are dropped.
+  function pickReview(pool, n, opt) {
+    opt = opt || {};
+    var A = S.asked || (S.asked = {}), N = S.askedN || 0;
+    var fresh = function (q) { return A[q.id] > 0 && N - A[q.id] < 2; };
+    var rank = function (q) { return fresh(q) ? 9 : S.mistakes[q.id] > 0 ? 0 : !A[q.id] ? (q.bank ? 1 : 2) : 3; };
+    var list = shuffle(pool.slice()).sort(function (a, b) {
+      var ra = rank(a), rb = rank(b);
+      if (ra !== rb) return ra - rb;
+      if (ra === 0) return (S.mistakes[b.id] || 0) - (S.mistakes[a.id] || 0);
+      return (A[a.id] || 0) - (A[b.id] || 0);
+    });
+    var lessons = {}; pool.forEach(function (q) { lessons[q.lessonId] = 1; });
+    var perLesson = Math.max(1, Math.ceil(n / Math.max(1, Object.keys(lessons).length)));
+    var maxMistakes = opt.mistakes != null ? opt.mistakes : n, maxTf = opt.tf != null ? opt.tf : n;
+    var out = [], byLesson = {}, topics = {}, prev = {}, tf = 0, mis = 0;
+    // a topic that was in the last round sits this one out (an open mistake still comes back)
+    if (N) Object.keys(A).forEach(function (id) { if (A[id] === N && RB.topic[id]) prev[RB.topic[id]] = 1; });
+    list.forEach(function (q) {
+      if (out.length >= n) return;
+      var t = RB.topic[q.id], isTf = q.type === 'trueFalse', open = S.mistakes[q.id] > 0 && !fresh(q);
+      if ((t && (topics[t] || (prev[t] && !open))) || (byLesson[q.lessonId] || 0) >= perLesson || (isTf && tf >= maxTf) || (open && mis >= maxMistakes)) return;
+      out.push(q); byLesson[q.lessonId] = (byLesson[q.lessonId] || 0) + 1;
+      if (t) topics[t] = 1; if (isTf) tf++; if (open) mis++;
+    });
+    list.forEach(function (q) { if (out.length < n && out.indexOf(q) < 0) out.push(q); });
+    return out;
+  }
+  // the questions of a round that was really started: remembered, so the next round brings others
+  function reviewAsked(qs) {
+    if (!qs.length) return;
+    var A = S.asked || (S.asked = {});
+    S.askedN = (S.askedN || 0) + 1;
+    qs.forEach(function (q) { A[q.id] = S.askedN; });
+    save();
+  }
   function indexContent() {
     UNITS = []; LESSONS = []; BY_ID = {}; QUESTIONS = {}; SOURCES = cleanSources(DATA.sources);
     glossInit(DATA.glossary);
+    reviewInit(DATA.review);
     orderedUnits(S.startUnit).forEach(function (u) {
       u.lessons.forEach(function (l) {
         l.unit = u;
@@ -912,8 +986,15 @@
           l.vScreens = l.vScreens.filter(function (sc) { return (SH.dropScreens || []).indexOf(sc.id) < 0; });
           l.vQuestions = l.vQuestions.filter(function (q) { return (SH.dropQuestions || []).indexOf(q.id) < 0; });
         }
+        // 0.64: this lesson's bank questions. One whose card this person does not see (audience, the short lesson) is left out.
+        var cards = {}; l.vScreens.forEach(function (sc) { if (sc.id) cards[sc.id] = 1; });
+        l.rQuestions = (RB.questions[l.id] || []).filter(function (q) { return !QUESTIONS[q.id] && visible(q) && (!q.at || cards[q.at]); });
+        l.rQuestions.forEach(function (q) { q.lessonId = l.id; q.bank = true; });
         LESSONS.push(l);
       });
+    });
+    LESSONS.forEach(function (l) {
+      l.rQuestions = l.rQuestions.filter(function (q) { if (QUESTIONS[q.id]) return false; QUESTIONS[q.id] = q; return true; });
     });
   }
   function shown(l) { return !!l && LESSONS.indexOf(l) >= 0; }
@@ -1114,7 +1195,7 @@
   }
   // startLesson adds one review question from an earlier finished lesson (not a match question): the same test
   function hasReviewQuestion(l) {
-    return LESSONS.some(function (x) { return x.order < l.order && isDone(x.id) && x.vQuestions.some(reviewable); });
+    return LESSONS.some(function (x) { return x.order < l.order && isDone(x.id) && reviewPool(x).length > 0; });
   }
   // 0.15: a "guess" question opens a lesson before anything was explained. It earns no points, never counts as a mistake
   // and never comes back in practice, reviews or the streak rescue test.
@@ -3398,12 +3479,11 @@
     justMap = null;
     // one review question from an earlier finished lesson, for spaced repetition
     var pool = [];
-    LESSONS.forEach(function (x) {
-      if (x.order < l.order && isDone(x.id)) x.vQuestions.forEach(function (q) { if (reviewable(q)) pool.push(q); });
-    });
+    LESSONS.forEach(function (x) { if (x.order < l.order && isDone(x.id)) pool = pool.concat(reviewPool(x)); });
     if (pool.length) {
-      pool = shuffle(pool).sort(function (a, b) { return (S.mistakes[b.id] || 0) - (S.mistakes[a.id] || 0); });
+      pool = pickReview(pool, 1); // 0.64: a mistake first, then a bank question that never came back
       steps.push(buildQuestionStep(pool[0], { review: true }));
+      reviewAsked(pool);
     }
     session = newSession('lesson', l, steps);
     cameIn(l);
@@ -3417,30 +3497,37 @@
 
   function startPractice(onlyMistakes, from) {
     var pool = [];
+    // "תיקון טעויות" takes every open mistake, also on a question that no longer comes back by itself
     LESSONS.forEach(function (l) {
-      if (isDone(l.id)) l.vQuestions.forEach(function (q) { if (scored(q) && (!onlyMistakes || S.mistakes[q.id] > 0)) pool.push(q); });
+      if (!isDone(l.id)) return;
+      if (onlyMistakes) l.vQuestions.filter(scored).concat(l.rQuestions || []).forEach(function (q) { if (S.mistakes[q.id] > 0) pool.push(q); });
+      else pool = pool.concat(reviewPool(l));
     });
     if (!pool.length) return;
-    pool = shuffle(pool).sort(function (a, b) { return (S.mistakes[b.id] || 0) - (S.mistakes[a.id] || 0); });
-    var steps = shuffle(pool.slice(0, CFG.practiceSize)).map(function (q) { return buildQuestionStep(q, { review: true }); });
+    var n = CFG.practiceSize, picked;
+    if (onlyMistakes) picked = shuffle(pool).sort(function (a, b) { return (S.mistakes[b.id] || 0) - (S.mistakes[a.id] || 0); }).slice(0, n);
+    else picked = pickReview(pool, n, { mistakes: Math.ceil(n * 3 / 8), tf: Math.ceil(n / 4) }); // 0.64: of 8, at most 3 mistakes and 2 true/false
+    var steps = shuffle(picked).map(function (q) { return buildQuestionStep(q, { review: true }); });
+    reviewAsked(picked);
     session = newSession('practice', null, steps);
     // 0.39: from = where it was started (energy_home / energy_empty / energy_sheet / energy_done / preview), bar_ready = this practice can give a bar back
     if (SESS) SESS.practice++;
-    track('practice_started', { mistakes_only: !!onlyMistakes, questions: steps.length, from: from || null, bar_ready: enPracticeReady() && steps.length >= enPracticeMin() });
+    track('practice_started', { mistakes_only: !!onlyMistakes, questions: steps.length, from: from || null, bar_ready: enPracticeReady() && steps.length >= enPracticeMin(),
+      bank_questions: picked.filter(function (q) { return q.bank; }).length, mistake_questions: picked.filter(function (q) { return S.mistakes[q.id] > 0; }).length, pool: pool.length });
     setView('lesson');
   }
 
   function startRepair() {
     var R = CFG.streakRepair, pool = [];
-    LESSONS.forEach(function (l) {
-      if (isDone(l.id)) l.vQuestions.forEach(function (q) { if (reviewable(q)) pool.push(q); });
-    });
+    LESSONS.forEach(function (l) { if (isDone(l.id)) pool = pool.concat(reviewPool(l)); });
     if (!pool.length || !S.lostStreak) return;
     var n = Math.min(R.questions, pool.length);
-    var steps = shuffle(pool).slice(0, n).map(function (q) { return buildQuestionStep(q, { review: true }); });
+    var picked = pickReview(pool, n, { mistakes: Math.ceil(n / 3), tf: Math.ceil(n / 4) });
+    var steps = shuffle(picked).map(function (q) { return buildQuestionStep(q, { review: true }); });
+    reviewAsked(picked);
     session = newSession('repair', null, steps);
     session.need = Math.ceil(n * R.toPass / R.questions);
-    track('repair_started', { lost_streak: S.lostStreak.value, questions: n });
+    track('repair_started', { lost_streak: S.lostStreak.value, questions: n, bank_questions: picked.filter(function (q) { return q.bank; }).length });
     setView('lesson');
   }
 
@@ -3454,8 +3541,11 @@
   function unitLeft(u) { return u ? u.vis.filter(function (l) { return !isDone(l.id); }) : []; }
   function skipPool(u) {
     // multiple choice before true/false (a coin toss passes too many of those), each lesson's questions shuffled
+    // 0.64: from the review pool (the too-easy questions are out, the bank questions are in), and what the last tries
+    // asked comes last, so a second try is not the same test again
+    var A = S.asked || {}, N = S.askedN || 0, late = function (q) { return A[q.id] > 0 && N - A[q.id] < 2 ? 1 : 0; };
     var per = u.vis.map(function (l) {
-      var qs = shuffle(l.vQuestions.filter(reviewable));
+      var qs = shuffle(reviewPool(l)).sort(function (a, b) { return late(a) - late(b); });
       return qs.filter(function (q) { return q.type !== 'trueFalse'; }).concat(qs.filter(function (q) { return q.type === 'trueFalse'; }));
     });
     // undone lessons first, so the questions are about what the test opens
@@ -3496,6 +3586,7 @@
     if (!skipReady(u)) return;
     var qs = skipPool(u);
     var steps = shuffle(qs).map(function (q) { return buildQuestionStep(q); });
+    reviewAsked(qs);
     session = newSession('skip', null, steps);
     session.unit = u;
     session.need = Math.min(SKIP.need, steps.length - 1);
@@ -3508,7 +3599,7 @@
       track('onboarding_done', { flow: HOME_FIRST ? 'home_first' : 'lesson_first', from: 'skip_test', go: GO, goal_xp: S.goalXp, goal_default: true, start_unit_id: S.startUnit, first_lesson_id: null, $set: { goal_xp: S.goalXp } });
     }
     if (SESS) SESS.practice++;
-    track('skip_test_started', { unit_id: u.id, unit_n: u.n, from: session.from, questions: steps.length, need: session.need,
+    track('skip_test_started', { unit_id: u.id, unit_n: u.n, from: session.from, questions: steps.length, need: session.need, bank_questions: qs.filter(function (q) { return q.bank; }).length,
       lessons_left: unitLeft(u).length, lessons_done: doneCount(), first_ever: !doneCount() });
     setView('lesson');
   }
@@ -3885,7 +3976,8 @@
       is_first_try: !st.retry && !st.review && !(session.lesson && isDone(session.lesson.id)),
       // 0.41: how long the answer took (active time on this question), where in the lesson, and the combo so far
       time_sec: answerSec(), step_index: session.idx, step_count: stepCount(), combo: session.combo,
-      mistakes_before: Math.max(0, (S.mistakes[st.q.id] || 0) - (right ? 0 : 1))
+      mistakes_before: Math.max(0, (S.mistakes[st.q.id] || 0) - (right ? 0 : 1)),
+      bank: !!st.q.bank // 0.64: a question of the review bank (never asked inside a lesson)
     };
     // 0.53: a question that came back (review in a lesson, practice, rescue): which lesson it is from and how many days ago it was learned
     if (st.review) { var ago = learnedAgo(st.q); props.source_lesson_id = st.q.lessonId || null; props.days_since_learned = ago.days; props.recall_band = ago.band; }
@@ -5095,7 +5187,7 @@
     } else {
       var rep = repairInfo();
       if (rep) html += '<div class="card repair-card"><h2>הצלת הרצף</h2><p>הרצף של ' + fmt(rep.value) + ' ימים נשבר. ' + CFG.streakRepair.questions + ' שאלות, ' + CFG.streakRepair.toPass + ' נכונות לפחות, והוא חוזר.</p><button class="btn gold" data-act="repair">להציל את הרצף</button></div>';
-      html += '<div class="card practice-card"><h2>תרגול מהיר</h2><p>' + CFG.practiceSize + ' שאלות מהשיעורים שסיימת. שאלות שטעית בהן מגיעות קודם. ' + P.review + ' נקודות לכל תשובה נכונה.</p>' +
+      html += '<div class="card practice-card"><h2>תרגול מהיר</h2><p>' + CFG.practiceSize + ' שאלות על מה שלמדת' + (LESSONS.some(function (l) { return isDone(l.id) && (l.rQuestions || []).length; }) ? ', חלקן חדשות שלא היו בשיעור' : '') + '. שאלות שטעית בהן מגיעות קודם. ' + P.review + ' נקודות לכל תשובה נכונה.</p>' +
         (enPracticeReady() ? '<p class="en-note">' + batteryIcon(enNow(), enMax()) + '<span>תרגול שמסיימים מחזיר פס לסוללה (יש לך ' + enNow() + ' מתוך ' + enMax() + ').</span></p>' : '') +
         '<button class="btn gold" data-act="practice">התחל תרגול</button></div>';
       html += '<div class="card"><h2>תיקון טעויות</h2>' + (mistakes.length
@@ -7925,8 +8017,13 @@
   }
 
   // ----- the time machine (level 3; civ level 2) -----
-  // the lump sum grows once a year, monthly deposits at the end of each month: the convention of the lessons
-  function fv(A, m, r, y) { return A * Math.pow(1 + r, y) + (r > 0 ? m * (Math.pow(1 + r / 12, 12 * y) - 1) / (r / 12) : 12 * y * m); }
+  // r is the real yearly rate: the monthly rate is its 12th root, so 12 months give exactly r (not r / 12,
+  // which would add up to more). Deposits at the end of each month. The lessons use the same convention.
+  function fv(A, m, r, y) {
+    if (!(r > 0)) return A + 12 * y * m;
+    var g = Math.pow(1 + r, y), rm = Math.pow(1 + r, 1 / 12) - 1;
+    return A * g + m * (g - 1) / rm;
+  }
   function roundShow(v) { return v < 100000 ? Math.round(v / 100) * 100 : Math.round(v / 1000) * 1000; }
   // what the 0% total would buy then, in today's prices, if prices rise by infl each year
   function realValue(A, m, y, infl) { return (A + 12 * y * m) / Math.pow(1 + infl, y); }
@@ -9151,8 +9248,14 @@
     flush();
   }
 
-  if (window.LESSONS_DATA) boot(window.LESSONS_DATA);
-  else fetch('data/lessons.json').then(function (r) { return r.json(); }).then(boot).catch(function () {
+  // 0.64: data/review.json (the review bank) rides on the lessons as data.review. It is optional: any failure = no bank.
+  var withReview = function (data) {
+    if (data && window.REVIEW_DATA && !data.review) data.review = window.REVIEW_DATA;
+    if (!data || data.review) return data;
+    return fetch('data/review.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (rv) { data.review = rv; return data; }, function () { return data; });
+  };
+  if (window.LESSONS_DATA) Promise.resolve(withReview(window.LESSONS_DATA)).then(boot);
+  else fetch('data/lessons.json').then(function (r) { return r.json(); }).then(withReview).then(boot).catch(function () {
     document.getElementById('app').innerHTML = '<p class="gutter" style="padding-block:40px">לא הצלחתי לטעון את השיעורים. בודקים חיבור לאינטרנט ופותחים שוב.</p>';
   });
 })();
