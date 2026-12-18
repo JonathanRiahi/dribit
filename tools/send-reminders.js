@@ -76,7 +76,12 @@ const INDEX_CHUNK = 200;
 const INDEX_IDS = ['dribit-reminders', 'dribit-reminders-2', 'dribit-reminders-3'];
 // how long one PostHog request may take before it counts as failed (a hung request must not use up the job's time).
 // The personal records get longer: if PostHog stores them but answers too late, those people get no reminder today
-const QUERY_TIMEOUT_MS = 60000;
+// (15.12: two evening runs in a row died on 60 s while PostHog was slow, so reads before sending get 120 s; the checks
+// after sending keep 60 s, a late check only makes the wait longer)
+const QUERY_TIMEOUT_MS = +(process.env.QUERY_TIMEOUT_MS || 120000);
+const CHECK_TIMEOUT_MS = Math.min(60000, QUERY_TIMEOUT_MS);
+// a read slower than this gets a line in the log, so a slow evening shows which read it was
+const SLOW_READ_MS = 15000;
 const RECORDS_TIMEOUT_MS = 120000;
 const CAPTURE_TIMEOUT_MS = 20000;
 // how long one push may stay silent before it counts as failed
@@ -118,36 +123,49 @@ const host = (url) => { try { return new URL(url).hostname; } catch (e) { return
 const two = (n) => (n < 10 ? '0' : '') + n;
 
 let PROJECT = (process.env.POSTHOG_PROJECT_ID || '').trim();
-// reads only; a network error, 429 (too many queries) or 5xx is tried again twice, a 4xx (a bad query or key) is not
-async function api(pathname, body) {
+// reads only; a network error, 429 (too many queries) or 5xx is tried again twice, a 4xx (a bad query or key) is not.
+// what names the read in the log: a read that failed says which one and how each try ended, a slow one says how long
+async function api(pathname, body, what, ms) {
+  const began = Date.now();
+  const secs = (from) => Math.round((Date.now() - from) / 1000);
+  const tries = [];
   for (let i = 0; ; i++) {
     if (i) await new Promise((r) => setTimeout(r, 2000 * i));
+    const at = Date.now();
     let r, text;
     try {
       r = await fetch(PH_API + pathname, {
         method: body ? 'POST' : 'GET',
         headers: { Authorization: `Bearer ${API_KEY}`, 'Content-Type': 'application/json' },
         body: body ? JSON.stringify(body) : undefined,
-        signal: AbortSignal.timeout(QUERY_TIMEOUT_MS)
+        signal: AbortSignal.timeout(ms || QUERY_TIMEOUT_MS)
       });
       text = await r.text();
-    } catch (e) { if (i < 2) continue; throw e; }
-    if (r.ok) return JSON.parse(text);
+    } catch (e) {
+      tries.push(`${String((e && e.message) || e).slice(0, 80)} after ${secs(at)} s`);
+      if (i < 2) continue;
+      throw new Error(`PostHog did not answer the read of ${what || pathname} in 3 tries (${tries.join('; ')}).`);
+    }
+    if (r.ok) {
+      if (tries.length || Date.now() - began >= SLOW_READ_MS) console.log(`PostHog took ${secs(began)} s to answer the read of ${what || pathname}${tries.length ? ` (earlier tries: ${tries.join('; ')})` : ''}.`);
+      return JSON.parse(text);
+    }
+    tries.push(`HTTP ${r.status} after ${secs(at)} s`);
     if ((r.status === 429 || r.status >= 500) && i < 2) continue;
-    throw new Error(`PostHog ${pathname} answered ${r.status}: ${text.replace(/\s+/g, ' ').slice(0, 200)}`);
+    throw new Error(`PostHog answered ${r.status} to the read of ${what || pathname}${tries.length > 1 ? ` (tries: ${tries.join('; ')})` : ''}: ${text.replace(/\s+/g, ' ').slice(0, 200)}`);
   }
 }
 async function projectId() {
   if (PROJECT) return PROJECT;
-  const j = await api('/api/projects/');
+  const j = await api('/api/projects/', undefined, 'the project list');
   const list = j.results || [];
   if (!list.length) throw new Error('PostHog listed no project for this key. Add the POSTHOG_PROJECT_ID secret (PostHog > Settings > Project).');
   return String(list[0].id);
 }
 // force_blocking: always compute, never answer from PostHog's cache (a cached answer would hide the reminders that a run
 // a minute earlier recorded, and everyone would get a second one)
-async function hogql(query) {
-  const j = await api(`/api/projects/${PROJECT}/query/`, { query: { kind: 'HogQLQuery', query }, refresh: 'force_blocking' });
+async function hogql(query, what, ms) {
+  const j = await api(`/api/projects/${PROJECT}/query/`, { query: { kind: 'HogQLQuery', query }, refresh: 'force_blocking' }, what || 'a query', ms);
   return j.results || [];
 }
 
@@ -204,7 +222,7 @@ async function main() {
     "SELECT properties.endpoint, event, properties.p256dh, properties.auth, distinct_id, toString(toTimeZone(timestamp, 'Asia/Jerusalem')), " +
     'properties.from, substring(toString(person_id), 1, 8) FROM events ' +
     "WHERE event IN ('push_subscribed', 'push_unsubscribed') AND timestamp > now() - INTERVAL 400 DAY " +
-    'ORDER BY timestamp DESC LIMIT 10000');
+    'ORDER BY timestamp DESC LIMIT 10000', 'the reminder subscriptions');
   const subs = new Map();
   for (const [endpoint, event, p256dh, auth, uid, at, from, person] of rows) {
     if (!endpoint || subs.has(endpoint)) continue;
@@ -221,12 +239,12 @@ async function main() {
   // 2. who already did something today (the Israel calendar date, also right on the days the clock changes), and who
   // already got a reminder today
   const today = `toDate(toTimeZone(timestamp, 'Asia/Jerusalem')) = toDate('${t.date}') AND timestamp > now() - INTERVAL 2 DAY`;
-  const ids = async (where) => new Set((await hogql(`SELECT distinct_id FROM events WHERE ${where} AND ${today} LIMIT 10000`)).map((r) => r[0]));
-  const active = await ids("event IN ('lesson_completed', 'practice_completed', 'repair_completed')");
+  const ids = async (where, what) => new Set((await hogql(`SELECT distinct_id FROM events WHERE ${where} AND ${today} LIMIT 10000`, what)).map((r) => r[0]));
+  const active = await ids("event IN ('lesson_completed', 'practice_completed', 'repair_completed')", 'who learned today');
   // only the daily reminder counts (it has message, the weekday text); test and everyone sends do not. Earlier runs'
   // reminder_index events list the same people, and count too, in case a person's own record is late in PostHog (if the
   // lists cannot be read, the run stops here, before recording or sending)
-  const reminded = await ids("event = 'reminder_sent' AND properties.message IS NOT NULL");
+  const reminded = await ids("event = 'reminder_sent' AND properties.message IS NOT NULL", "today's reminder records");
   (await indexed(today)).forEach((uid) => reminded.add(uid));
   const targets = all.filter((s) => !active.has(s.uid) && !reminded.has(s.uid));
   const counts = { subscriptions: all.length, skipped_active: all.filter((s) => active.has(s.uid)).length, skipped_reminded: 0, sent: 0, gone: 0, failed: 0 };
@@ -286,7 +304,7 @@ async function main() {
     for (let i = 0; ; i++) {
       // a failed check counts as nothing shown yet, so the run keeps the concurrency group and tries again
       let n = { records: 0, index: 0 };
-      try { n = await shown(); why = ''; } catch (e) { why = String((e && e.message) || e).slice(0, 200); }
+      try { n = await shown(); why = ''; } catch (e) { why = String((e && e.message) || e).slice(0, 300); }
       if (n.records >= targets.length) { console.log(`PostHog shows the ${n.records} reminder record${n.records === 1 ? '' : 's'} of this run.`); break; }
       if (chunks.length && n.index >= chunks.length) {
         console.log(`PostHog shows this run's reminder list${n.records < targets.length ? ` (and ${n.records} of ${targets.length} personal records so far)` : ''}.`);
@@ -382,7 +400,7 @@ async function diagnose(all, t) {
 async function shown() {
   const perCopy = INDEX_IDS.map((id) => `uniqIf(uuid, event = 'reminder_index' AND distinct_id = '${id}')`).join(', ');
   const r = await hogql(`SELECT uniqIf(uuid, event = 'reminder_sent'), ${perCopy} FROM events ` +
-    `WHERE event IN ('reminder_sent', 'reminder_index') AND properties.run = '${RUN}' AND timestamp > now() - INTERVAL 1 HOUR`);
+    `WHERE event IN ('reminder_sent', 'reminder_index') AND properties.run = '${RUN}' AND timestamp > now() - INTERVAL 1 HOUR`, "this run's records", CHECK_TIMEOUT_MS);
   const row = r[0] || [];
   return { records: +(row[0] || 0), index: Math.max(0, ...INDEX_IDS.map((id, i) => +(row[i + 1] || 0))) };
 }
@@ -393,9 +411,9 @@ async function shown() {
 async function indexed(today) {
   let rows;
   try {
-    rows = await hogql(`SELECT properties.uids FROM events WHERE event = 'reminder_index' AND distinct_id IN (${INDEX_IDS.map((id) => `'${id}'`).join(', ')}) AND ${today} LIMIT 10000`);
+    rows = await hogql(`SELECT properties.uids FROM events WHERE event = 'reminder_index' AND distinct_id IN (${INDEX_IDS.map((id) => `'${id}'`).join(', ')}) AND ${today} LIMIT 10000`, "today's reminder lists");
   } catch (e) {
-    throw new Error(`Could not read today's reminder lists from PostHog (${String((e && e.message) || e).slice(0, 200)}), so nothing was sent. The next run tries again.`);
+    throw new Error(`Could not read today's reminder lists from PostHog (${String((e && e.message) || e).slice(0, 400)}), so nothing was sent. The next run tries again.`);
   }
   const set = new Set();
   rows.forEach((r) => String((r && r[0]) || '').split(',').forEach((uid) => { uid = uid.trim(); if (uid) set.add(uid); }));
