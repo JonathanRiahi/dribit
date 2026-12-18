@@ -182,9 +182,10 @@ const V53 = (v) => `match(${v}, '^(0\\\\.(5[3-9]|[6-9][0-9])|[1-9])')`;
     FROM (${COH}) WHERE c = 'IL' GROUP BY src ORDER BY count() DESC`);
 
   print('מאז 19.11: חדשים מישראל לפי יום ראשון (כמה התחילו, סיימו, חזרו למחרת)', ['first day', 'new IL', 'iPhone app', 'started', 'finished 1+', 'came back next day', 'active 2+ days',
-      'iPhone started', 'iPhone finished 1+', 'iPhone came back next day'], await hogql(`
+      'iPhone started', 'iPhone finished 1+', 'iPhone came back next day', 'iPhone finished lesson on day 0', 'of them came back next day'], await hogql(`
     SELECT d0, count(), countIf(ia), countIf(st), countIf(fin), countIf(has(ds, addDays(d0, 1))), countIf(length(ds) >= 2),
-      countIf(ia AND st), countIf(ia AND fin), countIf(ia AND has(ds, addDays(d0, 1)))
+      countIf(ia AND st), countIf(ia AND fin), countIf(ia AND has(ds, addDays(d0, 1))),
+      countIf(ia AND fin0), countIf(ia AND fin0 AND has(ds, addDays(d0, 1)))
     FROM (${COH}) WHERE c = 'IL' GROUP BY d0 ORDER BY d0`));
 
   // ---------- 0.50: the new events ----------
