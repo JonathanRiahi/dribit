@@ -2318,11 +2318,8 @@
         (o.ready ? 'ויום אחד גם לך, על השיתוף' : o.full ? tail : 'יום החופש הבא שלך על שיתוף: ' + (o.wait === 1 ? 'מחר' : 'בעוד ' + o.wait + ' ימים'))) +
       '</span>' + ICON.chevron + '</button>';
   }
-  // the "trial version" strip. Not in the App Store app: the store takes finished apps only, so there it is the plain feedback card
+  // the "trial version" line in the profile. Not in the App Store app: the store takes finished apps only, so there it is a plain "rate us" line
   var PILOT = !!CFG.pilot && !IS_NATIVE;
-  function pilotBar(ctx) {
-    return PILOT ? '<button class="pilot-bar" data-act="feedback" data-ctx="' + ctx + '">' + ICON.chat + '<span><b>גרסת ניסיון.</b> ספרו לנו מה לשפר</span>' + ICON.chevron + '</button>' : '';
-  }
 
   function renderPath() {
     var cur = currentLesson();
@@ -2516,6 +2513,14 @@
     openSheet('<div class="eyebrow">יחידה ' + u.n + '</div><h3>' + esc(u.title) + '</h3><ul class="lesson-list">' + rows + '</ul>' + sk + compareCard(u), 'tall');
   }
 
+  // 0.63: an explanation sheet is a short list, one idea per line (an icon, a few bold words, one sentence), instead of
+  // paragraphs one after another. Long lists (how points are given, the tools, the colors) fold under a title.
+  function fact(icon, tone, title, text) {
+    return '<li class="fact ' + tone + '"><span class="f-ic">' + icon + '</span><div><b>' + title + '</b>' + (text ? '<p>' + text + '</p>' : '') + '</div></li>';
+  }
+  function fold(title, note, inner) {
+    return '<details class="sec-fold"><summary><span>' + title + (note ? '<small>' + note + '</small>' : '') + '</span>' + ICON.chevron + '</summary><div class="sec-fold-in">' + inner + '</div></details>';
+  }
   function explainSheet(what) {
     var r = levelInfo(S.xp);
     if (what === 'points') {
@@ -2531,45 +2536,54 @@
       var tl = toolList(), sk = skinList().length > 0;
       var chainEnd = sk ? andList([DO.enabled ? 'ימי חופש לרצף' : '', tl.length ? 'כלים' : '', 'צבעים'].filter(Boolean))
         : tl.length ? (DO.enabled ? 'ימי חופש לרצף וכלים חדשים' : 'כלים חדשים') : 'יום חופש לרצף';
+      var openTools = tl.filter(function (t) { return t.open; }).length;
+      var facts = (tl.length ? fact(ICON.toolbox, 'teal', 'כלים שמחשבים בשבילך', 'כל כמה שלבים נפתח כלי חדש: בוחרים, והאפליקציה מחשבת.') : '') +
+        (sk ? fact(ICON.sk_sea, 'violet', 'צבעים לאפליקציה', 'כל כמה שלבים נפתח צבע חדש. לא קונים כלום: הנקודות נשארות, והשלב לא יורד.') : '') +
+        (DO.enabled ? fact(ICON.dayoff, 'blue', 'ימי חופש לרצף', 'כל שלב חדש נותן יום אחד. ' + (S.status === 'civ' ? 'מבחן, משמרת, טיול?' : 'שמירה, שטח, בסיס סגור?') +
+          ' ביום בלי שיעור הוא נכנס לבד, והרצף לא נשבר' + minStreakNote() + '.') : '');
       openSheet('<h3>בשביל מה הנקודות?</h3>' +
         (DO.enabled || tl.length || sk
-          ? '<p class="chain">' + (sbTiers().length ? 'רצף ← ' : '') + 'נקודות ← ' + (tl.length || sk ? 'שלבים' : 'שלב חדש') + ' ← ' + chainEnd + '</p>' +
-            (tl.length ? '<p class="lead">כל כמה שלבים נפתח כלי שמחשב בשבילך: בוחרים, והאפליקציה מחשבת.</p>' : '') +
-            (sk ? '<p class="lead">' + (tl.length ? 'וכל כמה שלבים נפתח גם' : 'כל כמה שלבים נפתח') + ' צבע חדש לכל האפליקציה. לא קונים כלום: הנקודות נשארות, והשלב לא יורד.</p>' : '') +
-            (DO.enabled ? '<p class="lead">כל שלב חדש נותן יום חופש לרצף. ' + (S.status === 'civ' ? 'מבחן, משמרת, טיול?' : 'שמירה, שטח, בסיס סגור?') +
-              ' ביום בלי שיעור, יום חופש נכנס לבד והרצף לא נשבר' + minStreakNote() + '.</p>' : '')
+          ? '<p class="chain">' + (sbTiers().length ? 'רצף ← ' : '') + 'נקודות ← ' + (tl.length || sk ? 'שלבים' : 'שלב חדש') + ' ← ' + chainEnd + '</p>'
           : '<p class="lead">הנקודות מעלות אותך שלב וממלאות את היעד היומי.</p>') +
         '<div class="card tight points-now"><b>' + (r.last ? 'שלב ' + r.total + ' מתוך ' + r.total + ', השלב האחרון' : esc(levelLabel(r))) + '</b>' +
           (r.last ? '' : '<span class="pn-next">' + nextLevelLine(r) + '</span>') +
           '<span class="bar gold"><i style="width:' + fillPct(r.pct) + '%"></i></span>' +
           (DO.enabled ? '<p class="fine off-line">' + ICON.dayoff + '<span>ימי חופש לרצף: ' + S.daysOff + ' (אפשר לשמור עד ' + DO.maxHeld + ')</span></p>' : '') + '</div>' +
-        (tl.length ? '<div class="eyebrow">הכלים שנפתחים בשלבים</div>' + toolLadder(tl, 'points_sheet') : '') +
-        (sk ? '<div class="eyebrow">הצבעים שנפתחים בשלבים</div>' + skinGrid('points_sheet') : '') +
-        '<div class="eyebrow">איך מקבלים נקודות</div>' + rules +
-        (DO.enabled && DO.invite ? '<p class="fine">עוד יום חופש לרצף: משתפים קישור לחבר, פעם ' + (DO.inviteEveryDays === 7 ? 'בשבוע' : 'ב-' + DO.inviteEveryDays + ' ימים') + '.' +
-          (DO.friendGift ? ' חבר חדש מקבל ' + DO.friendGift + ' ימי חופש.' : '') + '</p>' : '') +
-        '<p class="fine">הנקודות ממלאות גם את היעד היומי (העיגול למעלה).</p>' +
+        (facts ? '<ul class="facts">' + facts + '</ul>' : '') +
+        '<div class="sec-folds">' +
+          fold('איך מקבלים נקודות', '', rules +
+            (DO.enabled && DO.invite ? '<p class="fine">עוד יום חופש לרצף: משתפים קישור לחבר, פעם ' + (DO.inviteEveryDays === 7 ? 'בשבוע' : 'ב-' + DO.inviteEveryDays + ' ימים') + '.' +
+              (DO.friendGift ? ' חבר חדש מקבל ' + DO.friendGift + ' ימי חופש.' : '') + '</p>' : '') +
+            '<p class="fine">הנקודות ממלאות גם את היעד היומי (העיגול למעלה).</p>') +
+          (tl.length ? fold('הכלים שנפתחים בשלבים', openTools + ' מתוך ' + tl.length + ' פתוחים', toolLadder(tl, 'points_sheet')) : '') +
+          (sk ? fold('הצבעים שנפתחים בשלבים', skinsOpenCount() + ' מתוך ' + skinList().length + ' פתוחים', skinGrid('points_sheet')) : '') +
+        '</div>' +
         '<button class="btn" data-act="close-sheet">הבנתי</button>', 'tall');
     } else if (what === 'energy') {
       energyExplain();
     } else if (what === 'streak') {
       var st = currentStreak(), R = CFG.streakRepair;
       var repairLine = 'רצף של ' + R.minStreak + ' ימים ומעלה שנשבר אפשר להציל עד ' + R.withinDays + ' ימים אחרי, במבחן של ' + R.questions + ' שאלות (' + R.toPass + ' נכונות לפחות).';
-      openSheet('<h3>' + (st ? 'רצף של ' + plural(st, 'יום אחד', 'ימים') : 'אין רצף כרגע') + '</h3>' +
-        '<p class="lead">כל יום שבו עושים לפחות שיעור אחד או תרגול מוסיף יום לרצף. יום בלי למידה שובר אותו' + (DO.enabled ? ', אלא אם יש לך יום חופש לרצף.' : '.') + '</p>' +
-        (sbTiers().length ? '<div class="card tight streak-bonus"><b>' + ICON.flame + 'הרצף מכפיל נקודות</b><ul class="rules compact">' +
-          sbTiers().map(function (t) { return '<li><span>מרצף של ' + t.days + ' ימים, כל שיעור ותרגול</span><b>' + timesText(t.times) + '</b></li>'; }).join('') + '</ul>' +
-          '<p class="fine">' + streakBonusLine() + '</p>' +
-          '<p class="chain">רצף ← יותר נקודות ← שלב חדש ← ' + (DO.enabled ? 'יום חופש לרצף' : 'כלים חדשים') + '</p></div>' : '') +
+      var tiers = sbTiers(), sbl = streakBonusLine(), sbNow = streakTimes(streakIfLearnToday());
+      var sFacts = fact(ICON.flame, 'flame', 'איך שומרים עליו', 'שיעור אחד או תרגול ביום מוסיפים יום לרצף. יום בלי למידה שובר אותו' + (DO.enabled ? ', אלא אם יש לך יום חופש לרצף.' : '.')) +
+        (tiers.length ? fact(ICON.coin, 'gold', 'הרצף מכפיל נקודות', tiers.map(function (t, i) {
+          return (i ? 'ומ-' : 'מ-') + t.days + ' ימים' + (i ? ' ' : ' ברצף כל שיעור ותרגול שווים ') + timesText(t.times) + (i ? '' : ' נקודות');
+        }).join(', ') + '.' + (sbNow > 1 ? ' <span class="now">אצלך עכשיו: ' + timesText(sbNow) + '.</span>' : sbl ? ' <span class="now">' + sbl + '</span>' : '')) : '') +
         (DO.enabled
           ? (S.daysOff > 0
-            ? '<p class="lead off-line">' + ICON.dayoff + '<span>ימי חופש לרצף: ' + S.daysOff + ' מתוך ' + DO.maxHeld + '. ביום בלי שיעור אחד מהם נכנס לבד, מרצף של ' + DO.minStreak +
-                ' ימים ומעלה. הוא שומר על הרצף ולא מוסיף לו. כמו קרן חירום, רק לרצף.</span></p>'
-            : '<p class="lead">אין לך כרגע ימי חופש לרצף. מקבלים יום בכל שלב חדש' + (DO.invite ? ', ועוד יום כשמשתפים קישור לחבר (פעם בשבוע)' : '') + '.</p>')
+            ? fact(ICON.dayoff, 'blue', 'ימי חופש לרצף: ' + S.daysOff + ' מתוך ' + DO.maxHeld, 'ביום בלי שיעור אחד מהם נכנס לבד, מרצף של ' + DO.minStreak + ' ימים ומעלה. הוא שומר על הרצף ולא מוסיף לו. כמו קרן חירום, רק לרצף.')
+            : fact(ICON.dayoff, 'blue', 'אין לך כרגע ימי חופש לרצף', 'מקבלים יום בכל שלב חדש' + (DO.invite ? ', ועוד יום כשמשתפים קישור לחבר (פעם בשבוע)' : '') + '.'))
           : '') +
-        '<p class="lead">' + (DO.enabled ? 'הפסקה ארוכה ממה שיש לך? הרצף נשבר והימים נשארים אצלך. ' : '') + repairLine + '</p>' +
+        fact(ICON.rescue, 'coral', 'רצף ארוך שנשבר', (DO.enabled ? 'הפסקה ארוכה ממה שיש לך? הרצף נשבר והימים נשארים אצלך. ' : '') + repairLine);
+      openSheet('<h3>' + (st ? 'רצף של ' + plural(st, 'יום אחד', 'ימים') : 'אין רצף כרגע') + '</h3>' +
         '<p class="lead">השיא שלך: ' + plural(S.bestStreak, 'יום אחד', 'ימים') + '.</p>' +
+        '<ul class="facts">' + sFacts + '</ul>' +
         '<button class="btn" data-act="close-sheet">הבנתי</button>');
+    } else if (what === 'status') {
+      // 0.63: the status question moved from a card in the profile to this sheet (one line in the settings list opens it)
+      openSheet('<h3>המצב שלי</h3><p class="lead">לפי זה בוחרים לך שיעורים במסלול. משהו השתנה? מעדכנים כאן.</p>' +
+        '<div class="seg two status-seg">' + statusButtons('status', S.status) + '</div>' +
+        '<button class="btn" data-act="close-sheet">סגירה</button>');
     } else if (what === 'goal') {
       var left = Math.max(0, S.goalXp - todayXp());
       var goals = CFG.goals.map(function (g) {
@@ -2850,12 +2864,21 @@
   }
 
   function legalSheet() {
+    // 0.63: the same sentence came once per company ("קישור הפניה: אם פותחים דרכו חשבון ב..."), three paragraphs in a
+    // row. With two companies or more it is said once, with all the names (the wording of the "מי אנחנו" sheet); a
+    // single company keeps its own approved sentence.
+    var ds = partnerDisclosures(), names = livePartners().map(function (p) { return p.name; });
+    var refText = ds.length > 1 && names.length > 1
+      ? 'יש באפליקציה קישורי הפניה ל' + esc(heAnd(names)) + '. אם פותחים דרכם חשבון, אנחנו עשויים לקבל הטבה. זו לא המלצה.'
+      : ds.map(esc).join(' ');
     openSheet('<h3>חשוב לדעת</h3>' +
-      '<p class="lead">' + esc(CFG.appName) + ' מלמדת חינוך פיננסי כללי. זה לא ייעוץ השקעות ולא המלצה לפעולה מסוימת. לפני החלטה על הכסף שלך כדאי לבדוק מול גורם מוסמך.</p>' +
-      '<p class="lead">' + esc(CFG.examplesNote) + ' סכומים רשמיים, כמו הפיקדון והמענק, מופיעים עם התאריך שבו נבדקו.</p>' +
-      partnerDisclosures().map(function (d) { return '<p class="lead">' + esc(d) + '</p>'; }).join('') +
+      '<ul class="facts">' +
+      fact(ICON.info, 'teal', 'חינוך פיננסי כללי', esc(CFG.appName) + ' לא נותנת ייעוץ השקעות ולא ממליצה על פעולה מסוימת. לפני החלטה על הכסף שלך כדאי לבדוק מול גורם מוסמך.') +
+      fact(ICON.book, 'gold', 'דוגמאות וסכומים', esc(CFG.examplesNote) + ' סכומים רשמיים, כמו הפיקדון והמענק, מופיעים עם התאריך שבו נבדקו.') +
+      (refText ? fact(ICON.ext, 'violet', 'קישורי הפניה', refText) : '') +
+      fact(ICON.shieldCheck, 'blue', 'נתוני שימוש', 'כדי לשפר את האפליקציה נשלחים נתוני שימוש בלי שם, טלפון או מייל. אפשר לכבות את זה בפרופיל.') +
+      '</ul>' +
       (CFG.about ? '<button class="link" data-act="about" data-from="legal">מי עומד מאחורי האפליקציה?</button>' : '') +
-      '<p class="fine">כדי לשפר את האפליקציה נשלחים נתוני שימוש בלי שם, טלפון או מייל. אפשר לכבות את זה בפרופיל.</p>' +
       '<button class="btn" data-act="close-sheet">הבנתי</button>');
   }
 
@@ -3197,19 +3220,6 @@
   }
   function contactMailHref() {
     return CT.email ? 'mailto:' + CT.email + '?subject=' + encodeURIComponent(CFG.appName + ' ' + CFG.version) : '';
-  }
-  function contactCard() {
-    if (!CT.enabled) return '';
-    var wa = contactWaHref();
-    return '<div class="card contact-card"><div class="ct-head"><span class="ct-ic">' + ICON.chat + '</span><div><h2>צור קשר</h2>' +
-      '<p class="fine">שאלה, תקלה או רעיון? אנחנו קוראים כל הודעה.</p></div></div>' +
-      '<div class="ct-btns">' +
-        (wa ? '<a class="btn wa" href="' + esc(wa) + '" target="_blank" rel="noopener" data-act="contact-out" data-ch="whatsapp" data-from="profile_card">' + ICON.whatsapp + 'וואטסאפ</a>' : '') +
-        '<button class="btn ghost" data-act="contact-form" data-from="profile_card">' + ICON.mail + 'לכתוב הודעה</button>' +
-      '</div>' +
-      '<button class="link" data-act="contact" data-from="profile_card">עוד דרכים ושאלות נפוצות</button>' +
-      (PILOT ? '' : '<button class="link" data-act="feedback" data-ctx="profile">לדרג את ' + esc(CFG.appName) + '</button>') +
-      '</div>';
   }
   function contactRow(tag, attrs, cls, icon, title, sub) {
     return '<' + tag + ' class="ct-row ' + cls + '" ' + attrs + '><span class="ct-ic">' + icon + '</span>' +
@@ -4127,7 +4137,10 @@
   // _checked / _again / _ended.
   var PA = CFG.practicalAction || { enabled: false };
   function paOn() { return !!(PA.enabled && okWord(PA.id) && Array.isArray(PA.amounts) && PA.amounts.length && Array.isArray(PA.goals) && PA.goals.length); }
-  function paGoal(id) { return (PA.goals || []).filter(function (g) { return g && g.id === id && g.label; })[0] || null; }
+  function paGoal(id) { return (PA.goals || []).concat(paZeroOn() ? PA.zeroGoals : []).filter(function (g) { return g && g.id === id && g.label; })[0] || null; }
+  // 0.62: "0 ₪" for people who don't buy small things at all (a user who saves, 15.12), with goals of its own
+  function paZeroOn() { return !!(PA.zero && Array.isArray(PA.zeroGoals) && PA.zeroGoals.length); }
+  function paGoalsFor(a) { return a === 0 && paZeroOn() ? PA.zeroGoals : PA.goals; }
   // Jonathan 3.12: not 30 days and not 22. The שק"ם is closed on Friday and Saturday and people are not on base every
   // day, so a week counts 4 days (Sunday to Wednesday), the same number as the release calculator. A year is 52 weeks.
   function paWeekDays() { return +PA.daysPerWeek > 0 ? +PA.daysPerWeek : 4; }
@@ -4158,7 +4171,7 @@
         (PA.lead ? '<p class="lead-line">' + esc(PA.lead) + '</p>' : '') +
         '<div class="pa-amounts">' + PA.amounts.map(function (a) {
           return '<button class="tile-btn" data-act="pa-amount" data-v="' + (+a) + '">' + shekels(+a) + '</button>';
-        }).join('') + '</div>' +
+        }).join('') + (paZeroOn() ? '<button class="tile-btn pa-zero" data-act="pa-amount" data-v="0">' + shekels(0) + '<span>' + esc(PA.zero.button || '') + '</span></button>' : '') + '</div>' +
         (PA.privacy ? '<p class="fine center">' + ICON.lock + esc(PA.privacy) + '</p>' : '') + '</article></div>';
     }
     if (s.pa.stage === 'remind') {
@@ -4175,7 +4188,21 @@
         '<button class="btn text" data-act="pa-remind-no">' + esc(PA.remindNo || 'לא צריך') + '</button>' +
         '</article></div>';
     }
-    var a = s.pa.amount, m = paMonth(a);
+    var a = s.pa.amount, m = paMonth(a), goals = paGoalsFor(a);
+    if (a === 0 && paZeroOn()) {
+      var Z = PA.zero, cmp = +Z.compare || 20;
+      return '<div class="pa-wrap gutter">' + top('להמשיך בלי יעד') +
+        '<div class="pa-result pa-saver"><span class="pa-eq">' + shekels(0) + ' ביום</span>' +
+          '<span class="pa-trophy">' + ICON.trophy + '</span>' +
+          '<b class="pa-big">' + esc(Z.title || 'הכסף נשאר אצלך') + '</b>' +
+          '<span class="pa-year">מי שמוציא ' + shekels(cmp) + ' ביום מגיע לכ-' + shekels(paMonth(cmp)) + ' בחודש וכ-' + shekels(paYear(cmp)) + ' בשנה. אצלך הם נשארים.</span>' +
+          '<span class="fine">לפי ' + paWeekDays() + ' ימים בשבוע</span></div>' +
+        (Z.note ? '<p class="pa-note">' + esc(Z.note) + '</p>' : '') +
+        '<h2 class="pa-goal-title">' + ICON.target + esc(Z.goalTitle || PA.goalTitle || 'מה היעד שלך למחר?') + '</h2>' +
+        '<div class="pa-goals">' + goals.map(function (g) {
+          return '<button class="pa-goal" data-act="pa-goal" data-v="' + esc(g.id) + '"><span><b>' + esc(g.label) + '</b><span>' + esc(g.note || '') + '</span></span>' + ICON.chevron + '</button>';
+        }).join('') + '</div></div>';
+    }
     return '<div class="pa-wrap gutter">' + top('להמשיך בלי יעד') +
       '<div class="pa-result"><span class="pa-eq">' + shekels(a) + ' ביום</span>' +
         '<b class="pa-big">כ-<bdi dir="ltr"><span data-pa-count="' + m + '">' + fmt(m) + '</span> ₪</bdi> בחודש</b>' +
@@ -4183,17 +4210,18 @@
         '<span class="fine">לפי ' + paWeekDays() + ' ימים בשבוע</span></div>' +
       (PA.resultNote ? '<p class="pa-note">' + esc(PA.resultNote) + '</p>' : '') +
       '<h2 class="pa-goal-title">' + ICON.target + esc(PA.goalTitle || 'מה היעד שלך למחר?') + '</h2>' +
-      '<div class="pa-goals">' + PA.goals.map(function (g) {
+      '<div class="pa-goals">' + goals.map(function (g) {
         var keep = paSaved(g, a), sub = keep >= a ? shekels(keep) + ' נשארים אצלך' : keep > 0 ? 'עד ' + shekels(a - keep) + ' ביום' : esc(g.note || 'בלי לשנות כלום, רק לשים לב');
         return '<button class="pa-goal" data-act="pa-goal" data-v="' + esc(g.id) + '"><span><b>' + esc(g.label) + '</b><span>' + sub + '</span></span>' + ICON.chevron + '</button>';
       }).join('') + '</div></div>';
   }
   function paAmount(v) {
     var s = session;
-    if (!s || !s.pa || s.pa.stage !== 'ask' || PA.amounts.map(Number).indexOf(v) < 0) return;
+    if (!s || !s.pa || s.pa.stage !== 'ask' || (PA.amounts.map(Number).indexOf(v) < 0 && !(v === 0 && paZeroOn()))) return;
     s.pa.amount = v; s.pa.stage = 'goal';
     if (S.pa) { S.pa.amount = v; save(); }
-    track('practical_action_answered', { action_id: PA.id, sec: paSec(s) }); // never the amount
+    // never the amount; 0.62: only whether it was the "0 ₪" button (says no more than the goal ids that follow it)
+    track('practical_action_answered', { action_id: PA.id, sec: paSec(s), zero: v === 0 });
     sfx.tap();
     viewIn = true; render(); window.scrollTo(0, 0);
     paCountUp();
@@ -4213,7 +4241,7 @@
   }
   function paPick(id) {
     var s = session, g = paGoal(id);
-    if (!s || !s.pa || s.pa.stage !== 'goal' || !g || !S.pa) return;
+    if (!s || !s.pa || s.pa.stage !== 'goal' || !g || !S.pa || paGoalsFor(s.pa.amount).indexOf(g) < 0) return;
     S.pa.goal = g.id; S.pa.goalDay = dayKey(); S.pa.checked = null; S.pa.n = 1;
     save();
     track('practical_action_completed', { action_id: PA.id, goal: g.id, sec: paSec(s), $set: { practical_goal: g.id } });
@@ -5150,47 +5178,70 @@
     }).join('');
   }
 
+  // 0.63 (Jonathan, 15.12: "איפה יש דברים מבולגנים וקשים לקריאה"; a user said the app looks messy): the profile was
+  // five screens of same-weight cards. Now: the level with four numbers under it, the week, the colors, the invite, the
+  // trading-account card, and then two short lists, "הגדרות" and "עזרה ומידע", one line per thing. The status and the
+  // daily goal each open a small sheet; the discharge calculator lives in the tools tab (its card stays here only for
+  // someone who has no tools tab).
+  function setRow(attrs, label, value, cls) {
+    return '<button class="set-row' + (cls ? ' ' + cls : '') + '" ' + attrs + '><span class="set-l">' + label + '</span>' +
+      (value ? '<span class="set-v">' + value + '</span>' : '') + ICON.chevron + '</button>';
+  }
+  function setSwitch(id, label, on, act, note) {
+    return '<div class="set-row tog"><span class="set-l" id="' + id + '">' + label + (note ? '<small>' + note + '</small>' : '') + '</span>' +
+      '<button class="switch" role="switch" aria-labelledby="' + id + '" aria-checked="' + !!on + '" data-act="' + act + '"></button></div>';
+  }
+  function statTile(icon, color, val, label) {
+    return '<div class="stat-cell"><b><span style="color:' + color + '">' + icon + '</span>' + val + '</b><span>' + label + '</span></div>';
+  }
   function renderProfile() {
     var acc = S.answered ? Math.round(S.correct / S.answered * 100) : 0;
     var r = levelInfo(S.xp);
     var missionsDone = Object.keys(S.missions).filter(function (k) { return S.missions[k].done; }).length;
-    var goals = CFG.goals.map(function (g) {
-      return '<button data-act="goal" data-xp="' + g.xp + '" aria-pressed="' + (S.goalXp === g.xp) + '">' + g.label + '<small>' + g.xp + ' נק׳ · ' + g.note + '</small></button>';
-    }).join('');
     var remTop = doneCount() > 0 && pushState() === 'off';
-    var html = '<div class="page"><div class="page-head"><h1>ההתקדמות שלי</h1>' +
+    var stNow = CFG.statuses.filter(function (x) { return x.id === S.status; })[0];
+    var goalNow = CFG.goals.filter(function (g) { return g.xp === S.goalXp; })[0];
+    var html = '<div class="page profile"><div class="page-head"><h1>ההתקדמות שלי</h1>' +
         (CT.enabled ? '<button class="help-btn" data-act="contact" data-from="profile_top" aria-label="צור קשר">' + ICON.help + '<span>עזרה</span></button>' : '') + '</div>' +
-      '<button class="card rank-card" data-act="explain" data-what="points">' +
-        '<span class="rank-badge big">' + ICON.coins + '</span>' +
-        '<span class="rank-txt"><span class="eyebrow">השלב שלך</span><b>' + esc(levelLabel(r)) + '</b>' +
-        '<span class="bar gold"><i style="width:' + fillPct(r.pct) + '%"></i></span>' +
-        '<span class="fine">' + nextLevelLine(r) + '</span></span></button>' +
+      '<div class="me-card">' +
+        '<button class="rank-card" data-act="explain" data-what="points">' +
+          '<span class="rank-badge big">' + ICON.coins + '</span>' +
+          '<span class="rank-txt"><span class="eyebrow">השלב שלך</span><b>' + esc(levelLabel(r)) + '</b>' +
+          '<span class="bar gold"><i style="width:' + fillPct(r.pct) + '%"></i></span>' +
+          '<span class="fine">' + nextLevelLine(r) + '</span></span></button>' +
+        '<div class="stat-strip">' +
+          statTile(ICON.flame, 'var(--flame)', currentStreak(), 'ימים ברצף') +
+          statTile(ICON.coin, 'var(--gold)', fmt(S.xp), 'נקודות') +
+          statTile(ICON.book, 'var(--brand)', ltr(doneCount() + '/' + LESSONS.length), 'שיעורים') +
+          (MISSIONS_ON ? statTile(ICON.target, 'var(--brand)', missionsDone, 'משימות') : statTile(ICON.check, 'var(--ok)', ltr(acc + '%'), 'נכונות')) +
+        '</div></div>' +
       // 0.40 (the fault check of 21.11: the reminder switch sat on the fourth screen of the profile): while the
       // reminder is off, and after a first lesson, its card comes right under the level
       (remTop ? reminderRow() : '') +
+      '<div class="card week"><div class="sk-head"><h2>השבוע שלי</h2><span class="chip">' + learned7() + ' מתוך 7 ימים</span></div>' + weekChart() +
+        '<p class="fine">הקו המקווקו הוא היעד היומי.' + (weekHasOff() ? ' עמודה כחולה עם מטרייה: יום חופש לרצף, לא יום למידה.' : '') + '</p></div>' +
       skinsCard() +
-      '<div class="stat-grid">' +
-        statBox(ICON.flame, 'var(--flame)', currentStreak(), 'ימים ברצף') +
-        statBox(ICON.coin, 'var(--gold)', fmt(S.xp), 'נקודות') +
-        statBox(ICON.book, 'var(--brand)', doneCount() + '/' + LESSONS.length, 'שיעורים') +
-        (MISSIONS_ON ? statBox(ICON.target, 'var(--brand)', missionsDone, 'משימות בוצעו') : statBox(ICON.trophy, 'var(--gold)', S.bestStreak, 'שיא רצף')) +
-        (DO.enabled ? statBox(ICON.dayoff, 'var(--q-blue)', S.daysOff, 'ימי חופש לרצף') : MISSIONS_ON ? statBox(ICON.trophy, 'var(--gold)', S.bestStreak, 'שיא רצף') : '') +
-        statBox(ICON.check, 'var(--ok)', acc + '%', 'תשובות נכונות') +
+      inviteBar('profile') + (toolInfo('discharge') ? '' : calcCard()) + accountCard() +
+      '<div class="sec-head"><h2>הגדרות</h2></div>' +
+      '<div class="set-list">' +
+        setRow('data-act="explain" data-what="status"', 'המצב שלי', stNow ? esc(stNow.label) : 'לבחור', 'status-card') +
+        setRow('data-act="explain" data-what="goal"', 'יעד יומי', goalNow ? esc(goalNow.label) + ' · ' + goalNow.xp + ' נק׳' : S.goalXp + ' נק׳') +
+        setSwitch('sound-l', 'צלילים ורטט', S.sound, 'sound') +
+        (remTop ? '' : reminderSetRow()) +
+        // 0.38: on Android every install ask says the home-screen icon is only until the app is on Google Play
+        (canInstall() ? setRow('data-act="install" data-placement="profile"', 'התקנה בטלפון<small>' + (IS_ANDROID ? 'עוד אין אותנו בגוגל פליי. עד שנעלה לשם, זו הדרך להתקין.'
+          : 'אייקון במסך הבית, מסך מלא, ועובד גם בלי קליטה.') + '</small>', '') : '') +
       '</div>' +
-      '<div class="card week"><h2>השבוע שלי</h2>' + weekChart() + '<p class="fine">ימי למידה ב-7 הימים האחרונים: ' + learned7() + ' מתוך 7. הקו המקווקו הוא היעד היומי.' +
-        (weekHasOff() ? ' עמודה כחולה עם מטרייה: יום חופש לרצף, לא יום למידה.' : '') + '</p></div>' +
-      inviteBar('profile') + pilotBar('profile') + calcCard() + accountCard() +
-      '<div class="card status-card"><h2>המצב שלי</h2><p class="fine">קובע אילו שיעורים מופיעים במסלול.</p><div class="seg two">' + statusButtons('status', S.status) + '</div></div>' +
-      '<div class="card"><h2>יעד יומי</h2><div class="seg">' + goals + '</div><p class="fine">ברירת המחדל: שיעור אחד ביום. אפשר להעלות מתי שרוצים.</p></div>' +
-      '<div class="card"><div class="toggle-row"><h2 id="sound-l">צלילים ורטט</h2><button class="switch" role="switch" aria-labelledby="sound-l" aria-checked="' + S.sound + '" data-act="sound"></button></div></div>' +
-      (remTop ? '' : reminderRow()) +
-      (canInstall() ? '<div class="card"><h2>התקנה בטלפון</h2><p>אייקון במסך הבית, מסך מלא, ועובד גם בלי קליטה.</p>' + playNote() + '<button class="btn ghost" data-act="install" data-placement="profile">איך מתקינים</button></div>' : '') +
-      contactCard() +
-      (PILOT || CT.enabled ? '' : '<div class="card"><h2>משוב</h2><p>מה לא היה ברור? מה חסר? כל הערה עוזרת.</p><button class="btn ghost" data-act="feedback" data-ctx="profile">לכתוב משוב</button></div>') +
-      '<div class="card"><h2>על ' + esc(CFG.appName) + '</h2><p>' + esc(CFG.disclaimer) + '. לפני החלטה על הכסף שלך כדאי לבדוק מול גורם מוסמך. ' + esc(CFG.examplesNote) + '</p>' +
-        (CFG.about ? '<button class="btn ghost" data-act="about" data-from="profile">' + esc(CFG.about.title) + '</button>' : '') +
-        '<div class="toggle-row"><span id="share-l">שיתוף נתוני שימוש אנונימיים</span><button class="switch" role="switch" aria-labelledby="share-l" aria-checked="' + S.share + '" data-act="share"></button></div>' +
-        '<p class="fine" data-act="version-tap">ההתקדמות נשמרת רק במכשיר הזה. גרסה ' + esc(CFG.version) + (S.team ? ' · מכשיר צוות' : '') + '.</p>' +
+      '<div class="sec-head"><h2>עזרה ומידע</h2></div>' +
+      '<div class="set-list">' +
+        (PILOT ? setRow('data-act="feedback" data-ctx="profile"', 'גרסת ניסיון: ספרו לנו מה לשפר', '', 'pilot-row') : '') +
+        (CT.enabled ? setRow('data-act="contact" data-from="profile_card"', 'צור קשר', 'וואטסאפ, הודעה או מייל') : '') +
+        (PILOT ? '' : setRow('data-act="feedback" data-ctx="profile"', CT.enabled ? 'לדרג את ' + esc(CFG.appName) : 'לכתוב משוב', '')) +
+        (CFG.about ? setRow('data-act="about" data-from="profile"', esc(CFG.about.title), '') : '') +
+        setRow('data-act="legal"', 'חשוב לדעת', 'לא ייעוץ השקעות') +
+        setSwitch('share-l', 'שיתוף נתוני שימוש אנונימיים', S.share, 'share') +
+      '</div>' +
+      '<div class="me-foot"><p class="fine" data-act="version-tap">ההתקדמות נשמרת רק במכשיר הזה. גרסה ' + esc(CFG.version) + (S.team ? ' · מכשיר צוות' : '') + '.</p>' +
         '<button class="btn text" data-act="reset">איפוס ההתקדמות</button></div>' +
       '</div>';
     markSkinsSeen(); // the "חדש" chips show on this render only, and the tab badge clears
@@ -5199,9 +5250,6 @@
   function weekHasOff() {
     for (var i = 0; i < 7; i++) { var k = dayKey(addDays(new Date(), -i)); if (!(S.days[k] > 0) && S.offUsed.indexOf(k) >= 0) return true; }
     return false;
-  }
-  function statBox(icon, color, val, label) {
-    return '<div class="stat-box"><span style="color:' + color + '">' + icon + '</span><div><b>' + val + '</b><span>' + label + '</span></div></div>';
   }
 
   // ---------- The first screen (0.22) ----------
@@ -6125,6 +6173,19 @@
     return '<div class="card"><div class="toggle-row"><h2 id="rem-l">תזכורת יומית</h2>' + ctrl + '</div><p class="fine">' + note + '</p>' +
       (st === 'install' ? '<button class="btn ghost" data-act="install" data-placement="profile">איך מתקינים</button>' : '') +
       (st === 'denied' && IS_NATIVE ? '<button class="btn ghost" data-act="native-settings">לפתוח את ההגדרות</button>' : '') + '</div>';
+  }
+
+  // 0.63: the same switch as one line in the profile's settings list (the card above stays for "the reminder is off")
+  function reminderSetRow() {
+    var st = pushState();
+    if (st === 'unsupported') return '';
+    var note = st === 'install' ? 'באייפון זה עובד רק מהאפליקציה המותקנת במסך הבית.'
+      : st === 'denied' ? (IS_NATIVE ? 'ההתראות חסומות. מאפשרים אותן בהגדרות האייפון, תחת ' + esc(CFG.appName) + ', וחוזרים לכאן.' : 'ההתראות חסומות. מאפשרים אותן בהגדרות הדפדפן או הטלפון ופותחים שוב.')
+      : remWhenText() + ', רק אם עוד לא עשית שיעור באותו יום.';
+    if (st === 'on' || st === 'off') return setSwitch('rem-l', 'תזכורת יומית', st === 'on', 'reminder-toggle', note);
+    return '<div class="set-row tog"><span class="set-l" id="rem-l">תזכורת יומית<small>' + note + '</small></span></div>' +
+      (st === 'install' ? setRow('data-act="install" data-placement="profile"', 'איך מתקינים', '') : '') +
+      (st === 'denied' && IS_NATIVE ? setRow('data-act="native-settings"', 'לפתוח את ההגדרות', '') : '');
   }
 
   // ---------- Install and updates ----------
@@ -7208,7 +7269,7 @@
     }
     if (id === 'pikadon_check') {
       var w = wishById(S.tools.check && S.tools.check.wish);
-      return w ? 'בדקת: ' + esc(w.label) + '. ' + (w.ok ? 'מותר מהיום ה-14 אחרי השחרור' : 'לא בחמש השנים הראשונות') : '';
+      return w ? 'בדקת: ' + esc(w.label) + ' · ' + (w.ok ? 'מותר' : 'לא ב-5 השנים הראשונות') : '';
     }
     if (id === 'time_machine' && S.tools.growth) { var g = growthState(); return 'בדקת: ' + money(g.amount) + ' ל-' + yearsText(g.years); }
     if (id === 'fees' && S.tools.fees) { var f = feesState(); return 'בדקת: פער של ' + pctText(f.gap) + ' ל-' + yearsText(f.years); }
@@ -7220,15 +7281,45 @@
     }
     return '';
   }
-  function toolCard(t, from) {
-    var seen = toolSeen(t.id), nt = nextTool();
-    var chip = t.open ? (seen ? '<span class="chip ok">פתוח</span>' : '<span class="chip gold">חדש</span>') : '<span class="chip lvl">' + ICON.lock + 'שלב ' + t.level + '</span>';
-    var sub = t.open ? toolSummary(t.id) || esc(toolTeaser(t.id)) : esc(toolTeaser(t.id));
-    return '<button class="tool-card t-' + t.id + (t.open ? ' open' : ' locked' + (nt && nt.id === t.id ? ' next' : '')) + '" data-act="tool" data-id="' + t.id + '" data-from="' + from + '"' +
-      (t.open ? '' : ' aria-label="' + esc(toolName(t.id).replace(/\?$/, '')) + (TOOL_FEM[t.id] ? ', נעולה, נפתחת בשלב ' : ', נעול, נפתח בשלב ') + t.level + '. ' + esc(toolTeaser(t.id)) + '"') + '>' +
-      '<span class="tc-ic">' + toolIcon(t.id) + (t.open ? '' : '<i class="tc-lock">' + ICON.lock + '</i>') + '</span>' +
-      '<span class="tc-txt"><span class="tc-top"><b>' + esc(toolName(t.id)) + '</b>' + chip + '</span><span class="tc-sub">' + sub + '</span></span>' +
-      ICON.chevron + '</button>';
+  // 0.62 (a user call, 15.12: "בארגז כלים, זה נראה מבולגן וקשה לקרוא"; Jonathan: "אולי אפילו זה יותר מדי פיצ'רים"):
+  // the tab is one grid of same-size tiles, open and locked together. A tile is an icon and a short name, and one more
+  // small thing at most: "חדש", the answer once the tool was used, "שלב N" when locked, or the bar on the next one.
+  // The long teaser stays in the locked sheet and in the label for screen readers.
+  function toolQ(id) {
+    var civ = S.status === 'civ';
+    return { left_at_discharge: toolName(id), discharge: 'כמה מענק ופיקדון יהיו לך?', pikadon_check: 'על מה מותר להוציא את הפיקדון?',
+      time_machine: civ ? 'מה 10 שנים עושות לסכום שבצד?' : 'מה 10 שנים עושות למענק שלך?', fees: 'כמה עולה חצי אחוז דמי ניהול?',
+      my_plan: civ ? 'לכל שקל שבצד יש תפקיד' : 'לכל שקל מהצבא יש תפקיד' }[id] || '';
+  }
+  // the answer on an open tile, as short as it gets ('' = not used yet)
+  function toolTileSub(id) {
+    if (id === 'left_at_discharge') { var lc = leftCalc(leftState()); return lc && lc.saving ? leftShek(lc.saving) + (leftSoldier() ? ' בשחרור' : ' בצד') : ''; }
+    if (id === 'discharge') { var e = calcEstimate(S.calc && calcState()); return e ? leftShek(e.pikadon + e.grant) + ' בשחרור' : ''; }
+    if (id === 'pikadon_check') { var w = wishById(S.tools.check && S.tools.check.wish); return w ? 'בדקת: ' + esc(w.label) : ''; }
+    if (id === 'my_plan') {
+      var c = planCalc(), st = planState();
+      if (!c || !c.complete) return '';
+      return st.savedAt && Date.now() - st.savedAt > planCfg().revisit * 864e5 ? '<b class="revisit">לבדוק שוב?</b>' : 'התוכנית מוכנה';
+    }
+    return toolSummary(id) ? 'בדקת' : '';
+  }
+  function toolTile(t, next, from) {
+    var sub = '', cls = 'tool-tile t-' + t.id;
+    if (t.open) {
+      var ans = toolTileSub(t.id);
+      sub = ans ? '<span class="tt-ans">' + ICON.check + '<span>' + ans + '</span></span>' : !toolSeen(t.id) ? '<span class="chip gold">חדש</span>' : '';
+    } else if (next) {
+      var pts = toolPointsTo(t), r = levelInfo(S.xp), base = CFG.levels[r.i].min, goal = CFG.levels[t.level - 1].min;
+      cls += ' locked tools-next';
+      sub = '<span class="tt-pts">עוד ' + plural(pts, 'נקודה', 'נק׳') + '</span><span class="bar gold"><i style="width:' + fillPct(goal > base ? (S.xp - base) / (goal - base) : 0) + '%"></i></span>';
+    } else {
+      cls += ' locked';
+      sub = '<span class="tt-lvl">' + ICON.lock + 'שלב ' + t.level + '</span>';
+    }
+    var label = esc(toolShort(t.id)) + '. ' + (t.open ? esc(toolQ(t.id)) : (TOOL_FEM[t.id] ? 'נעולה, נפתחת בשלב ' : 'נעול, נפתח בשלב ') + t.level + '. ' + esc(toolTeaser(t.id)));
+    return '<button class="' + cls + '" data-act="tool" data-id="' + t.id + '" data-from="' + from + '" aria-label="' + label + '">' +
+      '<span class="tt-ic">' + toolIcon(t.id) + (t.open ? '' : '<i class="tc-lock">' + ICON.lock + '</i>') + '</span>' +
+      '<b class="tt-name">' + esc(toolShort(t.id)) + '</b>' + sub + '</button>';
   }
   function toolLadder(tl, from) {
     return '<ul class="tool-ladder">' + tl.map(function (t) {
@@ -7237,20 +7328,14 @@
     }).join('') + '</ul>';
   }
   function renderTools() {
-    var tl = toolList(), open = tl.filter(function (t) { return t.open; }), locked = tl.filter(function (t) { return !t.open; }), nt = locked[0];
-    var html = '<div class="page tools-page"><h1>הכלים שלך</h1><p class="sub">' + (locked.length ? 'כל כמה שלבים נפתח כלי חדש. ' : '') + 'בוחרים, והאפליקציה מחשבת.</p>';
-    if (nt) {
-      var pts = toolPointsTo(nt), r = levelInfo(S.xp), base = CFG.levels[r.i].min, goal = CFG.levels[nt.level - 1].min;
-      html += '<button class="tools-next" data-act="tool" data-id="' + nt.id + '" data-from="tools">' +
-        '<span class="rank-badge">' + toolIcon(nt.id) + '</span>' +
-        '<span class="rank-txt"><b>הכלי הבא: ' + esc(toolShort(nt.id)) + ' · עוד ' + plural(pts, 'נקודה אחת', 'נקודות') + '</b><span>' + lessonsToGo(pts) + '</span></span>' +
-        '<span class="bar gold"><i style="width:' + fillPct(goal > base ? (S.xp - base) / (goal - base) : 0) + '%"></i></span></button>';
-    }
-    html += '<div class="tool-list">' + open.concat(locked).map(function (t) { return toolCard(t, 'tools'); }).join('') + '</div>';
+    var tl = toolList(), open = tl.filter(function (t) { return t.open; }), locked = tl.filter(function (t) { return !t.open; });
+    var html = '<div class="page tools-page"><h1>הכלים שלך</h1><p class="sub">בוחרים כלי, והוא מחשב בשבילך.</p>';
+    html += '<div class="tool-list">' + open.map(function (t) { return toolTile(t, false, 'tools'); }).join('') +
+      locked.map(function (t, i) { return toolTile(t, i === 0, 'tools'); }).join('') + '</div>';
     var nsk = nextSkin(), allSk = !nsk && skinList().length > 0; // 0.12: with every tool open, the next color is what points still bring
     if (!locked.length) html += '<p class="fine center">פתחת את כל הכלים' + (allSk ? ' והצבעים' : '') + '.' +
       (nsk ? ' הצבע הבא: ' + esc(skinName(nsk.id)) + ', בשלב ' + nsk.level + '.' : DO.enabled && !levelInfo(S.xp).last ? ' כל שלב נוסף עדיין נותן יום חופש לרצף.' : '') + '</p>';
-    html += '<p class="fine center">' + esc(CFG.disclaimer) + '. הסכומים שלך נשארים בטלפון.</p>';
+    html += '<p class="fine center">' + ICON.lock + 'הסכומים שלך נשארים בטלפון.</p>';
     if (CFG.about) html += '<p class="fine center about-link"><button class="legal-line" data-act="about" data-from="tools">' + ICON.user + esc(CFG.about.link) + '</button></p>';
     return html + '</div>';
   }
@@ -8505,7 +8590,12 @@
         track('goal_set', { goal_xp: S.goalXp, $set: { goal_xp: S.goalXp } });
         render(); if (sheetOpen) explainSheet('goal');
         break;
-      case 'status': setStatus(el.getAttribute('data-v'), el.getAttribute('data-source') || 'profile'); render(); break;
+      case 'status': {
+        var inStatusSheet = sheetOpen && !!el.closest('#sheet');
+        setStatus(el.getAttribute('data-v'), el.getAttribute('data-source') || 'profile'); render();
+        if (inStatusSheet) explainSheet('status'); // the sheet redraws with the new choice marked
+        break;
+      }
       case 'first-lesson': sfx.tap(); beginFirst('start_screen'); break;
       case 'pick-status': {
         sfx.tap();
