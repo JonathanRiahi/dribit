@@ -920,7 +920,8 @@
   // Picks n questions for a review round. First the open mistakes (in a round of several, at most `mistakes` of them,
   // so a round is never only the same mistakes again: "תיקון טעויות" is the place for all of them), then bank questions
   // that never came back, then lesson questions that never came back, then whatever came back longest ago. What came
-  // back in the last two rounds waits for the end of the line. In one round: one question per topic, at most `perLesson`
+  // back in the last two rounds waits for the end of the line. In one round: one question per topic (and not a topic of
+  // the round before), at most `perLesson`
   // from one lesson and at most `tf` true/false ones (a coin toss). When the pool is too small the limits are dropped.
   function pickReview(pool, n, opt) {
     opt = opt || {};
@@ -936,11 +937,13 @@
     var lessons = {}; pool.forEach(function (q) { lessons[q.lessonId] = 1; });
     var perLesson = Math.max(1, Math.ceil(n / Math.max(1, Object.keys(lessons).length)));
     var maxMistakes = opt.mistakes != null ? opt.mistakes : n, maxTf = opt.tf != null ? opt.tf : n;
-    var out = [], byLesson = {}, topics = {}, tf = 0, mis = 0;
+    var out = [], byLesson = {}, topics = {}, prev = {}, tf = 0, mis = 0;
+    // a topic that was in the last round sits this one out (an open mistake still comes back)
+    if (N) Object.keys(A).forEach(function (id) { if (A[id] === N && RB.topic[id]) prev[RB.topic[id]] = 1; });
     list.forEach(function (q) {
       if (out.length >= n) return;
       var t = RB.topic[q.id], isTf = q.type === 'trueFalse', open = S.mistakes[q.id] > 0 && !fresh(q);
-      if ((t && topics[t]) || (byLesson[q.lessonId] || 0) >= perLesson || (isTf && tf >= maxTf) || (open && mis >= maxMistakes)) return;
+      if ((t && (topics[t] || (prev[t] && !open))) || (byLesson[q.lessonId] || 0) >= perLesson || (isTf && tf >= maxTf) || (open && mis >= maxMistakes)) return;
       out.push(q); byLesson[q.lessonId] = (byLesson[q.lessonId] || 0) + 1;
       if (t) topics[t] = 1; if (isTf) tf++; if (open) mis++;
     });
