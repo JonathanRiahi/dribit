@@ -836,7 +836,9 @@
   // Every event carries ret / val / short for the tests this device is in. ?ret=focus|base, ?val=value|base and
   // ?short=short|base pin a device (for checking); team devices see the B arm unless pinned.
   var AB = { ret: { cfg: 'returnLandTest', b: 'focus', salt: 'ret1' }, val: { cfg: 'valueFirstTest', b: 'value', salt: 'val1' },
-    short: { cfg: 'lessonShortTest', b: 'short', salt: 'short1' } };
+    short: { cfg: 'lessonShortTest', b: 'short', salt: 'short1' },
+    // 0.67: the returners' screens (focusDone, moneyMetric, echo) as an A/B test, config.returnBackTest, ?back=new|base
+    back: { cfg: 'returnBackTest', b: 'new', salt: 'back1' } };
   var abCache = {};
   function abArm(name) {
     if (abCache.hasOwnProperty(name)) return abCache[name];
@@ -1529,7 +1531,7 @@
     p.reminders_on = !!(S.reminder && S.reminder.on);
     p.fx = fxGroup(); // 0.59: the answer-effects test group
     try { p.rem_ask = remAskGroup(); } catch (e) { /* 0.60: the reminder-ask test group; never stops an event */ }
-    try { ['ret', 'val', 'short'].forEach(function (n) { var a = abArm(n); if (a) p[n] = a; }); } catch (e) { /* 0.60: the other tests' groups */ }
+    try { ['ret', 'val', 'short', 'back'].forEach(function (n) { var a = abArm(n); if (a) p[n] = a; }); } catch (e) { /* 0.60: the other tests' groups */ }
     var d = new Date(); p.local_hour = d.getHours(); p.weekday = d.getDay(); // 0 = Sunday
     if (root) p.view = screenName();
     p.$os = UA.os; if (UA.osv) p.$os_version = UA.osv; p.$browser = UA.browser; p.$device_type = UA.device;
@@ -4663,7 +4665,11 @@
   // Jonathan 19.12 ("תעשה את 1, 2, 3 ו-4"). Plan 3.1 freezes the start of the path until 11.1 (lesson 1, its done screen,
   // the goal and the reminder ask) and the baseline group is read from 20.12, so all of this is only for someone who came
   // back: today is not their first day, and a lesson was already finished before. Day 0 renders exactly as in 0.66.
-  function returner() { return isDayKey(S.firstDay) && S.firstDay !== dayKey() && doneCount() >= 1; }
+  // Jonathan 19.12 ("האם צריך לעשות על PR 114 AB? אם כן, תעשה לפני שאני ממזג"): half of the people (config.returnBackTest,
+  // by their anonymous id) get these screens ('new'), half keep 0.66 ('base'), so the week-1 return of the 20.12 baseline
+  // can be read on 'base' and the two halves compared. Every event carries back = 'new' | 'base'. The goal check still
+  // keeps its day in the log for both halves (nothing on the screen changes for 'base').
+  function returner() { return abArm('back') === 'new' && isDayKey(S.firstDay) && S.firstDay !== dayKey() && doneCount() >= 1; }
   var FOCUS = CFG.focusDone || { enabled: false }, MM = CFG.moneyMetric || { enabled: false }, ECHO = CFG.echo || { enabled: false };
   // 1. the done screen of a lesson (not lesson 1, not a practice or a streak rescue) as one result and one big button
   function focusDone(s) { return !!(FOCUS.enabled && s && s.mode === 'lesson' && s.lesson && returner() && doneCount() >= 2); }

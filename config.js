@@ -390,6 +390,10 @@ window.DRIBIT_CONFIG = {
   //    kind: daily = ה-₪ ביום משיעור 1 (או מהמחשבון), growth = חצי מזה בחודש ל-10 שנים ב-10% בשנה (ממוצע של העבר,
   //    לא הבטחה), release = תאריך השחרור מהמחשבון "כמה יישאר לך בשחרור?". בלי תשובה מתאימה אין קופסה. {daily} {month}
   //    {half} {grow} {years} {release} {left} מתמלאים לבד. אירוע: echo_shown (בלי הסכום).
+  // 0.67 (יהונתן, 19.12: "האם צריך לעשות על PR 114 AB? אם כן, תעשה"): שלושת הדברים כניסוי A/B. חצי מהאנשים (קבוע לפי המזהה
+  // האנונימי, מלח משלו) מקבלים אותם ('new'), החצי השני נשאר כמו ב-0.66 ('base'). על כל אירוע back = 'new' | 'base'.
+  // ?back=new או ?back=base מקבע מכשיר לבדיקה. enabled: false = אף אחד לא מקבל אותם. share: 1 = כולם, אחרי הקריאה.
+  returnBackTest: { enabled: true, key: 'back1', share: 0.5 },
   focusDone: { enabled: true },
   moneyMetric: { enabled: true, days: 7, home: true },
   echo: {
