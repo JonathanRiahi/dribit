@@ -840,7 +840,9 @@
     // 0.67: the returners' screens (focusDone, moneyMetric, echo) as an A/B test, config.returnBackTest, ?back=new|base
     back: { cfg: 'returnBackTest', b: 'new', salt: 'back1' },
     // 0.68.1: the reminder wording test (config.reminderCopyTest): 'new' = the 0.68 lines, 'base' = the lines before them
-    copy: { cfg: 'reminderCopyTest', b: 'new', salt: 'copy1' } };
+    copy: { cfg: 'reminderCopyTest', b: 'new', salt: 'copy1' },
+    // 0.70: lessons with almost no reading (config.lessonFlow2), ?flow=new|base
+    flow: { cfg: 'lessonFlow2', b: 'new', salt: 'flow1' } };
   var abCache = {};
   function abArm(name) {
     if (abCache.hasOwnProperty(name)) return abCache[name];
@@ -859,6 +861,25 @@
     for (var i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
     return (abCache[name] = (h % 1000) / 1000 < (c.share != null ? +c.share : 0.5) ? t.b : 'base');
   }
+
+  // ---------- 0.70: lessons with almost no reading (config.lessonFlow2) ----------
+  // Jonathan, 19.12 ("אין להם כוח לקרוא... תעבוד עכשיו בלילה לשנות את כל השיעורים"). In this flow a question marked "pre"
+  // comes BEFORE its card. A right answer earns its points and one line of why, and the card is skipped. A wrong one gets
+  // a soft answer (gold, not a mistake), then the card, and the question comes back once at the end (two such at most).
+  // After two soft misses in a row the next card comes before its question. Cards show their short text ("mini"); the full
+  // text opens under "עוד הסבר". Questions and screens marked f2 exist only here, those marked f1 only in the old flow.
+  // F2 is decided when the content is indexed. Day 0 keeps the old flow unless config.lessonFlow2.day0 (the start of the
+  // path is frozen until 11.1, plan 3.1); a device pinned with ?flow=new always gets the new one (for checking).
+  var F2C = CFG.lessonFlow2 || {}, F2 = false;
+  function flow2Now() {
+    if (abArm('flow') !== 'new') return false;
+    var pin = null;
+    try { pin = localStorage.getItem('dribit-ab-flow'); } catch (e) { /* private mode */ }
+    if (pin === 'new' || F2C.day0) return true;
+    return isDayKey(S.firstDay) && S.firstDay !== dayKey() &&
+      Object.keys(S.lessons || {}).some(function (k) { return S.lessons[k] && S.lessons[k].done; });
+  }
+  function f2Has(x) { return F2 ? !x.f1 : !x.f2; }
 
   // ---------- Content ----------
   var DATA = null, UNITS = [], LESSONS = [], BY_ID = {}, QUESTIONS = {}, SOURCES = Object.create(null);
@@ -896,8 +917,8 @@
       var ls = units[i].lessons.filter(aud);
       if (!ls.length) continue;
       var l = ls[0];
-      var scr = l.screens.filter(function (s) { return aud(s) && (s.type !== 'calculator' || calcEnabled()); });
-      return { lesson: l, minutes: Math.max(3, Math.round((scr.length * 45 + l.questions.filter(aud).length * 30) / 60)) };
+      var scr = l.screens.filter(function (s) { return aud(s) && f2Has(s) && (s.type !== 'calculator' || calcEnabled()); });
+      return { lesson: l, minutes: Math.max(3, Math.round((scr.length * 45 + l.questions.filter(aud).filter(f2Has).length * 30) / 60)) };
     }
     return null;
   }
@@ -972,6 +993,7 @@
   }
   function indexContent() {
     UNITS = []; LESSONS = []; BY_ID = {}; QUESTIONS = {}; SOURCES = cleanSources(DATA.sources);
+    try { F2 = flow2Now(); } catch (e) { F2 = false; }
     glossInit(DATA.glossary);
     reviewInit(DATA.review);
     orderedUnits(S.startUnit).forEach(function (u) {
@@ -989,8 +1011,8 @@
       vis.forEach(function (l, i) {
         l.n = i + 1;
         l.order = LESSONS.length;
-        l.vScreens = l.screens.filter(screenShown);
-        l.vQuestions = l.questions.filter(visible);
+        l.vScreens = l.screens.filter(screenShown).filter(f2Has);
+        l.vQuestions = l.questions.filter(visible).filter(f2Has);
         // 0.60 (E22): the short first lesson. The dropped cards and their questions are gone everywhere for this person
         // (the lesson, its points and minutes, practice, reviews), so nothing is ever asked that they were not shown.
         var SH = CFG.lessonShortTest || {};
@@ -1218,6 +1240,7 @@
   function lessonSteps(l) {
     var screenStep = function (sc) { return { kind: 'screen', s: sc, n: l.vScreens.indexOf(sc), of: l.vScreens.length }; };
     if (!l.flow) return l.vScreens.map(screenStep).concat(l.vQuestions.map(function (q) { return buildQuestionStep(q); }));
+    if (F2) return lessonSteps2(l);
     var at = {}, steps = [];
     l.vQuestions.forEach(function (q) { var k = q.at || '_end'; (at[k] = at[k] || []).push(q); });
     var add = function (k) { (at[k] || []).forEach(function (q) { steps.push(buildQuestionStep(q)); }); delete at[k]; };
@@ -1227,9 +1250,38 @@
     Object.keys(at).forEach(add); // "_end", or a card id that does not exist
     return steps;
   }
+  // 0.70: the new flow. A card with a "pre" question waits behind it (shown only after a soft miss, or on "עוד הסבר").
+  function screenStep2(l, sc) { return { kind: 'screen', s: sc, n: l.vScreens.indexOf(sc), of: l.vScreens.length, f2: true }; }
+  function lessonSteps2(l) {
+    var at = {}, steps = [];
+    l.vQuestions.forEach(function (q) { var k = q.at || '_end'; (at[k] = at[k] || []).push(q); });
+    var add = function (list) { (list || []).forEach(function (q) { steps.push(buildQuestionStep(q)); }); };
+    add(at.start); delete at.start;
+    l.vScreens.forEach(function (sc) {
+      var qs = (sc.id && at[sc.id]) || [];
+      if (sc.id) delete at[sc.id];
+      var pre = qs.filter(function (q) { return q.pre; });
+      add(pre);
+      if (!pre.length) steps.push(screenStep2(l, sc));
+      add(qs.filter(function (q) { return !q.pre; }));
+    });
+    Object.keys(at).forEach(function (k) { add(at[k]); });
+    return steps;
+  }
+  function teachCard(q) {
+    var l = session && session.lesson, out = null;
+    if (l && q.at) l.vScreens.forEach(function (sc) { if (!out && sc.id === q.at) out = sc; });
+    return out;
+  }
+  function cardInSteps(sc) { return session.steps.some(function (x) { return x.kind === 'screen' && x.s === sc; }); }
+  // a "pre" question that still stands before its card: this lesson, first time, nothing shown yet
+  function preOpen(st) { return F2 && session && session.mode === 'lesson' && st.kind === 'q' && !!st.q.pre && !st.retry && !st.review && !st.taught; }
+
   // 0.29: the time on the lesson card is what people really take. Lesson 0.2, first time: half finish in under
   // 3 minutes (median 174 s over 5 cards and 5 questions), so about 20 s a card and 15 s a question.
   function lessonMinutes(l) {
+    // 0.70: in the new flow most cards are skipped or short, so a card counts 8 s and the floor is 2 minutes
+    if (F2 && l.flow) return Math.max(2, Math.round((l.vScreens.length * 8 + l.vQuestions.length * 15) / 60));
     return Math.max(3, Math.round((l.vScreens.length * 20 + l.vQuestions.length * 15) / 60));
   }
   // The speed bonus keeps its roomier clock from before 0.29 (45 s a card, 30 s a question), so the shorter
@@ -1533,7 +1585,8 @@
     p.reminders_on = !!(S.reminder && S.reminder.on);
     p.fx = fxGroup(); // 0.59: the answer-effects test group
     try { p.rem_ask = remAskGroup(); } catch (e) { /* 0.60: the reminder-ask test group; never stops an event */ }
-    try { ['ret', 'val', 'short', 'back'].forEach(function (n) { var a = abArm(n); if (a) p[n] = a; }); } catch (e) { /* 0.60: the other tests' groups */ }
+    try { ['ret', 'val', 'short', 'back', 'flow'].forEach(function (n) { var a = abArm(n); if (a) p[n] = a; }); } catch (e) { /* 0.60: the other tests' groups */ }
+    p.f2 = F2; // 0.70: the lessons this device gets right now (the new flow or the old one)
     try { p.rem_copy = remCopy(); } catch (e) { /* 0.68.1: the reminder wording test group */ }
     var d = new Date(); p.local_hour = d.getHours(); p.weekday = d.getDay(); // 0 = Sunday
     if (root) p.view = screenName();
@@ -3785,11 +3838,12 @@
     S.inProgress = {
       lessonId: session.lesson.id, idx: session.idx, combo: session.combo, maxCombo: session.maxCombo,
       firstTry: session.firstTry, firstTryRight: session.firstTryRight, reviewRight: session.reviewRight,
-      xp: session.xp, activeMs: elapsed(), savedAt: Date.now(),
+      xp: session.xp, activeMs: elapsed(), savedAt: Date.now(), f2: F2, preMiss: session.preMiss || 0, preAgain: session.preAgain || 0,
       steps: session.steps.map(function (st) {
-        if (st.kind === 'screen') return { k: 's', n: st.n };
+        if (st.kind === 'screen') return { k: 's', n: st.n, g: st.g ? st.g.n : undefined };
         return {
           k: 'q', id: st.q.id, review: st.review, retry: st.retry, checked: st.checked, sel: st.sel, right: st.right,
+          soft: st.soft || undefined, taught: st.taught || undefined, again: st.again || undefined,
           order: st.order || null, o: st.o || null, gain: st.gain || 0, praise: st.praise || '',
           m: st.m ? { a: st.m.a, b: st.m.b, matched: st.m.matched, mistakes: st.m.mistakes, wrong: st.m.wrong || [] } : null
         };
@@ -3811,19 +3865,26 @@
   function restoreSession(ip) {
     var l = BY_ID[ip.lessonId];
     if (!shown(l) || !ip.steps || Date.now() - ip.savedAt > RESUME_DAYS * 864e5) return null;
-    if (ip.steps.filter(function (x) { return x.k === 's'; }).length !== l.vScreens.length) return null;
+    if (!!ip.f2 !== F2) return null; // 0.70: the flow changed since (day 0 to day 1, or the switch): the lesson starts over
+    if (!F2 && ip.steps.filter(function (x) { return x.k === 's'; }).length !== l.vScreens.length) return null;
     var steps = [], ok = true;
     ip.steps.forEach(function (x) {
       if (x.k === 's') {
         var sc = l.vScreens[x.n];
         if (!sc) { ok = false; return; }
-        steps.push({ kind: 'screen', s: sc, n: x.n, of: l.vScreens.length });
+        var scSt = { kind: 'screen', s: sc, n: x.n, of: l.vScreens.length };
+        if (F2) scSt.f2 = true;
+        if (x.g != null && sc.type === 'grow') scSt.g = { n: +x.g || 0 };
+        steps.push(scSt);
         return;
       }
       var q = QUESTIONS[x.id];
       if (!q) { ok = false; return; }
       var st = buildQuestionStep(q, { review: x.review, retry: x.retry });
       st.checked = x.checked; st.sel = x.sel; st.right = x.right; st.gain = x.gain; st.praise = x.praise;
+      if (x.soft) st.soft = true;
+      if (x.taught) st.taught = true;
+      if (x.again) st.again = true;
       if (x.order) { if (!st.order || x.order.length !== st.order.length) { ok = false; return; } st.order = x.order; } // a question whose options changed starts over
       if (x.o) st.o = x.o;
       if (x.m && st.m) { st.m.a = x.m.a; st.m.b = x.m.b; st.m.matched = x.m.matched; st.m.mistakes = x.m.mistakes; st.m.wrong = x.m.wrong || []; }
@@ -3839,6 +3900,7 @@
     s.combo = ip.combo || 0; s.maxCombo = ip.maxCombo || 0;
     s.firstTry = ip.firstTry || 0; s.firstTryRight = ip.firstTryRight || 0; s.reviewRight = ip.reviewRight || 0;
     s.xp = ip.xp || 0; s.activeMs = ip.activeMs || 0;
+    s.preMiss = ip.preMiss || 0; s.preAgain = ip.preAgain || 0;
     s.trackedIdx = s.idx === saved ? s.idx : -1; // step_viewed was sent when the saved screen was first shown
     s.resumed = { jumped: s.idx !== saved, answered: answered, savedAt: ip.savedAt };
     return s;
@@ -3876,6 +3938,63 @@
   function screenBox(s, seen) {
     return s.example ? '<div class="example"><span class="eyebrow">' + esc(s.exampleLabel || 'דוגמה') + '</span><p>' + gl(s.example, seen) + '</p></div>' : '';
   }
+  // 0.70: a card in the new flow. Its short text ("mini": a bold line, up to about 20 words more, the numbers box); the
+  // full text of the old card opens under "עוד הסבר". A card without "mini" shows as it always did.
+  function miniOf(s) { return F2 && isRec(s.mini) ? s.mini : null; }
+  function screenText2(st, seen) {
+    var s = st.s, m = miniOf(s);
+    if (!m) return screenText(s, seen) + screenBox(s, seen);
+    if (seen) glossScan(s.title, seen);
+    var ex = m.example === undefined ? s.example : m.example, exLabel = m.exampleLabel || s.exampleLabel || 'דוגמה';
+    return (m.lead ? '<p class="lead-line">' + gl(m.lead, seen) + '</p>' : '') + (m.body ? '<p>' + gl(m.body, seen) + '</p>' : '') +
+      (ex ? '<div class="example"><span class="eyebrow">' + esc(exLabel) + '</span><p>' + gl(ex, seen) + '</p></div>' : '') +
+      (st.more ? '<div class="mini-more">' + (s.lead && s.lead !== m.lead ? '<p class="lead-line">' + esc(s.lead) + '</p>' : '') + '<p>' + esc(s.body) + '</p>' +
+          (s.example && s.example !== ex ? '<p class="ex">' + (s.exampleLabel ? '<b>' + esc(s.exampleLabel) + ': </b>' : '') + esc(s.example) + '</p>' : '') + '</div>'
+        : '<button class="more-btn" data-act="card-more">' + ICON.book + 'עוד הסבר</button>');
+  }
+  // 0.70: the "עוד שנה" screen (type "grow"): each tap adds one bar, split into what was put in and what it earned (or,
+  // for a debt, what it cost). s.grow: start, monthly (a deposit each month, years as periods) or add (each period),
+  // rate (% a period), max, min (taps before "המשך"), per ['שנה', 'שנים'], base / gain (the two labels), debt, hints, fine.
+  function growAt(g, n) {
+    var r = (+g.rate || 0) / 100, start = +g.start || 0, k = Math.pow(1 + r, n);
+    if (g.monthly) return { v: fv(start, +g.monthly, r, n), base: start + 12 * n * g.monthly };
+    var add = +g.add || 0;
+    return { v: start * k + (r ? add * (k - 1) / r : add * n), base: start + add * n };
+  }
+  function growWidget(st) {
+    var s = st.s, g = s.grow || {}, n = st.g ? st.g.n : 0, max = +g.max || 30, per = g.per || ['שנה', 'שנים'];
+    var top = Math.max(growAt(g, Math.max(n, +g.span || 5)).v, growAt(g, 0).v, 1), bars = '';
+    for (var y = 0; y <= n; y++) {
+      var a = growAt(g, y), tot = Math.max(a.v, a.base);
+      bars += '<span class="' + (y === n && n ? 'new' : '') + '" style="height:' + Math.max(2, Math.round(tot / top * 1000) / 10) + '%">' +
+        '<i style="height:' + Math.round(Math.min(a.v, a.base) / (tot || 1) * 1000) / 10 + '%"></i></span>';
+    }
+    var now = growAt(g, n), diff = Math.round(now.v - now.base), hint = '';
+    (g.hints || []).forEach(function (h) { if (n >= h[0]) hint = h[1]; });
+    return '<div class="grow' + (g.debt ? ' debt' : '') + (now.v < now.base ? ' loss' : '') + '">' +
+      '<div class="grow-legend"><span><i class="b"></i>' + esc(g.base || 'מה ששמת') + '</span><span><i class="g"></i>' + esc(g.gain || 'הרווח') + '</span></div>' +
+      '<div class="grow-bars" aria-hidden="true">' + bars + '</div>' +
+      '<div class="grow-stat"><span class="grow-when">' + (n ? 'אחרי ' + plural(n, per[0], per[1]) : esc(g.zero || 'היום')) + '</span>' +
+        '<b class="grow-val">' + shekels(Math.round(now.v)) + '</b></div>' +
+      '<p class="grow-diff">' + (n ? esc(g.gain || 'הרווח') + ': <b>' + shekels(Math.abs(diff)) + '</b>' : '&nbsp;') + '</p>' +
+      '<p class="grow-hint">' + esc(hint) + '</p>' +
+      '<button class="btn gold" data-act="grow-more"' + (n >= max ? ' disabled' : '') + '>' + esc(n >= max ? (g.end || 'זהו, הגענו לסוף') : (g.more || 'עוד ' + per[0])) + '</button>' +
+      (g.fine ? '<p class="fine">' + esc(g.fine) + '</p>' : '') + '</div>';
+  }
+  function growMore() {
+    var st = step();
+    if (!st || st.kind !== 'screen' || st.s.type !== 'grow') return;
+    var g = st.s.grow || {}, max = +g.max || 30;
+    st.g = st.g || { n: 0 };
+    if (st.g.n >= max) return;
+    var before = growAt(g, st.g.n).v;
+    st.g.n++;
+    sfx.tap(); buzz(12, 'light');
+    if (st.g.n === 1 || st.g.n === (+g.min || 3) || st.g.n === max) track('grow_tapped', { lesson_id: session.lesson ? session.lesson.id : null, screen_id: st.s.id || null, taps: st.g.n, max: max });
+    render();
+    var last = root.querySelector('.grow-bars span:last-child'), d = Math.round(growAt(g, st.g.n).v - before - (g.monthly ? 12 * g.monthly : (+g.add || 0)));
+    if (last && d) floatText(last, (d > 0 ? '+' : '') + fmt(d) + ' ₪');
+  }
 
   // 0.42: a new step slides in from the side the last one left to (a tap on "המשך" = forward, from the left in RTL; "אחורה"
   // = from the right; a swipe = against the swipe). Only when the step changes, not on every tap inside it.
@@ -3886,21 +4005,25 @@
   }
   function renderPlayer() {
     var st = step();
-    var cls = 'player u' + unitOfStep(st) + (st.justChecked ? ' just' + (st.right ? ' got' : ' miss') : '') + (session.mode === 'skip' ? ' skip-mode' : '') + (fxRich() ? ' fx-rich' : '');
+    var cls = 'player u' + unitOfStep(st) + (st.justChecked ? ' just' + (st.right ? ' got' : st.soft ? '' : ' miss') : '') + (session.mode === 'skip' ? ' skip-mode' : '') + (fxRich() ? ' fx-rich' : '');
     var seen = glossSeen(), enter = stepEnter();
     if (st.kind === 'screen') {
       var dots = '';
       for (var i = 0; i < st.of; i++) dots += '<i class="' + (i === st.n ? 'on' : '') + '"></i>';
       return '<div class="' + cls + '">' + playerTop() +
         '<div class="stage gutter' + enter + '">' +
-          '<div class="kicker">' + esc(session.lesson.title) + ' · הסבר ' + (st.n + 1) + ' מתוך ' + st.of + '</div>' +
-          '<article class="explain-card' + (st.s.type === 'calculator' ? ' calc-screen' : '') + (st.s.pic ? ' has-pic' : '') + '">' + picHtml(st.s) + '<h2>' + esc(st.s.title) + '</h2>' + screenText(st.s, seen) +
-            echoBox(st) + (st.s.type === 'calculator' ? calcWidget('lesson') : screenBox(st.s, seen)) + // 0.67: their own number first
+          '<div class="kicker">' + esc(session.lesson.title) + (st.f2 ? '' : ' · הסבר ' + (st.n + 1) + ' מתוך ' + st.of) + '</div>' +
+          '<article class="explain-card' + (st.s.type === 'calculator' ? ' calc-screen' : '') + (st.s.type === 'grow' ? ' grow-screen' : '') + (st.s.pic && st.s.type !== 'grow' ? ' has-pic' : '') + '">' +
+            (st.s.type === 'grow' ? '' : picHtml(st.s)) + '<h2>' + esc(st.s.title) + '</h2>' +
+            (st.s.type === 'grow' ? (st.s.lead ? '<p class="lead-line">' + gl(st.s.lead, seen) + '</p>' : '') + growWidget(st)
+              : st.f2 && miniOf(st.s) ? screenText2(st, seen) + echoBox(st)
+              : screenText(st.s, seen) + echoBox(st) + (st.s.type === 'calculator' ? calcWidget('lesson') : screenBox(st.s, seen))) + // 0.67: their own number first
           '</article>' +
-          '<div class="dots" aria-hidden="true">' + dots + '</div>' + swipeHint() +
+          (st.f2 ? '' : '<div class="dots" aria-hidden="true">' + dots + '</div>') + swipeHint() +
           legalLine(false) +
         '</div>' +
-        '<div class="player-foot gutter"><button class="btn" data-act="next">' + (st.n + 1 === st.of && !session.lesson.flow ? 'לשאלות' : 'המשך') + '</button></div></div>';
+        '<div class="player-foot gutter"><button class="btn" data-act="next"' + (st.s.type === 'grow' && (st.g ? st.g.n : 0) < Math.min(+((st.s.grow || {}).min) || 3, +((st.s.grow || {}).max) || 30) ? ' disabled' : '') + '>' +
+          (st.n + 1 === st.of && !session.lesson.flow ? 'לשאלות' : 'המשך') + '</button></div></div>';
     }
     return '<div class="' + cls + ' qt' + (session.idx % 4) + '">' + playerTop() +
       '<div class="stage gutter' + enter + '">' + questionHead(st, seen) + questionBody(st) + legalLine(true) + '</div>' + questionFoot(st) + '</div>';
@@ -3947,7 +4070,10 @@
       : session.mode === 'skip' ? 'מבחן קפיצה · ' + (session.idx + 1) + ' מתוך ' + stepCount()
       : q.guess ? 'ניחוש · אין כאן טעויות'
       : st.retry ? 'עוד ניסיון'
+      : st.again ? 'עכשיו, אחרי ההסבר'
+      : preOpen(st) || st.soft ? esc(q.label || 'מה נראה לך?')
       : q.label && !st.review ? esc(q.label)
+      : F2 && q.transfer && !st.review && !st.retry ? 'ועכשיו, מצב חדש'
       : st.review ? 'חזרה' + (BY_ID[q.lessonId] && (!session.lesson || BY_ID[q.lessonId] !== session.lesson) ? ' · ' + esc(BY_ID[q.lessonId].title) : '')
       : q.type === 'trueFalse' ? 'נכון או לא נכון?'
       : q.type === 'match' ? 'התאמה'
@@ -3987,9 +4113,10 @@
         if (it === undefined) {
           slots += '<li class="slot empty"><span class="num-badge">' + (i + 1) + '</span></li>';
         } else {
-          var sc = 'slot filled' + (st.checked ? (it === i ? ' right' : ' wrong') : '');
+          var sc = 'slot filled' + (st.checked ? (it === i ? ' right' : st.soft ? ' soft' : ' wrong') : '');
           slots += '<li><button class="' + sc + '" data-act="order-unpick" data-pos="' + i + '"' + (st.checked ? ' disabled' : '') + '>' +
-            '<span class="num-badge">' + (i + 1) + '</span><span>' + esc(q.items[it]) + '</span></button></li>';
+            '<span class="num-badge">' + (i + 1) + '</span><span>' + esc(q.items[it]) + '</span>' +
+            (st.checked && q.notes && q.notes[it] ? '<span class="slot-note">' + esc(q.notes[it]) + '</span>' : '') + '</button></li>';
         }
       }
       var left = o.pool.filter(function (x) { return o.picked.indexOf(x) < 0; });
@@ -3999,23 +4126,28 @@
       return '<ol class="order-slots">' + slots + '</ol>' +
         (pool && !st.checked ? '<div class="order-pool">' + pool + '</div>' : '');
     }
-    var tf = q.type === 'trueFalse';
+    var tf = q.type === 'trueFalse', duel = q.style === 'duel' && q.options.length === 2;
     var opts = st.order.map(function (oi, pos) {
       var c = 'opt';
       if (st.checked) {
         if (oi === q.correctIndex) c += ' right';
-        else if (oi === st.sel) c += q.guess ? ' sel' : ' wrong'; // a guess is never marked wrong
+        else if (oi === st.sel) c += q.guess ? ' sel' : st.soft ? ' soft' : ' wrong'; // a guess is never marked wrong
       } else if (oi === st.sel) c += ' sel';
+      if (duel) { // 0.70: "מי ינצח?": two big cards, "name|what they do"
+        var dp = String(q.options[oi]).split('|');
+        return '<button class="' + c + ' duel-opt" data-act="pick" data-i="' + oi + '" style="--i:' + pos + '"' + (st.checked ? ' disabled' : '') + '>' +
+          '<b>' + esc(dp[0]) + '</b>' + (dp[1] ? '<span>' + esc(dp[1]) + '</span>' : '') + '</button>';
+      }
       return '<button class="' + c + '" data-act="pick" data-i="' + oi + '" style="--i:' + pos + '"' + (st.checked ? ' disabled' : '') + '>' +
         (tf ? '' : '<span class="key">' + HEB_LETTERS[pos] + '</span>') + '<span>' + esc(q.options[oi]) + '</span></button>';
     }).join('');
-    return '<div class="options' + (tf ? ' tf' : '') + '">' + opts + '</div>';
+    return '<div class="options' + (tf ? ' tf' : '') + (duel ? ' duel' : '') + '">' + opts + '</div>';
   }
 
   function correctText(q) {
     if (q.type === 'numeric') return fmt(q.answer) + (q.unit ? ' ' + q.unit : '');
     if (q.type === 'match' || q.type === 'order') return '';
-    return q.options[q.correctIndex];
+    return q.style === 'duel' ? String(q.options[q.correctIndex]).split('|')[0] : q.options[q.correctIndex];
   }
 
   // "מקור: כל זכות, פיקדון אישי..." under an explanation: one tap to check the fact on an official page (Shahar, 19.10)
@@ -4051,11 +4183,21 @@
         '<p>' + esc(said) + '</p></div></div>' +
         '<button class="btn ok" data-act="next">בואו נראה למה</button></div>';
     }
-    if (!right && q.type === 'order') fix = '<p>הסדר הנכון:</p><ol class="ans-list">' + q.items.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>';
+    if (!right && q.type === 'order') fix = '<p>הסדר הנכון:</p><ol class="ans-list">' + q.items.map(function (x, i) { return '<li>' + esc(x) + (q.notes && q.notes[i] ? ' <span class="slot-note">' + esc(q.notes[i]) + '</span>' : '') + '</li>'; }).join('') + '</ol>';
+    // 0.70: a question asked before its card. A miss is not a mistake: gold, the answer, and the card comes next
+    if (st.soft) {
+      var cardNext = session.steps[session.idx + 1] && session.steps[session.idx + 1].kind === 'screen';
+      return '<div class="player-foot gutter soft">' +
+        '<div class="verdict"><div class="badge">' + ICON.book + '</div><div>' +
+        '<h3>' + esc(st.oops || 'כמעט') + '</h3>' + fix + '<p>' + esc(said) + '</p>' + srcLink(q, 'answer') + '</div></div>' +
+        '<button class="btn gold" data-act="next">' + (cardNext ? 'בוא נראה למה' : 'המשך') + '</button></div>';
+    }
+    var moreBtn = right && F2 && session.mode === 'lesson' && q.pre && !st.taught && !st.retry && !st.review && teachCard(q) && !cardInSteps(teachCard(q))
+      ? '<button class="more-btn in-foot" data-act="teach-more">' + ICON.book + 'עוד הסבר</button>' : '';
     return '<div class="player-foot gutter ' + (right ? 'ok' : 'bad') + '">' +
       '<div class="verdict"><div class="badge">' + (right ? ICON.check : ICON.x) + '</div><div>' +
       '<h3>' + title + (st.gain ? ' <span class="gain">' + plus(st.gain) + '</span>' : '') + '</h3>' +
-      fix + '<p>' + esc(said) + '</p>' + srcLink(q, 'answer') + '</div></div>' +
+      fix + '<p>' + esc(said) + '</p>' + srcLink(q, 'answer') + '</div></div>' + moreBtn +
       '<button class="btn ' + (right ? 'ok' : 'bad') + '" data-act="next">המשך</button></div>';
   }
 
@@ -4097,6 +4239,34 @@
       save();
       return;
     }
+    // 0.70: a question that stands before its card. Right: the usual points, and the card is skipped. Wrong: not a mistake
+    // (no red, no count, the combo stays), the card comes next and the question comes back once at the end with its points
+    // (two such at most in a lesson, so whoever struggles does not get the longest lesson).
+    var pre = preOpen(st);
+    if (pre && !right) {
+      st.soft = true; st.gain = 0; st.oops = ['כמעט', 'ניחוש טוב', 'לא בדיוק'][Math.floor(Math.random() * 3)];
+      session.preMiss = (session.preMiss || 0) + 1;
+      S.answered++;
+      if (SESS) SESS.answers++;
+      var tc = teachCard(st.q);
+      if (tc && !cardInSteps(tc)) session.steps.splice(session.idx + 1, 0, screenStep2(session.lesson, tc));
+      if ((session.preAgain || 0) < 2 && st.q.type !== 'match') {
+        session.preAgain = (session.preAgain || 0) + 1;
+        var ag = buildQuestionStep(st.q); ag.taught = true; ag.again = true;
+        // it comes back before the closing question of the lesson (the new situation), which stays last
+        var endAt = session.steps.length;
+        for (var ei = session.steps.length - 1; ei > session.idx; ei--) { if (session.steps[ei].kind === 'q' && session.steps[ei].q.transfer && !session.steps[ei].retry) endAt = ei; }
+        session.steps.splice(endAt, 0, ag);
+      }
+      track('question_answered', { mode: session.mode, lesson_id: session.lesson.id, question_id: st.q.id, question_type: st.q.type, correct: false,
+        retry: false, review: false, pre: true, soft: true, transfer: !!st.q.transfer, is_first_try: !isDone(session.lesson.id),
+        option_index: st.sel, option_pos: st.order && st.sel != null ? st.order.indexOf(st.sel) : st.sel, option_count: st.q.options ? st.q.options.length : null,
+        time_sec: answerSec(), step_index: session.idx, step_count: stepCount(), combo: session.combo, pre_miss_run: session.preMiss });
+      sfx.pair();
+      save();
+      return;
+    }
+    if (pre) session.preMiss = 0;
     S.answered++;
     fxNoteFirst();
     if (SESS) { SESS.answers++; if (!right) SESS.wrong++; }
@@ -4121,7 +4291,7 @@
       st.oops = oops();
       S.mistakes[st.q.id] = (S.mistakes[st.q.id] || 0) + 1;
       // a wrong answer comes back once at the end (not matching, and not in the streak rescue test)
-      if (!st.retry && st.q.type !== 'match' && session.mode !== 'repair' && session.mode !== 'skip') session.steps.push(buildQuestionStep(st.q, { retry: true }));
+      if (!st.retry && !st.again && st.q.type !== 'match' && session.mode !== 'repair' && session.mode !== 'skip') session.steps.push(buildQuestionStep(st.q, { retry: true }));
       sfx.wrong();
     }
     // what was picked, so a popular wrong answer shows up in the data (positions and indexes only, no texts)
@@ -4132,7 +4302,8 @@
       // 0.41: how long the answer took (active time on this question), where in the lesson, and the combo so far
       time_sec: answerSec(), step_index: session.idx, step_count: stepCount(), combo: session.combo,
       mistakes_before: Math.max(0, (S.mistakes[st.q.id] || 0) - (right ? 0 : 1)),
-      bank: !!st.q.bank // 0.64: a question of the review bank (never asked inside a lesson)
+      bank: !!st.q.bank, // 0.64: a question of the review bank (never asked inside a lesson)
+      pre: !!pre, again: !!st.again, transfer: !!st.q.transfer // 0.70: asked before its card / back after it / a new situation at the end
     };
     // 0.53: a question that came back (review in a lesson, practice, rescue): which lesson it is from and how many days ago it was learned
     if (st.review) { var ago = learnedAgo(st.q); props.source_lesson_id = st.q.lessonId || null; props.days_since_learned = ago.days; props.recall_band = ago.band; }
@@ -4208,8 +4379,30 @@
     if (session.mode === 'skip' && (session.wrong || 0) > session.allowed) { session.endedEarly = session.idx + 1 < stepCount(); return finish(); }
     session.idx++;
     if (session.idx >= stepCount()) return finish();
+    // 0.70: after two soft misses in a row the next card comes BEFORE its question, so the lesson never feels like a test
+    var nx = step();
+    if (preOpen(nx) && !nx.checked && (session.preMiss || 0) >= 2) {
+      var nc = teachCard(nx.q);
+      nx.taught = true; session.preMiss = 0;
+      if (nc && !cardInSteps(nc)) session.steps.splice(session.idx, 0, screenStep2(session.lesson, nc));
+    }
     render();
     window.scrollTo(0, 0);
+  }
+  // 0.70: "עוד הסבר" after a right answer that skipped its card: the card comes next
+  function teachMore() {
+    var st = step(), tc = st && st.kind === 'q' ? teachCard(st.q) : null;
+    if (!tc) return next();
+    if (!cardInSteps(tc)) session.steps.splice(session.idx + 1, 0, screenStep2(session.lesson, tc));
+    track('card_more_opened', { lesson_id: session.lesson.id, screen_id: tc.id || null, from: 'answer' });
+    next();
+  }
+  function cardMore() {
+    var st = step();
+    if (!st || st.kind !== 'screen' || st.more) return;
+    st.more = true;
+    track('card_more_opened', { lesson_id: session.lesson ? session.lesson.id : null, screen_id: st.s.id || null, from: 'card' });
+    render();
   }
   function back() {
     if (session.idx > 0) { session.idx--; session.via = 'back'; render(); window.scrollTo(0, 0); }
@@ -5513,7 +5706,7 @@
     var done = doneCount();
     var mistakes = Object.keys(S.mistakes).filter(function (k) {
       var q = QUESTIONS[k];
-      return S.mistakes[k] > 0 && q && isDone(q.lessonId) && shown(BY_ID[q.lessonId]) && visible(q);
+      return S.mistakes[k] > 0 && q && isDone(q.lessonId) && shown(BY_ID[q.lessonId]) && visible(q) && f2Has(q); // 0.70: only what this flow can ask again
     }).sort(function (a, b) { return S.mistakes[b] - S.mistakes[a]; });
     var html = '<div class="page"><h1>תרגול</h1>';
     if (!done) {
@@ -9007,6 +9200,9 @@
       }
       case 'match': pickMatch(el.getAttribute('data-side'), +el.getAttribute('data-i')); break;
       case 'check': check(); break;
+      case 'teach-more': teachMore(); break;
+      case 'card-more': cardMore(); break;
+      case 'grow-more': growMore(); break;
       case 'next': next(); break;
       case 'back': back(); break;
       case 'peek': peekSheet(); break;

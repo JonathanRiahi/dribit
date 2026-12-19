@@ -2521,3 +2521,51 @@ details.sec-fold[open] summary svg { transform: rotate(90deg); }
 .reward-list > li.got .rl-n { background: var(--gold); color: #5A3D00; }
 .reward-list > li.next { border-color: var(--gold); background: var(--gold-soft); }
 .reward-list > li.next .rl-n { background: var(--gold); color: #5A3D00; }
+
+/* ---------- 0.70: lessons with almost no reading (flow2) ---------- */
+.player-foot.soft { background: var(--gold-soft); border-color: transparent; }
+.player-foot.soft .verdict { color: var(--gold-ink); }
+.player-foot.soft .verdict .badge svg { width: 22px; height: 22px; }
+.player.just .player-foot.soft { animation: foot-up .28s cubic-bezier(.2, .9, .3, 1) backwards; }
+.opt.soft, .player[class*="qt"] .opt.soft { border-color: var(--gold); background: var(--gold-soft); box-shadow: 0 3px 0 var(--gold); }
+.opt.soft .key { border-color: var(--gold-deep); color: var(--gold-ink); }
+.slot.soft { border-color: var(--gold); background: var(--gold-soft); box-shadow: 0 3px 0 var(--gold); }
+.slot.soft .num-badge { background: var(--gold-deep); }
+.slot-note { margin-inline-start: auto; padding-inline-start: 8px; font-family: var(--font-display); font-weight: 600; font-size: 14px; white-space: nowrap; }
+.ans-list .slot-note { font-size: 13px; opacity: .85; }
+.more-btn {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 6px 12px;
+  border: 0; border-radius: 999px; background: var(--surface-2); color: var(--ink-2);
+  font-family: var(--font-display); font-weight: 600; font-size: 15px; cursor: pointer;
+}
+.more-btn svg { width: 16px; height: 16px; }
+.more-btn.in-foot { background: rgba(255, 255, 255, .55); color: inherit; align-self: center; }
+.mini-more { border-top: 2px dashed var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 8px; animation: up .2s ease; }
+.explain-card .mini-more p { font-size: 16px; line-height: 1.65; color: var(--ink-2); }
+.explain-card .mini-more .lead-line { font-size: 17px; color: var(--ink); }
+.options.duel { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.opt.duel-opt { flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 16px 10px; min-height: 130px; justify-content: center; }
+.opt.duel-opt b { font-family: var(--font-display); font-weight: 600; font-size: 21px; }
+.opt.duel-opt span { font-size: 15px; line-height: 1.4; color: var(--ink-2); }
+.opt.duel-opt.right span, .opt.duel-opt.soft span, .opt.duel-opt.wrong span { color: inherit; }
+.grow { display: flex; flex-direction: column; gap: 8px; }
+.grow-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 14px; font-weight: 600; color: var(--ink-2); }
+.grow-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-inline-end: 6px; vertical-align: -1px; }
+.grow-legend .b, .grow-bars i { background: var(--u, var(--brand)); }
+.grow-legend .g, .grow-bars span { background: var(--gold); }
+.grow.debt .grow-legend .g, .grow.debt .grow-bars span { background: var(--bad); }
+.grow.loss .grow-legend .g, .grow.loss .grow-bars span { background: var(--lock); }
+.grow-bars { display: flex; align-items: flex-end; gap: 3px; height: 190px; padding: 10px; border-radius: var(--r-md); background: var(--example-bg); }
+.grow-bars span { flex: 1; max-width: 34px; min-width: 0; border-radius: 6px 6px 2px 2px; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; transform-origin: bottom; }
+.grow-bars span.new { animation: grow-rise .32s cubic-bezier(.2, .9, .3, 1.2) backwards; }
+.grow-bars i { display: block; }
+@keyframes grow-rise { from { transform: scaleY(.1); opacity: .3; } to { transform: none; opacity: 1; } }
+.grow-stat { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.grow-when { font-family: var(--font-display); font-weight: 600; font-size: 17px; color: var(--ink-2); }
+.grow-val { font-family: var(--font-display); font-weight: 700; font-size: 36px; line-height: 1.1; color: var(--u, var(--brand)); font-variant-numeric: tabular-nums; }
+.explain-card .grow p { font-size: 15px; line-height: 1.45; }
+.explain-card .grow .grow-diff { color: var(--gold-ink); font-weight: 600; }
+.grow.debt .grow-diff { color: var(--bad-ink); }
+.explain-card .grow .grow-hint { min-height: 22px; font-weight: 700; color: var(--ink); }
+.explain-card .grow .fine { font-size: 13px; color: var(--ink-3); }
+@media (prefers-reduced-motion: reduce) { .grow-bars span.new, .mini-more { animation: none; } }
