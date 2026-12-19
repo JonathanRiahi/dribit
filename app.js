@@ -1551,6 +1551,28 @@
       lesson_sec: Math.round((s.time || 0) / 1000), same_session: SESS ? SESS.n === 1 : null, sessions_before: S.opens || 0, active_days: S.seenDays || 0,
       $set_once: { first_value_day_n: daysBetween(S.firstDay, dayKey()), first_value_min: min, activated_within_24h: in24 } });
   }
+  // ---------- 0.67.1: the value moment (plan 3.1, page 11 "רגע הערך": the aha = the person's own ₪ number) ----------
+  // One event each time a personal ₪ number is on the screen, once per place per day: the lesson-1 personal step,
+  // the discharge calculator, the release-grant calculator, and for people who came back the "אצלך" box and the money
+  // card. Measurement only (nothing on the screen changes) and never the number itself. The person keeps the first
+  // one ($set_once value_first_*), so D1 can be split by "saw a number of their own on day 0" in one query.
+  function valueMoment(via, extra) {
+    if (!S.share || !via) return;
+    var today = dayKey(), v = S.vm && typeof S.vm === 'object' ? S.vm : { n: 0, days: 0 };
+    if (v.last !== today) { v.last = today; v.vias = []; v.days = (v.days || 0) + 1; }
+    if (!Array.isArray(v.vias)) v.vias = [];
+    if (v.vias.indexOf(via) >= 0) return;
+    var first = !v.first, dn = isDayKey(S.firstDay) ? daysBetween(S.firstDay, today) : null;
+    var ms = S.firstAt ? Date.now() - S.firstAt : null, min = ms != null && ms >= 0 ? Math.round(ms / 6000) / 10 : null;
+    v.vias.push(via); v.n = (v.n || 0) + 1;
+    if (first) v.first = { via: via, day: today };
+    S.vm = v; save();
+    var p = { via: via, first_ever: first, first_today: v.vias.length === 1, value_days: v.days, value_n: v.n, min_since_first_open: min,
+      $set: { value_last_day_n: dn, value_days: v.days } };
+    if (first) p.$set_once = { value_first_via: via, value_first_day_n: dn, value_first_min: min };
+    for (var k in extra || {}) p[k] = extra[k];
+    track('value_moment', p);
+  }
   // How old the material is when a question comes back (a review question in a lesson, a practice, the streak rescue):
   // days since its lesson was first finished. Right answers by this number = what people still know after 3 to 7 days,
   // next to the accuracy inside the lesson itself. Lessons finished before 0.53 have no day: null.
@@ -1676,7 +1698,19 @@
   }
   // since the address was opened (performance.now counts from the start of the page load)
   function loadMs() { try { return Math.round(performance.now()); } catch (e) { return Date.now() - BOOT_AT; } }
-  function notifPermission() { try { return IS_NATIVE ? null : 'Notification' in window ? Notification.permission : 'unsupported'; } catch (e) { return null; } }
+  // 0.67.1: in the App Store app the phone's answer (read at every open by nativeReminderSync); null until it was read
+  function notifPermission() { try { return IS_NATIVE ? (nativePermRead ? nativePerm : S.np || null) : 'Notification' in window ? Notification.permission : 'unsupported'; } catch (e) { return null; } }
+  // 0.67.1: the App Store app's permission was null on every event, so "reminders on" could not be told from "allowed
+  // by the phone". After the phone answers: an event the first time and whenever the answer changed (Settings).
+  var nativePermRead = false;
+  function nativePermNoted() {
+    nativePermRead = true;
+    if (S.np === nativePerm) return;
+    var before = S.np || null;
+    S.np = nativePerm; save();
+    track('notif_permission', { permission: nativePerm, before: before, changed: !!before, reminders_on: !!(S.reminder && S.reminder.on),
+      $set: { push_permission: nativePerm } });
+  }
   function darkMode() { try { return window.matchMedia('(prefers-color-scheme: dark)').matches; } catch (e) { return null; } }
   function timeZone() { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch (e) { return null; } }
   // what PostHog keeps on the person: where they are now (for cohorts like "finished 3+ lessons", "home screen users")
@@ -1685,6 +1719,7 @@
       active_days: S.seenDays || 0, sessions: S.opens || 0, surface: surface(), app_version: CFG.version, push_permission: notifPermission(),
       reminders: !!(S.reminder && S.reminder.on), days_off: S.daysOff || 0, mistakes_open: Object.keys(S.mistakes || {}).filter(function (k) { return S.mistakes[k] > 0; }).length,
       answered_total: S.answered || 0, accuracy_total: S.answered ? Math.round(100 * (S.correct || 0) / S.answered) : null, sound: !!S.sound };
+    if (o.push_permission == null && IS_NATIVE) { if (S.np) o.push_permission = S.np; else delete o.push_permission; } // 0.67.1: not read yet this open: keep the last answer, never wipe it
     return o;
   }
   function openSet() {
@@ -4327,6 +4362,7 @@
     track('practical_action_answered', { action_id: PA.id, sec: paSec(s), zero: v === 0 });
     sfx.tap();
     viewIn = true; render(); window.scrollTo(0, 0);
+    valueMoment('lesson1_step', { zero: v === 0, lesson_id: s.lesson ? s.lesson.id : null }); // 0.67.1: the ₪ a month is on the screen now
     paCountUp();
   }
   function paCountUp() {
@@ -4721,6 +4757,7 @@
     if (mmShownIn[place] !== key) {
       mmShownIn[place] = key;
       track('money_metric_shown', { place: place, has_amount: a != null, zero: a === 0, days_week: w.days, days_all: w.allDays, asked: done && !td && !paGoalDue() });
+      if (w.allDays) valueMoment('money_metric', { place: place });
     }
     var head = function (big, sub) {
       return '<div class="mm-head"><span class="rc-ic">' + ICON.piggy + '</span><span class="fdg-txt"><span class="eyebrow">' + esc(MM.eyebrow || 'הכסף שנשאר אצלך') + '</span>' +
@@ -4798,7 +4835,7 @@
     if (!e || s.mode !== 'lesson' || !returner() || st.n !== (+e.at || 0) || !e.text) return '';
     var v = echoVars(e.kind);
     if (!v) return '';
-    if (!s.echoShown) { s.echoShown = true; track('echo_shown', { lesson_id: l.id, kind: e.kind }); }
+    if (!s.echoShown) { s.echoShown = true; track('echo_shown', { lesson_id: l.id, kind: e.kind }); valueMoment('echo', { lesson_id: l.id, kind: e.kind }); }
     var html = esc(e.text).replace(/\{(\w+)\}/g, function (m, k) { return v[k] != null ? v[k] : m; });
     return '<div class="echo"><span class="eyebrow">' + ICON.target + 'אצלך</span><p>' + html + '</p></div>';
   }
@@ -6032,6 +6069,7 @@
     nativeCall('notifications.status').then(function (r) {
       var was = nativePerm;
       nativePerm = (r && r.permission) || 'default';
+      try { nativePermNoted(); } catch (e) { /* 0.67.1: the measurement never stops the reminder sync */ }
       if (S.reminder && S.reminder.on) {
         if (nativePerm !== 'granted') { disableReminder('permission'); if (calm()) render(); }
         else nativeReminderPlan();
@@ -7206,6 +7244,7 @@
       if (!est) return;
       track('calculator_used', { from: calcCtx, service_type: S.calc.type, months_band: monthsBand(est.months), training_set: est.training > 0, training_edited: !!S.calc.trainingEdited, lone: !!S.calc.lone,
         pikadon_band: calcBand(est.pikadon), grant_band: calcBand(est.grant), total_band: calcBand(est.total), $set: { calc_total_band: calcBand(est.total) } });
+      valueMoment('grant_calculator', { from: calcCtx });
     }, 2500);
   }
 
@@ -8124,6 +8163,7 @@
     // 0.53: how far the discharge is, as a range on the person (never the date), so return can be read by stage of service
     if (leftSoldier()) p.$set.months_to_discharge_band = p.months_band;
     track('tool_completed', p);
+    valueMoment('discharge_calculator', { from: leftFrom });
   }
 
   // ----- 0.58: the result as a card to send to a friend ("ולך?") -----
@@ -9187,7 +9227,19 @@
     track('app_hidden', { how: how, visible_sec: Math.round(stretch / 1000), session_sec: sessionSec(), screens_in_session: SESS.screens,
       lessons_started_in_session: SESS.lessons, lessons_done_in_session: SESS.done, answers_in_session: SESS.answers, wrong_in_session: SESS.wrong,
       practice_in_session: SESS.practice, in_lesson: !!inLesson, lesson_id: inLesson && session.lesson ? session.lesson.id : null,
-      step_index: inLesson ? session.idx : null, step_count: inLesson ? stepCount() : null, sheet: sheetInfo ? sheetInfo.by : null });
+      step_index: inLesson ? session.idx : null, step_count: inLesson ? stepCount() : null, sheet: sheetInfo ? sheetInfo.by : null,
+      // 0.67.1: where this person was the last time the app went away, kept on the person, so "the people who did not
+      // come back: where were they when they left" is one table (last_seen_* on the person, not a search through events)
+      $set: lastSeen(inLesson) });
+  }
+  function lastSeen(inLesson) {
+    var st = null, l = inLesson ? session.lesson : null;
+    try { st = inLesson ? step() : null; } catch (e) { st = null; }
+    return { last_seen_view: root ? screenName() : view, last_seen_in_lesson: !!inLesson, last_seen_lesson_id: l ? l.id : null,
+      last_seen_step_index: inLesson ? session.idx : null, last_seen_step_count: inLesson ? stepCount() : null,
+      last_seen_step_kind: st ? (st.kind === 'screen' ? 'screen' : 'question') : null, last_seen_sheet: sheetInfo ? sheetInfo.by : null,
+      last_seen_day_n: isDayKey(S.firstDay) ? daysBetween(S.firstDay, dayKey()) : null, last_seen_lessons_done: DATA ? doneCount() : null,
+      last_seen_at_version: CFG.version };
   }
   function onHidden() {
     markHidden();
