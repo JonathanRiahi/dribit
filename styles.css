@@ -2383,3 +2383,29 @@ details.sec-fold[open] summary svg { transform: rotate(90deg); }
 .sec-fold-in { display: flex; flex-direction: column; gap: 10px; padding: 2px 0 16px; }
 @media (prefers-reduced-motion: reduce) { details.sec-fold summary svg { transition: none; } }
 .set-row:focus-visible, .me-card .rank-card:focus-visible { outline-offset: -3px; }
+
+/* ---------- 0.67: for people who came back (config.focusDone, moneyMetric, echo) ---------- */
+/* one big button at the end of a lesson, with the next lesson's name under the words */
+.btn.done-next.big { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 66px; padding-block: 10px; font-size: 21px; }
+.btn.done-next.big svg { width: 24px; height: 24px; flex: none; }
+.btn.done-next.big .dn-txt { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; min-width: 0; }
+.btn.done-next.big .dn-txt small { font-size: 13.5px; font-weight: 600; opacity: .85; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.done-foot.focus { padding-top: 26px; }
+/* the money number: what stayed in the pocket by the goal of lesson 1 */
+.money-card { display: flex; flex-direction: column; gap: 10px; border-color: var(--brand); background: var(--brand-soft); }
+.money-card .mm-head { display: flex; gap: 12px; align-items: center; }
+.money-card .rc-ic { background: var(--surface); }
+.money-card .fdg-txt b { font-family: var(--font-display); font-size: 19px; line-height: 1.3; }
+.money-card .mm-q { font-weight: 700; font-size: 15px; color: var(--ink); }
+.money-card .mm-btns .chip-btn, .money-card .mm-amounts .chip-btn { background: var(--surface); }
+.money-card .mm-amounts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.money-card .mm-amounts .chip-btn { text-align: center; padding-inline: 4px; }
+.money-card .mm-today { display: flex; gap: 6px; align-items: center; font-size: 14.5px; color: var(--brand); font-weight: 700; }
+.money-card .mm-today svg { width: 18px; height: 18px; flex: none; }
+.money-card .fine svg { width: 13px; height: 13px; vertical-align: -2px; margin-inline-end: 3px; }
+.money-card.home { padding-block: 12px; }
+.money-card.home .fdg-txt b { font-size: 17px; }
+/* "כלל ההד": an answer they already gave, back in their own shekels */
+.echo { margin-top: 12px; padding: 10px 14px; border-radius: var(--r-md); background: var(--brand-soft); border: 2px dashed var(--brand); display: flex; flex-direction: column; gap: 3px; }
+.echo .eyebrow { color: var(--brand); }
+.echo p { font-size: 15.5px; line-height: 1.55; color: var(--ink); }

@@ -391,8 +391,16 @@
   function cleanPa(p) {
     if (!isRec(p) || !okWord(p.id) || !isDayKey(p.day)) return null;
     var c = isRec(p.checked) && isDayKey(p.checked.day) ? { day: p.checked.day, ok: p.checked.ok === true } : null;
-    return { id: p.id, day: p.day, amount: num0(p.amount) > 0 && p.amount <= 100000 ? Math.round(p.amount) : null, goal: okWord(p.goal) ? p.goal : null,
-      goalDay: isDayKey(p.goalDay) ? p.goalDay : null, checked: c, n: Math.floor(num0(p.n)) };
+    // 0.67: the "0 ₪" answer (0.62) is kept as 0 (before, a reload turned it into "no answer")
+    var a = p.amount === 0 ? 0 : num0(p.amount) > 0 && p.amount <= 100000 ? Math.round(p.amount) : null;
+    // 0.67: the money metric's days (moneyMetric): { d: the day, k: ₪ that stayed in the pocket, ok: the goal was kept }, one per day
+    var byDay = {};
+    (Array.isArray(p.log) ? p.log : []).forEach(function (e) {
+      if (isRec(e) && isDayKey(e.d) && !(e.k > 100000)) byDay[e.d] = { d: e.d, k: Math.round(num0(e.k)), ok: e.ok === true }; // the last answer of a day wins
+    });
+    var log = Object.keys(byDay).sort().map(function (d) { return byDay[d]; });
+    return { id: p.id, day: p.day, amount: a, goal: okWord(p.goal) ? p.goal : null,
+      goalDay: isDayKey(p.goalDay) ? p.goalDay : null, checked: c, n: Math.floor(num0(p.n)), log: log.slice(-60) };
   }
   // S.skins also arrives in transfer codes: an unknown color becomes forest, seen keeps known ids only
   function cleanSkins(k) {
@@ -828,7 +836,9 @@
   // Every event carries ret / val / short for the tests this device is in. ?ret=focus|base, ?val=value|base and
   // ?short=short|base pin a device (for checking); team devices see the B arm unless pinned.
   var AB = { ret: { cfg: 'returnLandTest', b: 'focus', salt: 'ret1' }, val: { cfg: 'valueFirstTest', b: 'value', salt: 'val1' },
-    short: { cfg: 'lessonShortTest', b: 'short', salt: 'short1' } };
+    short: { cfg: 'lessonShortTest', b: 'short', salt: 'short1' },
+    // 0.67: the returners' screens (focusDone, moneyMetric, echo) as an A/B test, config.returnBackTest, ?back=new|base
+    back: { cfg: 'returnBackTest', b: 'new', salt: 'back1' } };
   var abCache = {};
   function abArm(name) {
     if (abCache.hasOwnProperty(name)) return abCache[name];
@@ -1521,7 +1531,7 @@
     p.reminders_on = !!(S.reminder && S.reminder.on);
     p.fx = fxGroup(); // 0.59: the answer-effects test group
     try { p.rem_ask = remAskGroup(); } catch (e) { /* 0.60: the reminder-ask test group; never stops an event */ }
-    try { ['ret', 'val', 'short'].forEach(function (n) { var a = abArm(n); if (a) p[n] = a; }); } catch (e) { /* 0.60: the other tests' groups */ }
+    try { ['ret', 'val', 'short', 'back'].forEach(function (n) { var a = abArm(n); if (a) p[n] = a; }); } catch (e) { /* 0.60: the other tests' groups */ }
     var d = new Date(); p.local_hour = d.getHours(); p.weekday = d.getDay(); // 0 = Sunday
     if (root) p.view = screenName();
     p.$os = UA.os; if (UA.osv) p.$os_version = UA.osv; p.$browser = UA.browser; p.$device_type = UA.device;
@@ -2387,7 +2397,8 @@
     var asks = html.indexOf('reminder-card') >= 0 || html.indexOf('install-card') >= 0;
     var dc = checkCard('home');
     if (dc) html = asks ? html.replace(/(<div class="card (?:reminder|install)-card)/, dc + '$1') : html + dc;
-    return paCheckCard() + html; // 0.50: yesterday's goal comes first: it is what the person came back for
+    // 0.50: yesterday's goal comes first: it is what the person came back for; 0.67: then the money number (once there is one)
+    return paCheckCard() + (MM.home ? moneyCard('home') : '') + html;
   }
   // the invite and feedback bars live on the profile, not on home (Jonathan, 18.10)
   function inviteBar(from) {
@@ -3127,7 +3138,7 @@
     Object.keys(S.days || {}).forEach(function (k) { if (k >= cut) days[k] = S.days[k]; });
     Object.keys(S.mistakes || {}).forEach(function (k) { if (S.mistakes[k] > 0) mistakes[k] = S.mistakes[k]; });
     sub.days = days; sub.mistakes = mistakes;
-    if (sub.pa) { sub.pa = JSON.parse(JSON.stringify(sub.pa)); sub.pa.amount = null; } // 0.50: the amount never leaves this device
+    if (sub.pa) { sub.pa = JSON.parse(JSON.stringify(sub.pa)); sub.pa.amount = null; sub.pa.log = []; } // 0.50: the amount never leaves this device
     var body = b64url(JSON.stringify(sub));
     return 'D1.' + body + '.' + checksum(body);
   }
@@ -3750,7 +3761,7 @@
         '<div class="stage gutter' + enter + '">' +
           '<div class="kicker">' + esc(session.lesson.title) + ' · הסבר ' + (st.n + 1) + ' מתוך ' + st.of + '</div>' +
           '<article class="explain-card' + (st.s.type === 'calculator' ? ' calc-screen' : '') + (st.s.pic ? ' has-pic' : '') + '">' + picHtml(st.s) + '<h2>' + esc(st.s.title) + '</h2>' + screenText(st.s, seen) +
-            (st.s.type === 'calculator' ? calcWidget('lesson') : screenBox(st.s, seen)) +
+            echoBox(st) + (st.s.type === 'calculator' ? calcWidget('lesson') : screenBox(st.s, seen)) + // 0.67: their own number first
           '</article>' +
           '<div class="dots" aria-hidden="true">' + dots + '</div>' + swipeHint() +
           legalLine(false) +
@@ -4409,6 +4420,7 @@
     if (!st) return;
     var before = levelIndex(S.xp), pts = Math.max(0, Math.floor(+PA.checkPoints || 0));
     p.checked = { day: dayKey(), ok: ok };
+    mmAdd(ok ? paSaved(st.goal, p.amount) : 0, ok); // 0.67: the day counts in the money metric
     var grant = pts ? awardXp(pts) : null;
     save();
     track('practical_goal_checked', { action_id: PA.id, goal: st.goal.id, ok: ok, days_since: st.days, n: p.n, points: pts, $set: { practical_goal_checks: p.n } });
@@ -4554,8 +4566,11 @@
     // 0.56 (the leak-fix plan of 6.12): after the very first lesson, one short screen. The points, the goal for tomorrow,
     // the line to remember, the level, and one button on to lesson 2. Everything else comes back from lesson 2.
     var lean = firstDoneLean(s);
+    // 0.67: someone who came back gets one result and one big button (config.focusDone); day 0 stays as it was
+    var focus = !lean && focusDone(s);
+    if (focus && !s.focusShown) { s.focusShown = true; track('done_focus_shown', { lesson_id: l.id, lessons_done: doneCount(), first_time: !!s.firstTime, day_n: daysBetween(S.firstDay, dayKey()) }); }
     if (fdg) sub = fdgN >= fdg ? 'עמדת ביעד של היום הראשון.' : 'שיעור ' + fdgN + ' מתוך ' + fdg + ' של היום הראשון.';
-    var art = CFG.images && CFG.images.done;
+    var art = !focus && CFG.images && CFG.images.done; // 0.67: no picture on the short screen, so the money number and the button fit
     var correctPts = s.xp - s.bonus - s.perfectBonus - s.speedBonus - (s.streakBonus || 0);
     var nextAt = r.last ? null : toolsAtLevel(r.n + 1)[0] || null, nextSk = r.last ? null : skinsAtLevel(r.n + 1)[0] || null;
     var rows = '<li><span>תשובות נכונות</span><b>' + plus(correctPts) + '</b></li>';
@@ -4578,13 +4593,14 @@
     var html = '<div class="done-wrap gutter' + (l ? ' u' + l.unit.id : '') + '">' +
       '<div class="done-hero">' + (art ? '<div class="done-art"><img src="' + esc(art) + '" alt=""></div>' : '') +
         '<div class="coin' + (art ? ' small' : '') + '" dir="ltr" data-count="' + s.xp + '">+0</div><h1>' + esc(title) + '</h1><p>' + sub + '</p></div>' +
+      (focus ? moneyCard('done') : '') + // 0.67: the money number comes before the points
       '<div class="tiles">' +
         '<div class="tile xp"><div class="t-label">נקודות</div><div class="t-val">' + s.xp + '</div></div>' +
         '<div class="tile acc"><div class="t-label">נכונות</div><div class="t-val">' + s.acc + '%</div></div>' +
         '<div class="tile time"><div class="t-label">זמן</div><div class="t-val">' + ltr(clock(s.time)) + '</div></div>' +
       '</div>' +
       paDoneCard(s) + // 0.50: the goal for tomorrow, right after the personal step
-      (lean ? '' : leftDoneCard(s)) + // 0.51: and the way from that step's number to the release calculator (0.56: not after lesson 1: 1 of 12 opened it)
+      (lean || focus ? '' : leftDoneCard(s)) + // 0.51: and the way from that step's number to the release calculator (0.56: not after lesson 1: 1 of 12 opened it)
       (fdg && !lean ? firstDayCard(s, fdg, fdgN) : '') + // 0.56: after lesson 1 the line under the title already says "שיעור 1 מתוך 3"
       // 0.45: the offer card sits right under the tiles (before, it came after five other cards, under the fold)
       (l && !lean ? doneTeaser(s, l) : '') +
@@ -4597,11 +4613,12 @@
         '<details class="pts-details"><summary>פירוט הנקודות</summary><ul class="rules">' + rows + '</ul>' +
           '<p class="fine">היעד היומי: ' + fmt(todayXp()) + ' מתוך ' + fmt(S.goalXp) + '. <button class="link" data-act="explain" data-what="points">בשביל מה הנקודות?</button></p></details>' +
       '</div>' +
-      (lean ? '' : s.mode === 'lesson' ? energyDoneCard(s) : s.mode === 'practice' ? energyGainCard(s) : '');
+      (lean ? '' : focus ? (enCanStart() ? '' : energyDoneCard(s)) : s.mode === 'lesson' ? energyDoneCard(s) : s.mode === 'practice' ? energyGainCard(s) : '');
     if (s.mode === 'repair' && !s.passed && repairInfo()) html += '<button class="btn gold" data-act="repair">לנסות שוב</button>';
     if (l) {
       html += '<div class="takeaway remember"><div class="eyebrow">משפט לזכור</div><p>' + esc(l.remember) + '</p></div>' +
-        (lean ? '' : ratingRow(l) + intentCard(l) + amountCard(l) + (MISSIONS_ON ? missionCard(l, true) : '') + offerCard(l));
+        (lean ? '' : focus ? intentCard(l) + amountCard(l) + offerCard(l) // 0.67: only what belongs to this lesson (5.2's offer)
+          : ratingRow(l) + intentCard(l) + amountCard(l) + (MISSIONS_ON ? missionCard(l, true) : '') + offerCard(l));
     }
     // iPhone: the install ask comes right after the first lesson, while the win is fresh (Android keeps the home card)
     if (s.mode === 'lesson' && s.firstTime && INSTALL.showOnDone && IS_IOS && doneCount() === INSTALL.afterLessons) {
@@ -4609,7 +4626,7 @@
       if (ic && !s.installShown) { s.installShown = true; track('install_card_shown', { placement: 'done', lessons_done: doneCount() }); }
       html += ic;
     }
-    if (s.mode === 'lesson' && S.status) html += nextUpCard(l); // 0.22: no status yet = the next lesson is not known yet
+    if (s.mode === 'lesson' && S.status && !focus) html += nextUpCard(l); // 0.22: no status yet = the next lesson is not known yet
     html += legalLine(false) + '<div class="spacer"></div>';
     // after a lesson (or a rescued streak), not after practice: the win is worth sending to friends
     if (!lean && INVITE.enabled && doneCount() >= INVITE.afterLessons && (s.mode === 'lesson' || (s.mode === 'repair' && s.passed))) {
@@ -4620,8 +4637,14 @@
     // 0.40 (the fault check of 21.11): the buttons sit in a foot that stays at the bottom of the screen. Before, the
     // button started 885 px down, under the first screen of every iPhone but the largest, and of 9 people who were
     // shown "לשיעור הבא" after lesson 1 only 4 tapped it.
-    html += '<div class="done-foot">';
-    if (chainNext(s)) {
+    html += '<div class="done-foot' + (focus ? ' focus' : '') + '">';
+    var fnx = focus ? focusNext(s) : null;
+    if (fnx) {
+      // 0.67: one big button; the next lesson's name under it (it was a card of its own, nextUpCard)
+      if (!s.chainShown) { s.chainShown = true; track('done_next_shown', { lesson_id: l.id, lessons_done: doneCount(), status_set: !!S.status, focus: true }); }
+      html += '<button class="btn gold done-next big" data-act="done-next">' + ICON.play + '<span class="dn-txt"><b>עוד שיעור</b><small>' + esc(fnx.title) + '</small></span></button>' +
+        '<button class="btn text" data-act="done-home">חזרה למסלול</button>';
+    } else if (chainNext(s)) {
       if (!s.chainShown) { s.chainShown = true; track('done_next_shown', { lesson_id: l.id, lessons_done: doneCount(), status_set: !!S.status }); }
       html += '<button class="btn gold done-next" data-act="done-next">' + ICON.play + 'לשיעור הבא</button>' +
         '<button class="btn text" data-act="done-home">חזרה למסלול</button>';
@@ -4637,6 +4660,147 @@
     var on = !!(FIRST_DONE.simple && s && s.mode === 'lesson' && s.firstTime && doneCount() === 1);
     if (on && !s.leanShown) { s.leanShown = true; track('first_done_lean_shown', { lesson_id: s.lesson ? s.lesson.id : null, goal_set: !!(s.paGoal && paGoal(s.paGoal)), reminders_on: pushState() === 'on' }); }
     return on;
+  }
+  // ---------- 0.67: for people who came back: one button, one money number, their own answers back ----------
+  // Jonathan 19.12 ("תעשה את 1, 2, 3 ו-4"). Plan 3.1 freezes the start of the path until 11.1 (lesson 1, its done screen,
+  // the goal and the reminder ask) and the baseline group is read from 20.12, so all of this is only for someone who came
+  // back: today is not their first day, and a lesson was already finished before. Day 0 renders exactly as in 0.66.
+  // Jonathan 19.12 ("האם צריך לעשות על PR 114 AB? אם כן, תעשה לפני שאני ממזג"): half of the people (config.returnBackTest,
+  // by their anonymous id) get these screens ('new'), half keep 0.66 ('base'), so the week-1 return of the 20.12 baseline
+  // can be read on 'base' and the two halves compared. Every event carries back = 'new' | 'base'. The goal check still
+  // keeps its day in the log for both halves (nothing on the screen changes for 'base').
+  function returner() { return abArm('back') === 'new' && isDayKey(S.firstDay) && S.firstDay !== dayKey() && doneCount() >= 1; }
+  var FOCUS = CFG.focusDone || { enabled: false }, MM = CFG.moneyMetric || { enabled: false }, ECHO = CFG.echo || { enabled: false };
+  // 1. the done screen of a lesson (not lesson 1, not a practice or a streak rescue) as one result and one big button
+  function focusDone(s) { return !!(FOCUS.enabled && s && s.mode === 'lesson' && s.lesson && returner() && doneCount() >= 2); }
+  // the next lesson for the big button: a new lesson goes on as before (chainNext); a lesson done again goes on too
+  function focusNext(s) {
+    if (chainNext(s)) return currentLesson();
+    var nx = currentLesson();
+    return nx && nx.id !== s.lesson.id && shown(nx) && enCanStart() && S.status ? nx : null;
+  }
+  // 2. the money metric: what stayed in the pocket by the goal of lesson 1, this week (amounts never leave the phone)
+  function mmOn() { return !!(MM.enabled && paOn()); }
+  // ₪ a day on the small things: the answer at the end of lesson 1, else the daily sum moved in the release calculator
+  function mmAmount() {
+    if (S.pa && typeof S.pa.amount === 'number' && S.pa.amount >= 0) return S.pa.amount;
+    var r = S.tools && S.tools.left, d = r && Math.round(+r.daily);
+    return d > 0 && d <= 10000 ? d : null;
+  }
+  function mmPa() {
+    // someone from before 0.50 (or who skipped the step) gets a record of their own; its day is their first day, so the
+    // lesson-1 cards that look for "today" (the calculator card on the done screen) never take it for a fresh answer
+    if (!S.pa) S.pa = { id: PA.id, day: isDayKey(S.firstDay) ? S.firstDay : dayKey(), amount: null, goal: null, goalDay: null, checked: null, n: 0, log: [] };
+    if (!Array.isArray(S.pa.log)) S.pa.log = [];
+    return S.pa;
+  }
+  function mmLog() { return S.pa && Array.isArray(S.pa.log) ? S.pa.log : []; }
+  function mmToday() { var t = dayKey(); return mmLog().filter(function (e) { return e.d === t; })[0] || null; }
+  function mmAdd(k, ok) {
+    if (!MM.enabled) return;
+    var p = mmPa(), t = dayKey();
+    p.log = p.log.filter(function (e) { return e.d !== t; }).concat([{ d: t, k: Math.max(0, Math.round(+k || 0)), ok: !!ok }]).slice(-60);
+    save();
+  }
+  function mmSum() {
+    var n = Math.max(1, +MM.days || 7), t = dayKey(), w = { k: 0, days: 0, all: 0, allDays: 0 };
+    mmLog().forEach(function (e) {
+      var b = daysBetween(e.d, t);
+      if (!e.ok || b < 0) return;
+      w.all += e.k; w.allDays++;
+      if (b < n) { w.k += e.k; w.days++; }
+    });
+    return w;
+  }
+  var mmShownIn = {};
+  function moneyCard(place) {
+    if (!mmOn() || !returner()) return '';
+    var a = mmAmount(), w = mmSum(), td = mmToday(), done = place === 'done';
+    if (!done && !w.allDays) return ''; // home shows the number only once there is one
+    var key = done ? session : dayKey(); // once per done screen, once a day on home
+    if (mmShownIn[place] !== key) {
+      mmShownIn[place] = key;
+      track('money_metric_shown', { place: place, has_amount: a != null, zero: a === 0, days_week: w.days, days_all: w.allDays, asked: done && !td && !paGoalDue() });
+    }
+    var head = function (big, sub) {
+      return '<div class="mm-head"><span class="rc-ic">' + ICON.piggy + '</span><span class="fdg-txt"><span class="eyebrow">' + esc(MM.eyebrow || 'הכסף שנשאר אצלך') + '</span>' +
+        '<b>' + big + '</b>' + (sub ? '<span>' + sub + '</span>' : '') + '</span></div>';
+    };
+    if (a == null) {
+      if (!done) return '';
+      // nothing known yet: the question of lesson 1, once, right here
+      return '<div class="card tight money-card ask">' + head('כמה הולך לך ביום על הדברים הקטנים?', 'שק"ם, קפה, חטיף. בערך. מכאן נספור כמה נשאר אצלך כל שבוע.') +
+        '<div class="mm-amounts">' + PA.amounts.map(function (v) { return '<button class="chip-btn" data-act="mm-amount" data-v="' + (+v) + '">' + shekels(+v) + '</button>'; }).join('') +
+        (paZeroOn() ? '<button class="chip-btn" data-act="mm-amount" data-v="0">' + shekels(0) + '</button>' : '') + '</div>' +
+        (PA.privacy ? '<p class="fine">' + ICON.lock + esc(PA.privacy) + '</p>' : '') + '</div>';
+    }
+    var zero = a === 0, big, sub;
+    if (w.days) {
+      big = zero ? 'השבוע: ' + plural(w.days, 'יום אחד', 'ימים') + ' בלי לקנות' : 'השבוע נשארו אצלך ' + shekels(w.k);
+      sub = zero ? 'הכסף נשאר אצלך, כמו שאמרת.' : plural(w.days, 'יום אחד', 'ימים') + ' לפי היעד, מתוך ' + shekels(a) + ' ביום שאמרת. בקצב הזה: כ-' + shekels(paMonth(Math.round(w.k / w.days))) + ' בחודש.';
+    } else if (w.allDays) {
+      big = zero ? 'מאז שהתחלת: ' + plural(w.allDays, 'יום אחד', 'ימים') + ' בלי לקנות' : 'מאז שהתחלת נשארו אצלך ' + shekels(w.all);
+      sub = 'השבוע עוד לא נספר יום. כל יום לפי היעד נכנס לכאן.';
+    } else {
+      big = zero ? 'אמרת שאתה לא קונה בכלל' : 'אמרת שהולך לך ' + shekels(a) + ' ביום';
+      sub = zero ? 'כל יום כזה נספר כאן.' : 'כל יום שנשאר מזה משהו אצלך נספר כאן, שבוע אחרי שבוע.';
+    }
+    var row = '';
+    if (done && td) row = '<p class="mm-today">' + ICON.check + '<span>' + (td.ok ? (td.k > 0 ? 'היום: ' + plus(fmt(td.k)) + ' ₪ למדד' : 'היום נספר') : 'היום נספר. מחר יום חדש.') + '</span></p>';
+    else if (done && !paGoalDue()) { // yesterday's goal card on home asks the same question: one of them
+      row = '<p class="mm-q">' + (zero ? 'וגם היום, עד עכשיו?' : 'והיום, עד עכשיו?') + '</p><div class="rate-btns mm-btns">' + (zero
+        ? '<button class="chip-btn" data-act="mm-log" data-v="all">בלי לקנות</button><button class="chip-btn" data-act="mm-log" data-v="none">קניתי משהו</button>'
+        : '<button class="chip-btn" data-act="mm-log" data-v="all">לא קניתי</button><button class="chip-btn" data-act="mm-log" data-v="half">חצי מהרגיל</button>' +
+          '<button class="chip-btn" data-act="mm-log" data-v="none">כרגיל</button>') + '</div>';
+    }
+    return '<div class="card tight money-card' + (done ? '' : ' home') + '">' + head(big, sub) + row + '</div>';
+  }
+  function mmPatch() {
+    var el = root.querySelector('.money-card');
+    if (!el) return;
+    var wrap = document.createElement('div'); wrap.innerHTML = moneyCard(el.classList.contains('home') ? 'home' : 'done');
+    if (wrap.firstChild) el.replaceWith(wrap.firstChild); else el.remove();
+  }
+  function mmLogTap(v) {
+    var a = mmAmount();
+    if (a == null || ['all', 'half', 'none'].indexOf(v) < 0 || (a === 0 && v === 'half')) return;
+    var k = v === 'all' ? a : v === 'half' ? Math.round(a / 2) : 0;
+    mmAdd(k, v !== 'none');
+    var w = mmSum();
+    track('money_day_logged', { v: v, from: 'done', zero: a === 0, days_week: w.days, days_all: w.allDays });
+    if (v !== 'none') { sfx.coin(); if (k > 0) toast(ICON.piggy + '<b>' + plus(fmt(k)) + ' ₪</b> נשארו אצלך היום', 'info', 2200); } else sfx.tap();
+    mmPatch();
+  }
+  function mmAmountTap(v) {
+    if (!(PA.amounts.map(Number).indexOf(v) >= 0 || (v === 0 && paZeroOn()))) return;
+    var p = mmPa(); p.amount = v; save();
+    track('money_amount_set', { from: 'done', zero: v === 0 }); // never the amount
+    sfx.tap(); mmPatch();
+  }
+  // 3. "כלל ההד": an answer they already gave, back in their own shekels, in the first card of chosen lessons
+  function echoVars(kind) {
+    var a = mmAmount();
+    if (kind === 'daily' || kind === 'growth') {
+      if (!(a > 0)) return null;
+      var half = paMonth(a / 2), yrs = +ECHO.growYears || 10, rate = (+ECHO.growRate || 10) / 100;
+      return { daily: shekels(a), month: shekels(paMonth(a)), half: shekels(half), years: String(yrs), grow: shekels(roundShow(fv(0, half, rate, yrs))) };
+    }
+    if (kind === 'release') {
+      if (!leftSoldier()) return null;
+      var sp = leftSpan(leftState());
+      if (!sp || sp.over || sp.dm == null) return null;
+      return { release: (sp.dd ? sp.dd + ' ב' : '') + LEFT_MONTHS[sp.dm] + ' ' + sp.dy, left: sp.days && sp.days <= 60 ? leftDaysText(sp.days) : leftMonthsText(sp.months) }; // far away: months, not 692 days
+    }
+    return null;
+  }
+  function echoBox(st) {
+    var s = session, l = s && s.lesson, e = l && ECHO.enabled && ECHO.lessons && ECHO.lessons[l.id];
+    if (!e || s.mode !== 'lesson' || !returner() || st.n !== (+e.at || 0) || !e.text) return '';
+    var v = echoVars(e.kind);
+    if (!v) return '';
+    if (!s.echoShown) { s.echoShown = true; track('echo_shown', { lesson_id: l.id, kind: e.kind }); }
+    var html = esc(e.text).replace(/\{(\w+)\}/g, function (m, k) { return v[k] != null ? v[k] : m; });
+    return '<div class="echo"><span class="eyebrow">' + ICON.target + 'אצלך</span><p>' + html + '</p></div>';
   }
   // ---------- 0.33: from the done screen straight to the next lesson ----------
   // The 17.11 data: of those who finished 3+ lessons 4 of 6 came back, of those who finished one, 1 of 9. So the first
@@ -8596,6 +8760,8 @@
       case 'pa-skip': paSkip(); break;
       case 'pa-check': paCheck(el.getAttribute('data-v') === '1'); break;
       case 'pa-again': paAgain(); break;
+      case 'mm-log': mmLogTap(el.getAttribute('data-v')); break;
+      case 'mm-amount': mmAmountTap(+el.getAttribute('data-v')); break;
       case 'pa-remind-on': paRemindOn(el); break;
       case 'pa-remind-no': paRemindNo(); break;
       case 'pa-finish':
@@ -8606,7 +8772,7 @@
       case 'done-next': {
         sfx.tap();
         var dnId = session && session.lesson ? session.lesson.id : null;
-        track('done_next_tapped', { lesson_id: dnId, lessons_done: doneCount(), status_set: !!S.status });
+        track('done_next_tapped', { lesson_id: dnId, lessons_done: doneCount(), status_set: !!S.status, focus: !!(session && session.focusShown) });
         // 0.45.2 (Jonathan, 2.12): the one reminder ask comes when lesson 1's done screen is left by any button, "next"
         // too (0.40 kept it off this button, and 0.45 moved it to lesson 3, which only 15% of new people reach).
         // Inside Instagram or TikTok the "open in the browser" sheet still waits, as before, so lesson 2 comes first there.
