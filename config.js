@@ -497,8 +497,8 @@ window.DRIBIT_CONFIG = {
   // enabled: false = אף אחד. share = איזה חלק מהאנשים מקבל (קבוע לפי המזהה האנונימי). day0: false = היום הראשון נשאר
   // כמו שהוא (תחילת המסלול קפואה עד 11.1, תוכנית 3.1), והמסלול החדש מתחיל מהיום השני, למי שכבר סיים שיעור.
   // ?flow=new או ?flow=base מקבע מכשיר לבדיקה (flow=new פותח גם ביום הראשון). על כל אירוע: flow = 'new' | 'base', f2.
-  // share: 0.5 = ניסוי A/B כמו ב-0.67 וב-0.68 (חצי מהחוזרים נשארים בשיעורים הרגילים, להשוואה באותם שבועות). 1 = כל החוזרים.
-  lessonFlow2: { enabled: true, key: 'flow1', share: 0.5, day0: false },
+  // share: 1 = כל החוזרים (ChatGPT, 20.12: עם כמה עשרות חוזרים בחודש ניסוי חצי-חצי לא יכריע; מודדים לפני ואחרי). 0.5 = A/B.
+  lessonFlow2: { enabled: true, key: 'flow1', share: 1, day0: false },
 
   returnBackTest: { enabled: true, key: 'back1', share: 0.5 },
   focusDone: { enabled: true },

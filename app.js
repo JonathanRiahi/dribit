@@ -4175,6 +4175,9 @@
     if (!right && ct) fix = '<p>התשובה הנכונה: <span class="ans">' + esc(ct) + '</span></p>';
     // 0.15: an answer can have its own reply ("feedback", one per option), shown instead of the general explanation
     var said = q.feedback && st.sel !== null && q.feedback[st.sel] ? q.feedback[st.sel] : q.explanation;
+    // 0.70: the title above the line already says "נכון!", so in the new flow the line starts with the reason
+    // (224 of 239 right answers opened with "בדיוק." / "נכון.": one word less to read, and it stops sounding automatic)
+    if (F2 && right && said) { var lean = String(said).replace(/^(בדיוק|נכון)[.!]\s+/, ''); if (lean.length >= 12) said = lean; }
     if (q.guess) {
       var guessTitle = st.sel === q.correctIndex ? 'ניחוש מעולה!' : 'ניחוש טוב, והתשובה מפתיעה';
       return '<div class="player-foot gutter ok guess">' +
