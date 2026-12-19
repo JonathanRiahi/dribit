@@ -838,7 +838,9 @@
   var AB = { ret: { cfg: 'returnLandTest', b: 'focus', salt: 'ret1' }, val: { cfg: 'valueFirstTest', b: 'value', salt: 'val1' },
     short: { cfg: 'lessonShortTest', b: 'short', salt: 'short1' },
     // 0.67: the returners' screens (focusDone, moneyMetric, echo) as an A/B test, config.returnBackTest, ?back=new|base
-    back: { cfg: 'returnBackTest', b: 'new', salt: 'back1' } };
+    back: { cfg: 'returnBackTest', b: 'new', salt: 'back1' },
+    // 0.68.1: the reminder wording test (config.reminderCopyTest): 'new' = the 0.68 lines, 'base' = the lines before them
+    copy: { cfg: 'reminderCopyTest', b: 'new', salt: 'copy1' } };
   var abCache = {};
   function abArm(name) {
     if (abCache.hasOwnProperty(name)) return abCache[name];
@@ -1532,6 +1534,7 @@
     p.fx = fxGroup(); // 0.59: the answer-effects test group
     try { p.rem_ask = remAskGroup(); } catch (e) { /* 0.60: the reminder-ask test group; never stops an event */ }
     try { ['ret', 'val', 'short', 'back'].forEach(function (n) { var a = abArm(n); if (a) p[n] = a; }); } catch (e) { /* 0.60: the other tests' groups */ }
+    try { p.rem_copy = remCopy(); } catch (e) { /* 0.68.1: the reminder wording test group */ }
     var d = new Date(); p.local_hour = d.getHours(); p.weekday = d.getDay(); // 0 = Sunday
     if (root) p.view = screenName();
     p.$os = UA.os; if (UA.osv) p.$os_version = UA.osv; p.$browser = UA.browser; p.$device_type = UA.device;
@@ -2386,7 +2389,7 @@
       var rs = reminderCardState();
       if (rs) {
         html += '<div class="card reminder-card"><div class="rc-head"><span class="rc-ic">' + ICON.bell + '</span><div>' +
-          '<b>' + (IS_NATIVE ? 'תזכורת בבוקר ואחר הצהריים' : 'תזכורת יומית בערב') + '</b><span>' + (rs === 'install'
+          '<b>' + (IS_NATIVE ? 'תזכורת בבוקר ו' + remEve().w : 'תזכורת יומית בערב') + '</b><span>' + (rs === 'install'
             ? 'באייפון תזכורות עובדות רק מהאפליקציה המותקנת במסך הבית.'
             : 'הודעה קצרה רק בימים שעוד לא עשית שיעור. אפשר לכבות בפרופיל.') + '</span></div></div>' +
           '<div class="row"><button class="btn" data-act="' + (rs === 'install' ? 'install' : 'reminder-on') + '" data-from="home" data-placement="home">' +
@@ -2683,7 +2686,7 @@
       rows += '<li class="' + (got ? 'got' : n === r.n + 1 ? 'next' : '') + '"><span class="rl-n">' + (got ? ICON.check : n) + '</span>' +
         '<div><b>שלב ' + n + (got ? '' : ' · ' + ltr(fmt(L[n - 1].min)) + ' נקודות') + '</b>' + giftChips(g) + '</div></li>';
     }
-    openSheet('<h3>הפרסים שנפתחים</h3><p class="lead">כל שיעור נותן נקודות. הנקודות פותחות שלבים, וכל שלב נותן משהו. עכשיו: ' + ltr(fmt(S.xp)) + ' נקודות, שלב ' + r.n + '.</p>' +
+    openSheet('<h3>הפרסים שנפתחים</h3><p class="lead">כל שיעור נותן נקודות. הנקודות פותחות שלבים, וכל שלב נותן משהו. עכשיו: ' + ltr(fmt(S.xp)) + ' נקודות, שלב ' + r.n + '.' + (DO.enabled ? ' ימי חופש לרצף: אפשר להחזיק עד ' + DO.maxHeld + ' בבת אחת.' : '') + '</p>' +
       '<ul class="reward-list">' + rows + '</ul>' +
       '<button class="btn" data-act="explain" data-what="points">איך מקבלים נקודות</button>', 'tall');
   }
@@ -4381,7 +4384,7 @@
           '<p class="lead-line">' + (IS_NATIVE ? 'ועוד הודעה בבוקר, רק בימים שעוד לא עשית שיעור. ' : 'רק אם עוד לא עשית שיעור באותו יום. ') + esc(RAT.off) + '</p>'
         : (rg ? '<p class="pa-remind-goal">' + ICON.target + '<span>היעד שלך למחר: <b>' + esc(rg.label) + '</b></span></p>' : '') +
         '<h2>' + esc(PA.remindTitle || 'להזכיר לך מחר לבדוק איך הלך?') + '</h2>' +
-        '<p class="lead-line">' + (IS_NATIVE ? 'הודעה קצרה מחר אחר הצהריים, ועוד אחת בבוקר בימים שעוד לא עשית שיעור.' : 'הודעה קצרה מחר בערב, רק אם עוד לא עשית שיעור.') + '</p>') +
+        '<p class="lead-line">' + (IS_NATIVE ? 'הודעה קצרה מחר ' + remEve().w + ', ועוד אחת בבוקר בימים שעוד לא עשית שיעור.' : 'הודעה קצרה מחר בערב, רק אם עוד לא עשית שיעור.') + '</p>') +
         (S.share || IS_NATIVE ? '' : '<p class="fine">התזכורת עובדת דרך נתוני השימוש, ולכן הדלקה שלה מדליקה גם את שיתוף נתוני השימוש האנונימיים.</p>') +
         '<button class="btn gold" data-act="pa-remind-on">' + ICON.bell + esc(PA.remindYes || 'כן, תזכירו לי') + '</button>' +
         '<button class="btn text" data-act="pa-remind-no">' + esc(PA.remindNo || 'לא צריך') + '</button>' +
@@ -4964,11 +4967,11 @@
         '<button class="btn gold" data-act="install" data-placement="done_ask">' + ICON.addHome + 'איך מוסיפים</button>'
       // 0.50: with a goal for tomorrow, the ask opens with it (on the iPhone app tomorrow evening's reminder names the goal)
       : pv ? '<h3>' + esc(RAT.title) + '</h3>' + remPreviewHtml(pv) +
-        '<p class="lead">' + (IS_NATIVE ? 'עד שתי הודעות ביום, בבוקר ואחר הצהריים' : 'הודעה אחת בערב') + ', רק בימים שעוד לא עשית שיעור. ' + esc(RAT.off) + '</p>' +
+        '<p class="lead">' + (IS_NATIVE ? 'עד שתי הודעות ביום, בבוקר ו' + remEve().w : 'הודעה אחת בערב') + ', רק בימים שעוד לא עשית שיעור. ' + esc(RAT.off) + '</p>' +
         (S.share || IS_NATIVE ? '' : '<p class="fine">התזכורת עובדת דרך נתוני השימוש, ולכן הדלקה שלה מדליקה גם את שיתוף נתוני השימוש האנונימיים.</p>') +
         '<button class="btn gold" data-act="done-ask-on">' + ICON.bell + 'להדליק תזכורת</button>'
       : '<h3>להדליק תזכורת יומית?</h3><p class="lead">' + (session.paGoal && paGoal(session.paGoal) ? 'מחר בודקים איך הלך עם היעד שלך. ' : '') +
-        (IS_NATIVE ? 'שתי הודעות קצרות ביום, בבוקר ואחר הצהריים' : 'הודעה קצרה אחת בערב') + ', רק בימים שעוד לא עשית שיעור. ככה הרצף לא נשבר.</p>' +
+        (IS_NATIVE ? 'שתי הודעות קצרות ביום, בבוקר ו' + remEve().w : 'הודעה קצרה אחת בערב') + ', רק בימים שעוד לא עשית שיעור. ככה הרצף לא נשבר.</p>' +
         (S.share || IS_NATIVE ? '' : '<p class="fine">התזכורת עובדת דרך נתוני השימוש, ולכן הדלקה שלה מדליקה גם את שיתוף נתוני השימוש האנונימיים.</p>') +
         '<button class="btn gold" data-act="done-ask-on">' + ICON.bell + 'להדליק תזכורת</button>') + skip);
   }
@@ -5013,7 +5016,7 @@
     } catch (e) { return null; }
   }
   function remPreviewHtml(it) {
-    var when = IS_NATIVE ? (it.kind === 'goal' ? 'מחר אחר הצהריים' : 'מחר בבוקר') : 'מחר בערב';
+    var when = IS_NATIVE ? (it.kind === 'goal' ? 'מחר ' + remEve().w : 'מחר בבוקר') : 'מחר בערב';
     return '<div class="rem-preview" aria-label="' + esc('התזכורת של ' + when + ': ' + it.title + '. ' + it.body) + '" role="img">' +
       '<img class="rp-ic" src="icons/icon-192.png" alt="" width="38" height="38">' +
       '<div class="rp-txt"><span class="rp-top"><span>' + esc(CFG.appName) + '</span><span>' + when + '</span></span>' +
@@ -5916,9 +5919,10 @@
       // under a 🔥 streak title, so it is planned too (it used to be left to the sender's line)
       var own = function (x) { return x && x.kind !== 'line' && x.kind !== 'last'; }, gen = function (x) { return x && x.kind === 'line'; };
       var r = evening ? e : own(m) ? m : own(e) ? e : gen(m) ? m : gen(e) ? e : null;
-      if (r) plan[key] = { t: r.title, b: r.body, k: r.kind };
+      if (r) plan[key] = { t: r.title, b: r.body, k: r.kind, g: remCopy() };
     });
     metaPut('plan', JSON.stringify(plan));
+    remRemember(Object.keys(plan).map(function (key) { var x = plan[key]; return { id: 'daily-' + key, kind: x.k, title: x.t, body: x.b, at: parseDay(key).getTime() + (+RCFG.hour || 18) * 36e5 }; }));
   }
   // ---------- Daily reminder in the iPhone app (0.27) ----------
   // The phone itself shows the reminder, so there is no subscription and no sender. Each time the app opens, comes back
@@ -5926,7 +5930,7 @@
   // today's lesson is done. Someone who stays away longer than that stops hearing from us. Works with usage sharing off.
   var nativePerm = 'default'; // 'granted' | 'denied' | 'default' (not asked yet), read from the phone at every open
   // 0.44 (Jonathan, 28.11: "פעמיים ביום, פעם בבוקר, פעם בערב. ורנדומלי, כל פעם שעה אחרת"): two reminders a day, one in
-  // each window of config.reminders.slots (08:00-13:00 and 15:00-20:00), at a minute that changes from day to day. The
+  // each window of config.reminders.slots (08:00-13:00 and, since 0.68, 20:00-22:00), at a minute that changes from day to day. The
   // minute comes from this device's id and the date, so planning again on the next open keeps the same times.
   function remRand(key) {
     var h = 2166136261, x = String(S.uid || '') + '|' + key;
@@ -5934,7 +5938,7 @@
     return h / 4294967296;
   }
   function nativeReminderItems() {
-    var out = [], now = Date.now(), d0 = new Date(), doneToday = S.lastDay === dayKey(), slots = RCFG.slots || [[8, 0, 13, 0], [15, 0, 20, 0]];
+    var out = [], now = Date.now(), d0 = new Date(), doneToday = S.lastDay === dayKey(), slots = remSlots();
     for (var i = 0; i < 14; i++) {
       if (i === 0 && doneToday) continue;
       var day = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() + i), key = dayKey(day);
@@ -5964,10 +5968,41 @@
   // - Broken: a streak that can still be rescued (config.streakRepair) says so; any other streak of 2+ says once that it
   //   broke and invites day 1. Other days keep the old bodies (next lesson, its line, the unit's topic, the general
   //   lines) under a 🔥 title that invites a new streak.
-  function reminderPersonal(items) {
+  // 0.68.1: what was planned, kept on this device, so a tap can say which reminder brought the person in (iOS hands
+  // back only the reminder's id and kind). The text of a reminder that carries the person's own ₪ (echo, payday) is not
+  // kept or sent: only its kind. Once a day, reminders_planned says how many were planned and of which kinds.
+  function remRemember(list) {
+    try {
+      var m = {};
+      list.forEach(function (r) { m[r.id] = { k: r.kind, t: r.title, b: /^(echo|payday)$/.test(r.kind) ? '' : r.body }; });
+      localStorage.setItem('dribit-remplan', JSON.stringify(m));
+      if (localStorage.getItem('dribit-remlog') === dayKey()) return;
+      localStorage.setItem('dribit-remlog', dayKey());
+      var kinds = {};
+      list.forEach(function (r) { kinds[r.kind] = (kinds[r.kind] || 0) + 1; });
+      var first = list.slice().sort(function (a, b) { return a.at - b.at; })[0];
+      track('reminders_planned', { n: list.length, kinds: Object.keys(kinds).sort().map(function (k) { return k + ':' + kinds[k]; }).join(','),
+        next_kind: first ? first.kind : null, next_hour: first ? new Date(first.at).getHours() : null, next_title: first ? first.title : null });
+    } catch (e) { /* the reminders matter more than their record */ }
+  }
+  function remTapProps(id) {
+    try {
+      var m = JSON.parse(localStorage.getItem('dribit-remplan') || '{}'), r = m[id];
+      return r ? { rem_id: String(id).slice(0, 40), rem_title: String(r.t || '').slice(0, 60), rem_body: String(r.b || '').slice(0, 140) } : { rem_id: id ? String(id).slice(0, 40) : null };
+    } catch (e) { return {}; }
+  }
+  // 0.68.1 (Jonathan, 19.12: "תעשה את זה כניסוי A-B. החדשים האלה... הישנים. ותראה מה נותן יותר אנשים שנכנסים"):
+  // half the devices get the 0.68 reminders and half the ones before them, by config.reminderCopyTest ('new' | 'base').
+  // With the test off everyone gets the new ones. The evening window follows the group (base keeps 15:00-20:00).
+  function remCopy() { return abArm('copy') || 'new'; }
+  function remSlots() { return (remCopy() === 'base' && RCFG.old && RCFG.old.slots) || RCFG.slots || [[8, 0, 13, 0], [20, 0, 22, 0]]; }
+  function remEve() { return remCopy() === 'base' ? { w: 'אחר הצהריים', end: '20:00' } : { w: 'בערב', end: '22:00' }; }
+  function reminderPersonal(items) { return remCopy() === 'base' ? reminderPersonalOld(items) : reminderPersonalNew(items); }
+  // the reminders before 0.68, unchanged (reminders.old holds their lines)
+  function reminderPersonalOld(items) {
     var today = dayKey(), done = S.lastDay === today, streak = currentStreak(), nx = currentLesson();
     var ladder = RCFG.ladder || [0, 1, 2, 3, 5, 7, 10, 13], last = ladder[ladder.length - 1];
-    var msgs = RCFG.messages || [], topic = nx && RCFG.unitLines ? RCFG.unitLines[String(nx.unit.id)] || [] : [];
+    var RO = RCFG.old || {}, msgs = RO.messages || [], topic = nx && RO.unitLines ? RO.unitLines[String(nx.unit.id)] || [] : [];
     var min = nx ? lessonMinutes(nx) : 3, nxNext = nx ? ' הבא בתור: ' + nx.title : '';
     var what = nx ? 'שיעור של ' + min + ' דקות' : 'תרגול של שתי דקות', one = nx ? 'שיעור אחד' : 'תרגול קצר';
     var R = CFG.streakRepair || {}, rep = streak ? null : repairInfo();
@@ -6038,8 +6073,120 @@
     });
     return out;
   }
+  // 0.68 (Jonathan, 19.12: "הקופי רייטינג שם על הפנים. ה-call to action לא מעניין", rewritten with GPT): the title still
+  // carries the streak, and the body no longer repeats it ("שיעור אחד היום, והרצף עולה ל-6") or names a lesson. It opens a
+  // question that the next lesson answers (config.reminders.lessonHooks, else the lesson's own "what"). Also new:
+  // - Payday (config.reminders.payday, the 1st of the month): the morning reminder of that day, for people in service.
+  // - Echo (his "כלל ההד"): the ₪ a day from the personal step after lesson 1 comes back in his shekels (the day after,
+  //   day 2 and payday). It is read on the phone only: the reminder text never leaves the device on the iPhone, and on the
+  //   web the worker records only the kind of line it showed.
+  // - Evening lines of their own (eveningMessages) for the 20:00-22:00 window; "ends at midnight" says how many hours are left.
+  function reminderPersonalNew(items) {
+    var today = dayKey(), done = S.lastDay === today, streak = currentStreak(), nx = currentLesson();
+    var ladder = RCFG.ladder || [0, 1, 2, 3, 5, 7, 10, 13], last = ladder[ladder.length - 1];
+    var msgs = RCFG.messages || [], eve = (RCFG.eveningMessages || []).length ? RCFG.eveningMessages : msgs;
+    var topic = nx && RCFG.unitLines ? RCFG.unitLines[String(nx.unit.id)] || [] : [];
+    var hook = nx ? (RCFG.lessonHooks && RCFG.lessonHooks[nx.id]) || nx.what || nx.title : '';
+    // the unit's question that is not the next lesson's own (the unit lines are questions from its lessons)
+    var alt = topic.filter(function (x) { return x && x !== hook; })[0] || '';
+    var saidEcho = false, saidAlt = false;
+    var R = CFG.streakRepair || {}, rep = streak ? null : repairInfo();
+    var pg = paOn() && S.pa && S.pa.id === PA.id && S.pa.goal && !S.pa.checked && isDayKey(S.pa.goalDay) ? paGoal(S.pa.goal) : null;
+    // the echo: the amount he gave after lesson 1 (0 = "I don't buy at all"), null when he skipped it
+    var amt = paOn() && S.pa && S.pa.id === PA.id && typeof S.pa.amount === 'number' && S.pa.amount >= 0 ? S.pa.amount : null;
+    var echoLine = function () {
+      if (amt === null) return '';
+      if (amt === 0) { var c = (PA.zero && +PA.zero.compare) || 20; return 'מי שמוציא ' + c + ' ₪ ביום על קטנות מגיע לכ-' + fmt(paYear(c)) + ' ₪ בשנה. אצלך הם נשארים. מה הם עושים בינתיים?'; }
+      return 'אמרת ' + amt + ' ₪ ביום על קטנות. ב-' + paWeekDays() + ' ימים בשבוע זה כ-' + fmt(paYear(amt)) + ' ₪ בשנה. ציפית לפחות?';
+    };
+    var PD = RCFG.payday || {}, inService = !S.status || S.status === 'sadir' || S.status === 'pre';
+    var payday = function (day) { return !!(+PD.day && inService && day.getDate() === +PD.day); };
+    var paydayBody = function () {
+      if (amt > 0) return 'המשכורת נכנסה. לפי מה שענית, יוצאים לך כ-' + fmt(paMonth(amt)) + ' ₪ בחודש על קטנות. כמה מהם בא לך להוציא החודש?';
+      return 'המשכורת נכנסה. לפני הסיבוב בשק״ם: ' + (hook || 'כמה ממנה כבר שמור לחיובים של החודש?');
+    };
+    // the streak on day i if no lesson comes before it: alive (with the days off still held), or broken (with the
+    // streak that broke and the days missed so far, for the rescue)
+    var offFrom = streak && isDayKey(S.lastDay) ? dayKey(addDays(parseDay(S.lastDay), 1)) : '';
+    var state = function (i) {
+      if (streak > 0) {
+        var missed = done ? i - 1 : i;
+        if (missed <= 0) return { alive: true, missed: 0, left: S.daysOff || 0 };
+        if (DO.enabled && streak >= DO.minStreak && S.daysOff >= missed && offFrom >= (S.offSince || '')) return { alive: true, missed: missed, left: S.daysOff - missed };
+        return { alive: false, missed: missed, lost: streak };
+      }
+      if (rep) return { alive: false, missed: (+R.withinDays || 0) - rep.daysLeft + i, lost: rep.value };
+      return { alive: false, missed: 0, lost: 0 };
+    };
+    // 0.61.1 (Jonathan, 13.12, a screenshot: "🔥 רצף חדש מתחיל בשיעור א..."): the iPhone lock screen shows the title on one
+    // line next to the time, so every title stays at 21 characters or less (the 🔥 counts 2) and the rest goes in the body
+    var fire = ['🔥 הרצף שלך מחכה', '🔥 מתחילים רצף היום?', '🔥 יום 1 ברצף מחכה', '🔥 מדליקים רצף חדש?'];
+    var saidBroken = false, out = [];
+    items.forEach(function (it) {
+      var i = it.day, sl = it.slot, day = new Date(it.at);
+      if (ladder.indexOf(i) < 0) return;
+      var st = state(i);
+      var doy = Math.floor((new Date(day.getFullYear(), day.getMonth(), day.getDate()) - new Date(day.getFullYear(), 0, 1)) / 864e5);
+      var hoursLeft = Math.max(1, 24 - day.getHours() - (day.getMinutes() ? 1 : 0));
+      var t = null, b = null, k = 'line';
+      var line = function () {
+        var pool = sl === 1 ? eve : msgs;
+        if (pool.length) { t = fire[(doy + sl) % fire.length]; b = pool[doy % pool.length]; k = 'line'; }
+      };
+      // 0.50: on the day of the goal from the personal step, the evening reminder asks about it (kind 'goal')
+      if (pg && sl === 1 && daysBetween(S.pa.goalDay, dayKey(day)) === 1) {
+        t = '🎯 עמדת ביעד היום?'; b = 'היעד: ' + pg.label + '. סימון אחד, ו-' + (+PA.checkPoints || 0) + ' נקודות אצלך.'; k = 'goal';
+      } else if (i === last) {
+        if (sl === 0) return;
+        t = 'עוצרים את התזכורות'; b = 'ההתקדמות שלך שמורה. ' + (nx ? '"' + nx.title + '" מחכה בדיוק איפה שעצרת.' : 'התרגול מחכה מתי שבא לך.'); k = 'last';
+      } else if (sl === 0 && payday(day) && (st.alive || !(st.lost >= (+R.minStreak || 7) && st.missed >= 1 && st.missed <= (+R.withinDays || 0)))) {
+        // payday comes before every morning line but the streak rescue; a live streak keeps its title
+        t = st.alive ? (streak === 1 && !st.missed ? '🔥 אתמול התחלת רצף' : '🔥 רצף של ' + streak + ' ימים') : PD.title || '💰 יום משכורת';
+        b = paydayBody(); k = 'payday';
+      } else if (st.alive) {
+        if (sl === 0) {
+          if (st.missed) {
+            t = '🔥 הרצף עוד שמור';
+            b = (st.missed === 1 ? 'אתמול ניצלת יום חופש. ' : 'ניצלת ' + st.missed + ' ימי חופש. ') + (hook || 'תרגול קצר, והרצף ממשיך.'); k = 'streak_off';
+          } else if (streak === 1) {
+            t = '🔥 אתמול התחלת רצף';
+            if (amt !== null && i === 1) { b = echoLine(); k = 'echo'; saidEcho = true; } else { b = hook || 'תרגול קצר, ויום 2 סגור.'; k = 'streak'; }
+          } else {
+            t = '🔥 רצף של ' + streak + ' ימים';
+            b = hook || 'תרגול קצר, והרצף ממשיך.'; k = 'streak';
+          }
+        } else if (DO.enabled && streak >= DO.minStreak && st.left > 0) {
+          t = '🔥 הרצף מוגן הלילה'; b = 'בחצות יופעל יום חופש. שיעור אחד עכשיו, והוא נשאר לך ללילה של שמירות.'; k = 'late_off';
+        } else {
+          t = '🔥 הרצף נגמר בחצות';
+          // GPT: "עוד 3 שעות" must be true at the hour it shows, so the hours come from the reminder's own time
+          b = 'עוד ' + (hoursLeft === 1 ? 'שעה' : hoursLeft + ' שעות') + ' לחצות. ' + (nx ? 'שיעור אחד' : 'תרגול קצר') + ', ו' + (streak === 1 ? 'הרצף שהתחלת ממשיך למחר.' : 'הרצף של ' + streak + ' ימים ממשיך למחר.'); k = 'late';
+        }
+      } else if (st.lost >= (+R.minStreak || 7) && st.missed >= 1 && st.missed <= (+R.withinDays || 0)) {
+        if (sl === 0) { t = '🔥 אפשר להציל את הרצף'; b = 'הרצף של ' + st.lost + ' ימים נשבר, אבל לא סופית: ' + R.toPass + ' נכונות מתוך ' + R.questions + ', והוא חוזר.'; k = 'repair'; }
+        else if (st.missed === +R.withinDays) { t = '🔥 הזדמנות אחרונה'; b = 'היום האחרון להחזיר את הרצף של ' + st.lost + ' ימים: ' + R.toPass + ' נכונות מתוך ' + R.questions + ', והוא חוזר.'; k = 'repair'; }
+        else { line(); t = fire[0]; }
+      } else if (sl === 0 && st.lost >= 2 && !saidBroken && st.missed >= 1 && st.missed <= 2) {
+        saidBroken = true;
+        t = '🔥 הרצף התאפס'; b = 'ההתקדמות שלך שמורה. ' + (alt || hook || 'תרגול קצר, וזה יום 1.'); k = 'restart'; saidAlt = !!alt;
+      } else if (!nx) {
+        if (sl === 0) { t = '🔥 מתחילים רצף היום?'; b = 'סיימת את כל השיעורים. תרגול קצר, ונראה כמה נשאר לך בראש.'; k = 'practice'; } else line();
+      } else if (sl === 1) {
+        if (i === 10 && (alt || topic[1])) { t = '🔥 מדליקים רצף חדש?'; b = alt || topic[1]; k = 'topic'; } else line();
+      } else if (i <= 1) { t = '🔥 מתחילים רצף היום?'; b = hook; k = 'next'; }
+      else if (i === 2 && amt !== null && !saidEcho) { t = '🔥 יום 1 ברצף מחכה'; b = echoLine(); k = 'echo'; saidEcho = true; }
+      else if (i === 2) { t = '🔥 יום 1 ברצף מחכה'; b = alt || hook; k = alt ? 'topic' : 'what'; saidAlt = !!alt; }
+      else if (i === 3 && alt && !saidAlt) { t = '🔥 מדליקים רצף חדש?'; b = alt; k = 'topic'; saidAlt = true; }
+      else if (i === 3) { line(); }
+      else if (i === 7) { t = '🔥 מדליקים רצף חדש?'; b = hook; k = 'week'; }
+      else line();
+      if (!b) return;
+      out.push({ id: it.id, kind: k, at: it.at, title: t || CFG.appName, body: b });
+    });
+    return out;
+  }
   // how the reminders arrive, for the switch, the popups and the toast
-  function remWhenText() { return IS_NATIVE ? 'שתי הודעות ביום, בבוקר ואחר הצהריים, כל יום בשעה אחרת בין 8:00 ל-20:00' : 'הודעה אחת בערב, החל מ-' + hourLabel(); }
+  function remWhenText() { return IS_NATIVE ? 'שתי הודעות ביום, בבוקר ו' + remEve().w + ', כל יום בשעה אחרת בין 8:00 ל-' + remEve().end : 'הודעה אחת בערב, החל מ-' + hourLabel(); }
   // 0.44: a tap on a reminder lands on the next lesson's card (one more tap starts it), like a ?go= link
   function reminderLand() {
     var cur = currentLesson();
@@ -6051,7 +6198,9 @@
   function nativeReminderPlan() {
     if (!IS_NATIVE) { webReminderPlan(); return; } // 0.56: the web's lines are planned at the same moments
     if (!S.reminder || !S.reminder.on) return;
-    nativeCall('notifications.schedule', { items: reminderPersonal(nativeReminderItems()) }).catch(function () { /* ignore */ });
+    var list = reminderPersonal(nativeReminderItems());
+    remRemember(list);
+    nativeCall('notifications.schedule', { items: list }).catch(function () { /* ignore */ });
   }
   function nativeReminderOn(from, fin) {
     fin = fin || function () { /* nothing waits */ };
@@ -6081,7 +6230,7 @@
       render();
       var nb = document.querySelector('#sheet [data-act="popup-reminder-on"]');
       if (nb) nb.outerHTML = '<p class="nudge">' + ICON.check + '<span>התראות דלוקות</span></p>';
-      toast(ICON.bell + '<b>סגור.</b> תזכורת פעמיים ביום, בין 8:00 ל-20:00', 'info', 2600);
+      toast(ICON.bell + '<b>סגור.</b> תזכורת פעמיים ביום, בין 8:00 ל-' + remEve().end, 'info', 2600);
       fin();
     }).catch(function (e) {
       pushBusy = false;
@@ -6094,7 +6243,7 @@
   // a tap on a reminder brought the person in (asked once per tap: the phone hands it over and forgets it)
   function nativeReminderTapped() {
     nativeCall('launch.info').then(function (r) {
-      if (r && r.notification) { track('push_clicked', { app_open: true, kind: r.notification.kind || 'daily' }); reminderLand(); }
+      if (r && r.notification) { var tp = remTapProps(r.notification.id); tp.app_open = true; tp.kind = r.notification.kind || 'daily'; track('push_clicked', tp); reminderLand(); }
     }).catch(function () { /* ignore */ });
   }
   // 0.45.4 with iPhone app 1.0.1 (Jonathan 2.12: "איך אפשר לדעת אם האנשים האלה איכותיים... ספציפית מהאפל אדס"): once per
@@ -6513,7 +6662,7 @@
     openSheet('<div class="ask-ic">' + ICON.bell + '</div>' + (st === 'install'
       ? '<h3>תזכורת יומית באייפון</h3><p class="lead">באייפון התראות עובדות רק מהאפליקציה שבמסך הבית. מוסיפים אותה פעם אחת, ושם מדליקים תזכורת.</p>' +
         '<button class="btn gold" data-act="install" data-placement="popup">איך מתקינים</button>'
-      : '<h3>להדליק התראות?</h3><p class="lead">' + (IS_NATIVE ? 'שתי הודעות קצרות ביום, בבוקר ואחר הצהריים' : 'הודעה קצרה אחת בערב') + ', רק בימים שעוד לא עשית שיעור. ככה הרצף לא נשבר.</p>' +
+      : '<h3>להדליק התראות?</h3><p class="lead">' + (IS_NATIVE ? 'שתי הודעות קצרות ביום, בבוקר ו' + remEve().w : 'הודעה קצרה אחת בערב') + ', רק בימים שעוד לא עשית שיעור. ככה הרצף לא נשבר.</p>' +
         (S.share || IS_NATIVE ? '' : '<p class="fine">התזכורת עובדת דרך נתוני השימוש, ולכן הדלקה שלה מדליקה גם את שיתוף נתוני השימוש האנונימיים.</p>') +
         '<button class="btn gold" data-act="popup-reminder-on">' + ICON.bell + 'להדליק התראות</button>') +
       '<button class="btn text" data-act="popup-later">לא עכשיו</button>');
@@ -8610,7 +8759,7 @@
     navigator.serviceWorker.addEventListener('message', function (e) {
       if (e.data && e.data.type === 'push-click') {
         var km = /[?&]kind=([\w-]+)/.exec(e.data.url || ''), kind = km ? km[1] : null;
-        track('push_clicked', { app_open: true, kind: kind });
+        var tp = remTapProps('daily-' + dayKey()); tp.app_open = true; tp.kind = kind; track('push_clicked', tp);
       }
     });
     navigator.serviceWorker.addEventListener('controllerchange', function () {
@@ -9549,7 +9698,7 @@
         referring_domain: refDomain(REFERRER) || '$direct', moved_from_in_app: OPEN_SOURCE === 'inapp_exit' });
     }
     markActiveDay(OPEN_SOURCE);
-    if (OPEN_SOURCE === 'push') track('push_clicked', { app_open: false, kind: OPEN_KIND });
+    if (OPEN_SOURCE === 'push') { var tp0 = remTapProps('daily-' + dayKey()); tp0.app_open = false; tp0.kind = OPEN_KIND; track('push_clicked', tp0); }
     // the app always opens on home; an unfinished lesson waits in the "להמשיך" card at the top (Jonathan, 18.10)
     if (S.inProgress && !(S.onboarded && restoreSession(S.inProgress))) { S.inProgress = null; save(); }
     // 0.19: progress carried from Safari in the home-screen icon's address (#i=, see carryProgress). Taken in only by the
