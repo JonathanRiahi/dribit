@@ -92,22 +92,21 @@ const VAPID_PRIVATE = (process.env.VAPID_PRIVATE_KEY || '').trim();
 // days the phone planned nothing of its own (app.js webReminderPlan writes the person's streak lines for two weeks after
 // each open), so it says nothing that may be false: no streak number, no "broken".
 const TITLE = '🔥 הרצף שלך מחכה';
-// the same lines as config.reminders.messages (0.44), one per date so two days in a row never repeat
+// 0.68 (Jonathan, 19.12: "הקופי רייטינג שם על הפנים", rewritten with GPT): lines for 18:00 that fit any day and anyone,
+// one per date so two days in a row never repeat. A moment, or a whole fact with its number (no question that only one
+// lesson answers: the tap lands on the person's next lesson), never "חזור לשיעור". The person's own
+// lines (streak, next lesson's question, payday, his ₪ a day) come from app.js webReminderPlan, which wins on its days.
 const MESSAGES = [
-  'שיעור אחד של 3 דקות, וזה כבר בכיס.',
-  'כמה מהמשכורת נשאר לך עד סוף החודש? שיעור קצר עוזר לענות.',
-  'משכורת של 2,000 ₪ זה לא הרבה. לדעת מה לעשות איתה, זה כן.',
-  'המענק נכנס פעם אחת. עדיף לדעת מה עושים איתו לפני שהוא נכנס.',
-  'שלוש דקות היום, פחות הפתעות בעו״ש בהמשך.',
-  'מינוס בבנק עולה ריבית כל יום. שווה לדעת כמה.',
-  'כרטיס אשראי זה לא כסף נוסף. שיעור קצר מסביר למה.',
-  'רוב האנשים לומדים על כסף אחרי טעות. אפשר גם לפני.',
-  'שלוש דקות ביום זה 21 דקות בשבוע. מספיק כדי להתחיל להבין כסף.',
-  'מה עושים עם 200 ₪ שנשארו בסוף החודש? יש לזה תשובה.',
-  'כל שיעור קטן מצטבר. עוד אחד היום?',
-  'עוד שיעור, עוד נקודות, ואולי כלי חדש שנפתח לך.',
-  'דמי ניהול של חצי אחוז נשמעים כמו כלום. הם לא.',
-  'השיעור הבא לוקח פחות זמן מהתור בשק״ם.'
+  'טעות עם כסף בחיים יכולה לעלות ביוקר. פה היא עולה 0 ₪. ננסה?',
+  'יש תור בשק״ם? נראה אם אתה פוגע ב-3 שאלות ברצף עד הקופה.',
+  'ירדת משמירה ואין לך ראש לשיעור שלם? שאלה אחת, ותחליט אם בא לך עוד.',
+  '5,000 ₪ שישבו שנה בעו״ש קונים היום פחות ממה שקנו לפני שנה. ככה עובדת אינפלציה.',
+  'בטלגרם מבטיחים 20% בשבוע? הבטחה לרווח גבוה וקבוע היא הנורה האדומה הראשונה של עוקץ.',
+  'מינוס של 3,000 ₪ בריבית של 12% בשנה עולה כ-360 ₪. בלי שמרגישים.',
+  'קנית ב-300 ₪ באשראי? הם יורדים מהחשבון רק ביום החיוב, ועד אז העו״ש נראה עשיר ממה שהוא.',
+  'מי בחדר הכי מבין בכסף? תקריאו את השאלה הראשונה ותראו מי פוגע.',
+  'חצי אחוז דמי ניהול נשמע כמו כלום. על חיסכון של שנים הוא יכול להגיע לאלפי ₪.',
+  'היום הוצאת 0 ₪? נראה אם תסגור גם שיעור עם 0 טעויות.'
 ];
 
 function israelNow() {
