@@ -1,0 +1,33 @@
+# Tools check (then the lesson funnel): who reaches the tools page, how long they stay, each tool from unlocked to used, and coming back.
+# Measurement only (reads existing PostHog events). Counts only, team excluded. Actions > Tools check > Run workflow.
+name: Tools check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/project-thread-c59std']
+    paths: ['tools/tools-check.js', 'tools/lesson-funnel.js', '.github/workflows/tools-check.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node tools/tools-check.js
+        continue-on-error: true
+        env:
+          POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
+          POSTHOG_PROJECT_ID: ${{ secrets.POSTHOG_PROJECT_ID }}
+          TEAM_IDS: ${{ secrets.TEAM_IDS }}
+      - run: node tools/lesson-funnel.js
+        env:
+          POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
+          POSTHOG_PROJECT_ID: ${{ secrets.POSTHOG_PROJECT_ID }}
+          TEAM_IDS: ${{ secrets.TEAM_IDS }}
