@@ -23,6 +23,7 @@
   --lock: #CBD5CC;
   --lock-deep: #A9B6AB;
   --flame: #F27A1A;
+  --flame-soft: #FDE7D3; --flame-deep: #B8560C; --flame-btn: #E8700F; --on-flame: #FFFFFF; --flame-glow: rgba(242, 122, 26, .30); /* 0.67 */
   --art-bg: #FFFFFF;
   --ok-ink: #157541;
   --bad-ink: #A3302A;
@@ -75,6 +76,7 @@
     --lock: #2A3A35;
     --lock-deep: #1E2B27;
     --flame: #FF9440;
+  --flame-soft: #3A2414; --flame-deep: #B8560C; --flame-btn: #FF9440; --on-flame: #2A1200; --flame-glow: rgba(255, 148, 64, .20);
     --art-bg: #E9F1EC;
     --ok-ink: #35C274;
     --bad-ink: #EE6A61;
@@ -114,6 +116,7 @@
   --lock: #2A3A35;
   --lock-deep: #1E2B27;
   --flame: #FF9440;
+  --flame-soft: #3A2414; --flame-deep: #B8560C; --flame-btn: #FF9440; --on-flame: #2A1200; --flame-glow: rgba(255, 148, 64, .20);
   --art-bg: #E9F1EC;
   --ok-ink: #35C274;
   --bad-ink: #EE6A61;
@@ -2409,3 +2412,112 @@ details.sec-fold[open] summary svg { transform: rotate(90deg); }
 .echo { margin-top: 12px; padding: 10px 14px; border-radius: var(--r-md); background: var(--brand-soft); border: 2px dashed var(--brand); display: flex; flex-direction: column; gap: 3px; }
 .echo .eyebrow { color: var(--brand); }
 .echo p { font-size: 15.5px; line-height: 1.55; color: var(--ink); }
+
+/* ---------- 0.68: the streak look (Jonathan 19.12, the streak mockup), from lesson 2 on ---------- */
+.btn.flame { --b: var(--flame-btn); --b-deep: var(--flame-deep); --b-ink: var(--on-flame); --b-img: none; font-size: 19px; font-weight: 700; padding-block: 16px; border-radius: 18px; box-shadow: 0 5px 0 var(--b-deep); }
+.btn.flame:active:not(:disabled) { transform: translateY(5px); }
+.fl-hero { --fc: var(--flame); display: flex; flex-direction: column; align-items: center; text-align: center; }
+.fl-hero.cold { --fc: var(--ink-3); }
+.fl-ic { position: relative; width: 112px; height: 112px; display: grid; place-items: center; color: var(--fc); }
+.fl-ic::before { content: ''; position: absolute; inset: -34%; border-radius: 50%; background: radial-gradient(circle, var(--flame-glow) 0%, transparent 66%); }
+.fl-hero.cold .fl-ic::before { display: none; }
+.fl-ic svg { position: relative; width: 100%; height: 100%; filter: drop-shadow(0 10px 18px var(--flame-glow)); transform-origin: 50% 90%; animation: fl-in .55s cubic-bezier(.2, 1.6, .4, 1), fl-sway 2.6s ease-in-out .6s infinite; }
+.fl-hero.cold .fl-ic svg { animation: none; filter: none; opacity: .6; }
+.fl-num { font-family: var(--font-display); font-weight: 700; font-size: 88px; line-height: .95; color: var(--fc); font-variant-numeric: tabular-nums; margin-top: 4px; }
+.fl-lbl { font-family: var(--font-display); font-weight: 600; font-size: 24px; color: var(--fc); margin-top: 2px; }
+@keyframes fl-in { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes fl-sway { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(1.04, 1.07) rotate(-2deg); } }
+@media (prefers-reduced-motion: reduce) { .fl-ic svg { animation: none; } }
+.fl-best { text-align: center; color: var(--ink-3); font-size: 15px; font-weight: 600; margin-top: -6px; }
+
+.wk-card { gap: 0; padding: 16px 14px 14px; border-radius: var(--r-lg); }
+.wk-card > p { margin-top: 14px; font-size: 15.5px; color: var(--ink-2); text-align: center; line-height: 1.45; }
+.wk-dots { display: flex; justify-content: space-between; list-style: none; margin: 0; padding: 0; }
+.wk-dots li { display: flex; flex-direction: column; align-items: center; gap: 7px; width: 40px; }
+.wk-dots li > b { font-size: 14px; font-weight: 700; color: var(--ink-3); }
+.wk-dots li.today > b { color: var(--flame); }
+.wk-dot { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); border: 2px solid var(--line); color: var(--on-flame); }
+.wk-dot svg { width: 20px; height: 20px; }
+.wk-dot.on { background: var(--flame-btn); border-color: var(--flame-btn); }
+.wk-dot.off { background: var(--q-blue-soft); border-color: var(--q-blue); color: var(--q-blue-ink); }
+.wk-dots li.today .wk-dot { border-color: var(--flame-deep); box-shadow: 0 0 0 4px var(--flame-soft); }
+.wk-dots li.today .wk-dot:not(.on):not(.off) { border-color: var(--flame); background: var(--surface); }
+
+.off-card { display: flex; flex-direction: row; align-items: center; gap: 12px; padding: 14px 16px; border-radius: var(--r-lg); }
+.oc-ic { flex: none; width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: var(--q-blue-soft); color: var(--q-blue-ink); }
+.oc-ic svg { width: 26px; height: 26px; }
+.off-card b { display: block; font-family: var(--font-display); font-weight: 600; font-size: 17px; line-height: 1.3; }
+.off-card p { margin-top: 2px; font-size: 14.5px; color: var(--ink-2); line-height: 1.4; }
+
+/* the streak sheet: the mockup, top to bottom */
+.sheet.streak-sheet { gap: 16px; }
+.sheet.streak-sheet .fl-hero { margin-top: 8px; }
+.sheet.streak-sheet .sec-folds { border-top: 0; }
+.sheet.streak-sheet .btn.flame { margin-top: 4px; }
+
+/* the profile: the streak card on top, three numbers under the level */
+.streak-card { display: flex; flex-direction: column; gap: 14px; width: 100%; padding: 16px 14px 14px; border-radius: var(--r-lg); color: inherit; font: inherit; text-align: center; cursor: pointer; margin-bottom: 14px; }
+.streak-card:active { background: var(--example-bg); }
+.fl-hero.mini { flex-direction: row; justify-content: center; gap: 10px; }
+.fl-hero.mini .fl-ic { width: 54px; height: 54px; }
+.fl-hero.mini .fl-ic::before { inset: -40%; }
+.fl-hero.mini .fl-num { font-size: 54px; margin-top: 0; }
+.fl-hero.mini .fl-lbl { font-size: 21px; align-self: flex-end; margin-bottom: 9px; }
+.stat-strip.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* the done screen from lesson 2 on */
+.done-hero.fire { gap: 10px; width: 100%; }
+.done-hero.fire .wk-card { width: 100%; margin-top: 6px; }
+.done-hero.fire h1 { color: var(--ink); font-size: 26px; margin-top: 6px; }
+.done-wrap.glow .tile { border-radius: 20px; padding: 10px 4px 12px; }
+.done-wrap.glow .tile .t-label { background: none; color: var(--ink-3); padding: 0; font-size: 13px; letter-spacing: 0; }
+.done-wrap.glow .tile .t-val { font-size: 28px; font-weight: 700; padding: 2px 4px 0; }
+.done-wrap.glow .tile.xp .t-val { color: var(--gold-ink); }
+.done-wrap.glow .tile.acc .t-val { color: var(--ok-ink); }
+.done-wrap.glow .tile.time .t-val { color: var(--brand); }
+.done-wrap.glow .card.done-level { border-radius: var(--r-lg); }
+
+/* the level-up sheet and the points sheet: the big number in gold */
+.level-up.glow .lvl-coin { margin-bottom: 2px; }
+.lvl-num { font-family: var(--font-display); font-weight: 700; font-size: 80px; line-height: .95; color: var(--gold-ink); font-variant-numeric: tabular-nums; }
+.level-up.glow h3 { font-size: 24px; color: var(--gold-ink); margin-top: -2px; }
+.pt-hero { display: flex; flex-direction: column; align-items: center; text-align: center; margin-top: 4px; }
+.pt-ic { position: relative; width: 64px; height: 64px; display: grid; place-items: center; color: var(--gold); }
+.pt-ic::before { content: ''; position: absolute; inset: -45%; border-radius: 50%; background: radial-gradient(circle, rgba(242, 182, 48, .32) 0%, transparent 66%); }
+.pt-ic svg { position: relative; width: 100%; height: 100%; filter: drop-shadow(0 8px 14px rgba(183, 130, 15, .3)); }
+.pt-hero b { font-family: var(--font-display); font-weight: 700; font-size: 64px; line-height: 1; color: var(--gold-ink); font-variant-numeric: tabular-nums; margin-top: 6px; }
+.pt-hero > span:last-child { font-family: var(--font-display); font-weight: 600; font-size: 20px; color: var(--gold-ink); }
+.done-hero.fire .fl-hero.big .fl-ic { width: 100px; height: 100px; }
+.done-hero.fire .fl-hero.big .fl-num { font-size: 80px; }
+.done-hero.fire.short { gap: 4px; }
+.done-hero.fire.short h1 { margin-top: 2px; }
+/* the level-up star, flat with a glow like the flame (Jonathan 19.12: the round 3D coin did not match the app) */
+.level-up.glow .lvl-coin { position: relative; width: 96px; height: 96px; background: none; box-shadow: none; color: var(--gold); animation: fl-in .55s cubic-bezier(.2, 1.6, .4, 1); }
+.level-up.glow .lvl-coin::before { content: ''; position: absolute; inset: -40%; border-radius: 50%; background: radial-gradient(circle, rgba(242, 182, 48, .34) 0%, transparent 66%); }
+.level-up.glow .lvl-coin svg { position: relative; width: 100%; height: 100%; filter: drop-shadow(0 8px 14px rgba(183, 130, 15, .3)); }
+/* 0.68: the profile's "הפרס הבא" card (instead of "השלב שלך") and the sheet of all the rewards */
+.me-card .rank-card.reward-card { flex-direction: column; align-items: stretch; gap: 10px; width: 100%; text-align: start; cursor: pointer; }
+.reward-card .eyebrow { color: var(--gold-ink); }
+.gift-chips { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.gift-chips li { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px 6px 8px; border-radius: 999px; background: var(--surface-2); font-weight: 700; font-size: 15px; line-height: 1.2; }
+.reward-card .gift-chips li { font-family: var(--font-display); font-weight: 600; font-size: 17px; padding-block: 8px; background: var(--gold-soft); }
+.gc-ic { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); color: var(--brand); flex: none; }
+.gc-ic svg { width: 16px; height: 16px; }
+.gc-ic.off { color: var(--q-blue-ink); }
+.gc-ic.sk { background: none; }
+.reward-card .bar { height: 12px; }
+.rw-left { font-size: 15px; color: var(--ink-2); }
+.rw-left b { font-family: var(--font-display); font-weight: 700; font-size: 20px; color: var(--gold-ink); }
+.rw-done { font-family: var(--font-display); font-size: 19px; }
+.rw-foot { display: flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 700; color: var(--ink-3); }
+.rw-foot svg { width: 15px; height: 15px; }
+.reward-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.reward-list > li { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 2px solid var(--line); border-radius: var(--r-md); }
+.reward-list > li > div { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.reward-list > li > div > b { font-family: var(--font-display); font-weight: 600; font-size: 16.5px; }
+.rl-n { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--ink-3); font-family: var(--font-display); font-weight: 700; }
+.rl-n svg { width: 18px; height: 18px; }
+.reward-list > li.got { opacity: .62; }
+.reward-list > li.got .rl-n { background: var(--gold); color: #5A3D00; }
+.reward-list > li.next { border-color: var(--gold); background: var(--gold-soft); }
+.reward-list > li.next .rl-n { background: var(--gold); color: #5A3D00; }
