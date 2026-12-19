@@ -2495,3 +2495,29 @@ details.sec-fold[open] summary svg { transform: rotate(90deg); }
 .level-up.glow .lvl-coin { position: relative; width: 96px; height: 96px; background: none; box-shadow: none; color: var(--gold); animation: fl-in .55s cubic-bezier(.2, 1.6, .4, 1); }
 .level-up.glow .lvl-coin::before { content: ''; position: absolute; inset: -40%; border-radius: 50%; background: radial-gradient(circle, rgba(242, 182, 48, .34) 0%, transparent 66%); }
 .level-up.glow .lvl-coin svg { position: relative; width: 100%; height: 100%; filter: drop-shadow(0 8px 14px rgba(183, 130, 15, .3)); }
+/* 0.68: the profile's "הפרס הבא" card (instead of "השלב שלך") and the sheet of all the rewards */
+.me-card .rank-card.reward-card { flex-direction: column; align-items: stretch; gap: 10px; width: 100%; text-align: start; cursor: pointer; }
+.reward-card .eyebrow { color: var(--gold-ink); }
+.gift-chips { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.gift-chips li { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px 6px 8px; border-radius: 999px; background: var(--surface-2); font-weight: 700; font-size: 15px; line-height: 1.2; }
+.reward-card .gift-chips li { font-family: var(--font-display); font-weight: 600; font-size: 17px; padding-block: 8px; background: var(--gold-soft); }
+.gc-ic { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); color: var(--brand); flex: none; }
+.gc-ic svg { width: 16px; height: 16px; }
+.gc-ic.off { color: var(--q-blue-ink); }
+.gc-ic.sk { background: none; }
+.reward-card .bar { height: 12px; }
+.rw-left { font-size: 15px; color: var(--ink-2); }
+.rw-left b { font-family: var(--font-display); font-weight: 700; font-size: 20px; color: var(--gold-ink); }
+.rw-done { font-family: var(--font-display); font-size: 19px; }
+.rw-foot { display: flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 700; color: var(--ink-3); }
+.rw-foot svg { width: 15px; height: 15px; }
+.reward-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.reward-list > li { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 2px solid var(--line); border-radius: var(--r-md); }
+.reward-list > li > div { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.reward-list > li > div > b { font-family: var(--font-display); font-weight: 600; font-size: 16.5px; }
+.rl-n { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--ink-3); font-family: var(--font-display); font-weight: 700; }
+.rl-n svg { width: 18px; height: 18px; }
+.reward-list > li.got { opacity: .62; }
+.reward-list > li.got .rl-n { background: var(--gold); color: #5A3D00; }
+.reward-list > li.next { border-color: var(--gold); background: var(--gold-soft); }
+.reward-list > li.next .rl-n { background: var(--gold); color: #5A3D00; }

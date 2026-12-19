@@ -2644,6 +2644,49 @@
       (n ? 'יום ' + (S.status === 'civ' ? 'של מבחן, משמרת או טיול' : 'של שמירה, שטח או בסיס סגור') + ' בלי שיעור לא ישבור את הרצף' + (currentStreak() < DO.minStreak ? minStreakNote() : '') + '.'
         : 'מקבלים יום בכל שלב חדש' + (DO.invite ? ', ועוד יום כשמשתפים קישור לחבר' : '') + '.') + '</p></div></div>';
   }
+  // 0.68 (Jonathan 19.12 with GPT: "שלב 3 מתוך 11" says nothing; what you get does): what the next level opens. A level
+  // that opens nothing (no tool, no color, and the days off are full) is skipped to the first one that opens something.
+  function levelGifts(n, dayOffOk) {
+    var g = [];
+    toolsAtLevel(n).forEach(function (t) { g.push({ ic: toolIcon(t.id), cls: 't-' + t.id, txt: toolShort(t.id) }); });
+    skinsAtLevel(n).forEach(function (x) { g.push({ ic: skinSw(x.id, '', 20), cls: 'sk', txt: 'צבע ' + skinName(x.id) }); });
+    if (dayOffOk) g.push({ ic: ICON.dayoff, cls: 'off', txt: 'יום חופש לרצף' });
+    return g;
+  }
+  function nextReward() {
+    var r = levelInfo(S.xp), L = CFG.levels;
+    for (var n = r.n + 1; n <= L.length; n++) {
+      var g = levelGifts(n, n === r.n + 1 && nextLevelDayOff());
+      if (g.length) {
+        var from = L[r.i].min, to = L[n - 1].min;
+        return { n: n, gifts: g, left: Math.max(0, to - S.xp), pct: to > from ? (S.xp - from) / (to - from) : 1 };
+      }
+    }
+    return null;
+  }
+  function giftChips(g) {
+    return '<ul class="gift-chips">' + g.map(function (x) { return '<li><span class="gc-ic ' + x.cls + '">' + x.ic + '</span>' + esc(x.txt) + '</li>'; }).join('') + '</ul>';
+  }
+  function rewardCard(r) {
+    var nr = nextReward();
+    return '<button class="rank-card reward-card" data-act="explain" data-what="rewards">' +
+      '<span class="eyebrow">הפרס הבא</span>' +
+      (nr ? giftChips(nr.gifts) + '<span class="bar gold"><i style="width:' + fillPct(nr.pct) + '%"></i></span>' +
+          '<span class="rw-left"><b>' + ltr(fmt(nr.left)) + '</b> נקודות לפתיחה</span>'
+        : '<b class="rw-done">פתחת את כל הפרסים</b>') +
+      '<span class="rw-foot">שלב ' + r.n + ' · לכל הפרסים' + ICON.chevron + '</span></button>';
+  }
+  function rewardsSheet() {
+    var r = levelInfo(S.xp), L = CFG.levels, rows = '';
+    for (var n = 2; n <= L.length; n++) {
+      var g = levelGifts(n, DO.enabled && DO.perLevel > 0), got = n <= r.n;
+      rows += '<li class="' + (got ? 'got' : n === r.n + 1 ? 'next' : '') + '"><span class="rl-n">' + (got ? ICON.check : n) + '</span>' +
+        '<div><b>שלב ' + n + (got ? '' : ' · ' + ltr(fmt(L[n - 1].min)) + ' נקודות') + '</b>' + giftChips(g) + '</div></li>';
+    }
+    openSheet('<h3>הפרסים שנפתחים</h3><p class="lead">כל שיעור נותן נקודות. הנקודות פותחות שלבים, וכל שלב נותן משהו. עכשיו: ' + ltr(fmt(S.xp)) + ' נקודות, שלב ' + r.n + '.</p>' +
+      '<ul class="reward-list">' + rows + '</ul>' +
+      '<button class="btn" data-act="explain" data-what="points">איך מקבלים נקודות</button>', 'tall');
+  }
   function fact(icon, tone, title, text) {
     return '<li class="fact ' + tone + '"><span class="f-ic">' + icon + '</span><div><b>' + title + '</b>' + (text ? '<p>' + text + '</p>' : '') + '</div></li>';
   }
@@ -2689,6 +2732,8 @@
           (sk ? fold('הצבעים שנפתחים בשלבים', skinsOpenCount() + ' מתוך ' + skinList().length + ' פתוחים', skinGrid('points_sheet')) : '') +
         '</div>' +
         '<button class="btn" data-act="close-sheet">הבנתי</button>', 'tall');
+    } else if (what === 'rewards') {
+      rewardsSheet();
     } else if (what === 'energy') {
       energyExplain();
     } else if (what === 'streak') {
@@ -5515,28 +5560,33 @@
     var remTop = doneCount() > 0 && pushState() === 'off';
     var stNow = CFG.statuses.filter(function (x) { return x.id === S.status; })[0];
     var goalNow = CFG.goals.filter(function (g) { return g.xp === S.goalXp; })[0];
+    var glow = glowOn();
     var html = '<div class="page profile"><div class="page-head"><h1>ההתקדמות שלי</h1>' +
         (CT.enabled ? '<button class="help-btn" data-act="contact" data-from="profile_top" aria-label="צור קשר">' + ICON.help + '<span>עזרה</span></button>' : '') + '</div>' +
       // 0.68: the streak as its own card at the top: the glowing flame, the big number and this week
-      (glowOn() ? '<button class="card streak-card" data-act="explain" data-what="streak" aria-label="' + (currentStreak() ? 'רצף: ' + plural(currentStreak(), 'יום אחד', 'ימים') : 'אין רצף') + '">' +
+      (glow ? '<button class="card streak-card" data-act="explain" data-what="streak" aria-label="' + (currentStreak() ? 'רצף: ' + plural(currentStreak(), 'יום אחד', 'ימים') : 'אין רצף') + '">' +
         flameHero(currentStreak(), 'mini') + weekDots() + '</button>' : '') +
       '<div class="me-card">' +
+        // 0.68: "הפרס הבא" instead of "השלב שלך", and the best streak instead of the accuracy (it read like a test grade)
+        (glow ? rewardCard(r) :
         '<button class="rank-card" data-act="explain" data-what="points">' +
           '<span class="rank-badge big">' + ICON.coins + '</span>' +
           '<span class="rank-txt"><span class="eyebrow">השלב שלך</span><b>' + esc(levelLabel(r)) + '</b>' +
           '<span class="bar gold"><i style="width:' + fillPct(r.pct) + '%"></i></span>' +
-          '<span class="fine">' + nextLevelLine(r) + '</span></span></button>' +
-        '<div class="stat-strip' + (glowOn() ? ' n3' : '') + '">' +
-          (glowOn() ? '' : statTile(ICON.flame, 'var(--flame)', currentStreak(), 'ימים ברצף')) +
+          '<span class="fine">' + nextLevelLine(r) + '</span></span></button>') +
+        '<div class="stat-strip' + (glow ? ' n3' : '') + '">' +
+          (glow ? '' : statTile(ICON.flame, 'var(--flame)', currentStreak(), 'ימים ברצף')) +
           statTile(ICON.coin, 'var(--gold)', fmt(S.xp), 'נקודות') +
           statTile(ICON.book, 'var(--brand)', ltr(doneCount() + '/' + LESSONS.length), 'שיעורים') +
-          (MISSIONS_ON ? statTile(ICON.target, 'var(--brand)', missionsDone, 'משימות') : statTile(ICON.check, 'var(--ok)', ltr(acc + '%'), 'נכונות')) +
+          (glow ? statTile(ICON.trophy || ICON.flame, 'var(--flame)', plural(Math.max(S.bestStreak, currentStreak()), 'יום', 'ימים'), 'שיא רצף')
+            : MISSIONS_ON ? statTile(ICON.target, 'var(--brand)', missionsDone, 'משימות') : statTile(ICON.check, 'var(--ok)', ltr(acc + '%'), 'נכונות')) +
         '</div></div>' +
       // 0.40 (the fault check of 21.11: the reminder switch sat on the fourth screen of the profile): while the
       // reminder is off, and after a first lesson, its card comes right under the level
       (remTop ? reminderRow() : '') +
-      '<div class="card week"><div class="sk-head"><h2>השבוע שלי</h2><span class="chip">' + learned7() + ' מתוך 7 ימים</span></div>' + weekChart() +
-        '<p class="fine">הקו המקווקו הוא היעד היומי.' + (weekHasOff() ? ' עמודה כחולה עם מטרייה: יום חופש לרצף, לא יום למידה.' : '') + '</p></div>' +
+      // 0.68: the week is in the streak card now; the points-per-day chart goes (GPT and Jonathan 19.12)
+      (glow ? '' : '<div class="card week"><div class="sk-head"><h2>השבוע שלי</h2><span class="chip">' + learned7() + ' מתוך 7 ימים</span></div>' + weekChart() +
+        '<p class="fine">הקו המקווקו הוא היעד היומי.' + (weekHasOff() ? ' עמודה כחולה עם מטרייה: יום חופש לרצף, לא יום למידה.' : '') + '</p></div>') +
       skinsCard() +
       inviteBar('profile') + (toolInfo('discharge') ? '' : calcCard()) + accountCard() +
       '<div class="sec-head"><h2>הגדרות</h2></div>' +
@@ -6201,7 +6251,8 @@
       ];
     }
     if (id === 'profile') return [
-      { sel: '.rank-card', title: 'השלב שלך', text: 'כמה נקודות נשארו עד השלב הבא, ומה הוא פותח לך.' },
+      glowOn() ? { sel: '.rank-card', title: 'הפרס הבא', text: 'מה נפתח לך בשלב הבא, וכמה נקודות נשארו עד אליו.' }
+        : { sel: '.rank-card', title: 'השלב שלך', text: 'כמה נקודות נשארו עד השלב הבא, ומה הוא פותח לך.' },
       { sel: '.skins-card', title: 'הצבעים', text: 'כל כמה שלבים נפתח צבע חדש לאפליקציה. לוחצים על צבע פתוח כדי להחליף.' },
       { sel: '.status-card', title: 'המצב שלך', text: 'לפי זה בוחרים לך שיעורים. משהו השתנה? מעדכנים כאן, והמסלול מתעדכן איתך.' }
     ];
