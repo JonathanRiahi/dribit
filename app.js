@@ -6363,55 +6363,39 @@
     return '<p class="fine invite-note">' + (DO.friendGift ? 'חבר חדש שמתחיל מהקישור מקבל ' + DO.friendGift + ' ימי חופש לרצף אחרי השיעור הראשון.' : '') +
       (io.ready ? ' ולך: יום חופש לרצף על השיתוף.' : io.full ? '' : ' יום החופש הבא שלך על שיתוף: ' + (io.wait === 1 ? 'מחר.' : 'בעוד ' + io.wait + ' ימים.')) + '</p>';
   }
-  // the last 7 days as 🔥 (learned), ⛱️ (day off) and ⚪, oldest first; it ends yesterday until something is learned today
-  function weekGrid() {
-    var end = todayXp() > 0 ? 0 : 1, out = '', any = false;
-    for (var i = 6 + end; i >= end; i--) {
-      var k = dayKey(addDays(new Date(), -i));
-      if ((S.days[k] || 0) > 0) { out += '\uD83D\uDD25'; any = true; }
-      else if (S.offUsed.indexOf(k) >= 0) out += '\u26F1\uFE0F';
-      else out += '\u26AA';
-    }
-    return any ? out : '';
-  }
-  // the message, without the link (the link is added by the share sheet, or after the text in WhatsApp)
+  // the message, without the link (the link is added by the share sheet, or after the text in WhatsApp).
+  // 0.66 (Jonathan 19.12: "הוא מנסח את זה ממש כמו רובוטי"): short, like a friend writes on WhatsApp, with GPT's review:
+  // curiosity + a friendly contest, no list of topics, no gendered "בוא/בואי", no other brand's name. The first line
+  // still says what the app is, because the iPhone share has no picture.
   function inviteText(from, lesson, group) {
     var st = currentStreak(), done = doneCount(), name = CFG.appName;
-    var lines = [], withRef = socOn() && !!S.social.ref;
-    var gift = withRef && DO.enabled && DO.friendGift
-      ? 'מתחילים מהקישור? מקבלים ' + DO.friendGift + ' ימי חופש לרצף' + (friendSkin(1) ? ' וצבע ' + skinName(friendSkin(1).id) + ' שאי אפשר להשיג אחרת' : '') + ', אחרי השיעור הראשון.' : '';
+    var lines = [], what = 'אפליקציה שמלמדת על כסף כמו משחק, כמה דקות ביום';
+    var gift = DO.enabled && DO.friendGift ? 'דרך הקישור שלי מקבלים ' + DO.friendGift + ' ימי חופש לרצף \uD83C\uDF81' : '';
     if (from === 'group' && group) {
       var gr = socBoards[group] || S.social.groups.filter(function (x) { return x.code === group; })[0] || { name: group };
-      lines.push('בואו לקבוצה "' + gr.name + '" ב' + name + ': מתחרים מי צובר יותר נקודות השבוע. כל שבוע מתחיל מאפס.');
-      lines.push('כמה דקות ביום על כסף, בעברית, בלי חישובים.');
-      lines.push('קוד הקבוצה: ' + group + ' (כבר יש לכם את האפליקציה? לשונית חברים, "להצטרף עם קוד").');
+      lines.push('מצטרפים לקבוצה "' + gr.name + '" ב' + name + '? \uD83C\uDFC6');
+      lines.push('נראה מי צובר הכי הרבה נקודות השבוע. ' + what + '.');
+      lines.push('קוד הקבוצה: ' + group);
       if (gift) lines.push(gift);
-      lines.push('באייפון: פותחים את הקישור בספארי.');
-      lines.push('להצטרפות:');
       return lines.join('\n');
     }
     if (from === 'challenge' && lesson && session && session.firstTry > 0) {
-      lines.push('עניתי נכון על ' + session.firstTryRight + ' מתוך ' + session.firstTry + ' בשיעור "' + lesson.title + '" ב' + name + '.');
-      lines.push('מי מצליח יותר ממני? כמה דקות, בלי חישובים.');
+      var all = session.firstTryRight === session.firstTry;
+      // the title goes in brackets: many titles carry quote marks of their own (עו"ש)
+      lines.push('יצא לי ' + session.firstTryRight + ' מתוך ' + session.firstTry + ' בשיעור ב' + name + (all ? ' \uD83D\uDE0E' : ' \uD83D\uDC40') + ' (' + lesson.title + ')');
+      lines.push(all ? 'מי משחזר? ' + what + '.' : 'יש מצב ל-' + session.firstTry + ' מתוך ' + session.firstTry + '? ' + what + '.');
       if (gift) lines.push(gift);
-      lines.push('באייפון: פותחים את הקישור בספארי.');
-      lines.push('לנסות:');
       return lines.join('\n');
     }
     if (from === 'done' && lesson) {
-      lines.push('סיימתי עכשיו את השיעור "' + lesson.title + '" ב' + name + '.' + (st > 1 ? ' רצף של ' + st + ' ימים.' : ''));
-      lines.push('כמה דקות ביום על כסף, בעברית, בלי חישובים.');
+      lines.push('סיימתי עכשיו שיעור ב' + name + ' \u2705 (' + lesson.title + ')');
+      lines.push(what + '.');
     } else {
-      lines.push('סיימתי ' + plural(done, 'שיעור אחד', 'שיעורים') + ' ב' + name + (st > 1 ? ' ואני ברצף של ' + st + ' ימים' : '') + '.');
-      lines.push(S.status === 'civ'
-        ? 'שיעור קצר ביום על כסף: איך כסף גדל, להבין את השוק, משכורת ראשונה. בלי חישובים.'
-        : 'שיעור קצר ביום על כסף: איך כסף גדל, מה עושים עם הכסף מהצבא, משכורת ראשונה. בלי חישובים.');
+      lines.push('מצאתי ' + what + ' \uD83C\uDFAE');
     }
-    var grid = weekGrid();
-    if (grid) lines.splice(1, 0, 'השבוע שלי: ' + grid + (grid.indexOf('\u26F1') >= 0 ? ' (\u26F1\uFE0F יום חופש לרצף)' : ''));
+    lines.push(st > 1 ? 'אני כבר ' + st + ' ימים ברצף \uD83D\uDD25 נראה מי נשבר קודם \uD83D\uDE02'
+      : done > 1 ? 'עשיתי כבר ' + done + ' שיעורים, נראה אותך עוקף אותי \uD83D\uDE02' : 'שווה לנסות \uD83D\uDC40');
     if (gift) lines.push(gift);
-    else if (DO.enabled && DO.friendGift) lines.push('מתחילים מהקישור? מקבלים ' + DO.friendGift + ' ימי חופש לרצף אחרי השיעור הראשון.');
-    lines.push('בואו ללמוד ביחד:');
     return lines.join('\n');
   }
   function roundBox(x, l, t, w, h, r) {
