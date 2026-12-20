@@ -1254,7 +1254,8 @@
   function screenStep2(l, sc) { return { kind: 'screen', s: sc, n: l.vScreens.indexOf(sc), of: l.vScreens.length, f2: true }; }
   function lessonSteps2(l) {
     var at = {}, steps = [];
-    l.vQuestions.forEach(function (q) { var k = q.at || '_end'; (at[k] = at[k] || []).push(q); });
+    // "at2": the card a question follows in this flow only (0.5: the fund question moved behind the fund card)
+    l.vQuestions.forEach(function (q) { var k = q.at2 || q.at || '_end'; (at[k] = at[k] || []).push(q); });
     var add = function (list) { (list || []).forEach(function (q) { steps.push(buildQuestionStep(q)); }); };
     add(at.start); delete at.start;
     l.vScreens.forEach(function (sc) {
@@ -1270,7 +1271,8 @@
   }
   function teachCard(q) {
     var l = session && session.lesson, out = null;
-    if (l && q.at) l.vScreens.forEach(function (sc) { if (!out && sc.id === q.at) out = sc; });
+    var cid = l && ((F2 && q.at2) || q.at);
+    if (cid) l.vScreens.forEach(function (sc) { if (!out && sc.id === cid) out = sc; });
     return out;
   }
   function cardInSteps(sc) { return session.steps.some(function (x) { return x.kind === 'screen' && x.s === sc; }); }
@@ -3694,6 +3696,8 @@
       reviewAsked(pool);
     }
     session = newSession('lesson', l, steps);
+    // 0.70 (Jonathan, 20.12: "עוד שיעור" dropped him straight into a new lesson): the next lesson opens on its own name
+    if (F2 && l.flow && startFrom === 'done_next') session.opening = true;
     cameIn(l);
     if (SESS) SESS.lessons++;
     track('lesson_started', { lesson_id: l.id, unit_id: l.unit.id, lesson_title: l.title, replay: isDone(l.id), restart: !!restart, from: startFrom,
@@ -4003,7 +4007,28 @@
     var back = session.shownIdx != null && session.idx < session.shownIdx;
     return ' in-' + (session.swipeSide || (back ? 'r' : 'l'));
   }
+  // 0.70: the opening of a lesson that "עוד שיעור" started: its picture, name and length, and one button. Only in the new
+  // flow, never saved (a lesson that is resumed opens on its step), and the lesson's clock starts after it.
+  function lessonOpen() {
+    var l = session.lesson, pic = l.vScreens.filter(function (s) { return s.pic && s.type !== 'grow'; })[0];
+    if (!session.openTracked) { session.openTracked = true; track('lesson_open_shown', { lesson_id: l.id, from: 'done_next' }); }
+    return '<div class="player u' + l.unit.id + ' lesson-open">' +
+      '<div class="player-top gutter"><button class="icon-btn" data-act="quit" aria-label="יציאה">' + ICON.x + '</button></div>' +
+      '<div class="open-stage gutter">' + (pic ? picHtml(pic) : '') +
+        '<div class="eyebrow">השיעור הבא · יחידה ' + l.unit.n + ' · שיעור ' + l.n + '</div>' +
+        '<h2>' + esc(l.title) + '</h2>' +
+        '<div class="chips"><span class="chip">' + ICON.clock + 'כ-' + lessonMinutes(l) + ' דקות</span>' +
+        '<span class="chip">' + l.vQuestions.filter(scored).length + ' שאלות</span></div>' +
+      '</div>' +
+      '<div class="player-foot gutter"><button class="btn" data-act="open-go">מתחילים</button></div></div>';
+  }
+  function openGo() {
+    if (!session || !session.opening) return;
+    session.opening = false;
+    sfx.tap(); render(); window.scrollTo(0, 0);
+  }
   function renderPlayer() {
+    if (session.opening) return lessonOpen();
     var st = step();
     var cls = 'player u' + unitOfStep(st) + (st.justChecked ? ' just' + (st.right ? ' got' : st.soft ? '' : ' miss') : '') + (session.mode === 'skip' ? ' skip-mode' : '') + (fxRich() ? ' fx-rich' : '');
     var seen = glossSeen(), enter = stepEnter();
@@ -4014,7 +4039,7 @@
         '<div class="stage gutter' + enter + '">' +
           '<div class="kicker">' + esc(session.lesson.title) + (st.f2 ? '' : ' · הסבר ' + (st.n + 1) + ' מתוך ' + st.of) + '</div>' +
           '<article class="explain-card' + (st.s.type === 'calculator' ? ' calc-screen' : '') + (st.s.type === 'grow' ? ' grow-screen' : '') + (st.s.pic && st.s.type !== 'grow' ? ' has-pic' : '') + '">' +
-            (st.s.type === 'grow' ? '' : picHtml(st.s)) + '<h2>' + esc(st.s.title) + '</h2>' +
+            (st.s.type === 'grow' ? '' : picHtml(st.s)) + '<h2>' + esc((st.f2 && miniOf(st.s) && miniOf(st.s).title) || st.s.title) + '</h2>' +
             (st.s.type === 'grow' ? (st.s.lead ? '<p class="lead-line">' + gl(st.s.lead, seen) + '</p>' : '') + growWidget(st)
               : st.f2 && miniOf(st.s) ? screenText2(st, seen) + echoBox(st)
               : screenText(st.s, seen) + echoBox(st) + (st.s.type === 'calculator' ? calcWidget('lesson') : screenBox(st.s, seen))) + // 0.67: their own number first
@@ -4031,6 +4056,7 @@
 
   function afterPlayerRender() {
     snapshot();
+    if (session.opening) { focusPlayer(); return; } // the lesson's first step, its clock and its events start at "מתחילים"
     // 0.42: the bar moves from its last width (a new element each render, so the CSS transition needs this nudge)
     var bar = root.querySelector('.player-top .progress > i');
     if (bar) {
@@ -4378,6 +4404,7 @@
   }
 
   function next() {
+    if (session.opening) return openGo();
     // a skip test ends at the mistake that makes passing impossible
     if (session.mode === 'skip' && (session.wrong || 0) > session.allowed) { session.endedEarly = session.idx + 1 < stepCount(); return finish(); }
     session.idx++;
@@ -5051,16 +5078,33 @@
     return w;
   }
   var mmShownIn = {};
+  // 0.70 (Jonathan, 20.12: two lessons in a day asked twice): the card asks on ONE done screen a day. A later done screen
+  // of that day shows only a number that exists by then, with no question; with no number yet it shows no card at all.
+  var MM_ASK_KEY = 'dribit.mmAsk.v1', mmAsk = { day: null, s: null };
+  function mmAskedBefore() {
+    var t = dayKey();
+    if (mmAsk.day !== t) { try { if (localStorage.getItem(MM_ASK_KEY) === t) mmAsk = { day: t, s: null }; } catch (e) { /* ignore */ } }
+    return mmAsk.day === t && mmAsk.s !== session;
+  }
+  function mmAskMark() {
+    if (mmAsk.day === dayKey()) return;
+    mmAsk = { day: dayKey(), s: session };
+    try { localStorage.setItem(MM_ASK_KEY, mmAsk.day); } catch (e) { /* ignore */ }
+  }
   function moneyCard(place) {
     if (!mmOn() || !returner()) return '';
     var a = mmAmount(), w = mmSum(), td = mmToday(), done = place === 'done';
     if (!done && !w.allDays) return ''; // home shows the number only once there is one
+    var again = done && mmAskedBefore();
+    if (again && (a == null || !w.allDays)) return ''; // nothing new to say on the second lesson of the day
+    var asks = done && !again && !td && (a == null || !paGoalDue());
     var key = done ? session : dayKey(); // once per done screen, once a day on home
     if (mmShownIn[place] !== key) {
       mmShownIn[place] = key;
-      track('money_metric_shown', { place: place, has_amount: a != null, zero: a === 0, days_week: w.days, days_all: w.allDays, asked: done && !td && !paGoalDue() });
+      track('money_metric_shown', { place: place, has_amount: a != null, zero: a === 0, days_week: w.days, days_all: w.allDays, asked: asks, again: again });
       if (w.allDays) valueMoment('money_metric', { place: place });
     }
+    if (done && !again) mmAskMark();
     var head = function (big, sub) {
       return '<div class="mm-head"><span class="rc-ic">' + ICON.piggy + '</span><span class="fdg-txt"><span class="eyebrow">' + esc(MM.eyebrow || 'הכסף שנשאר אצלך') + '</span>' +
         '<b>' + big + '</b>' + (sub ? '<span>' + sub + '</span>' : '') + '</span></div>';
@@ -5068,7 +5112,7 @@
     if (a == null) {
       if (!done) return '';
       // nothing known yet: the question of lesson 1, once, right here
-      return '<div class="card tight money-card ask">' + head('כמה הולך לך ביום על הדברים הקטנים?', 'שק"ם, קפה, חטיף. בערך. מכאן נספור כמה נשאר אצלך כל שבוע.') +
+      return '<div class="card tight money-card ask">' + head('כמה הולך לך ביום על בזבוזים?', 'שק"ם, קפה, חטיף. בערך. מכאן נספור כמה נשאר אצלך כל שבוע.') +
         '<div class="mm-amounts">' + PA.amounts.map(function (v) { return '<button class="chip-btn" data-act="mm-amount" data-v="' + (+v) + '">' + shekels(+v) + '</button>'; }).join('') +
         (paZeroOn() ? '<button class="chip-btn" data-act="mm-amount" data-v="0">' + shekels(0) + '</button>' : '') + '</div>' +
         (PA.privacy ? '<p class="fine">' + ICON.lock + esc(PA.privacy) + '</p>' : '') + '</div>';
@@ -5081,12 +5125,12 @@
       big = zero ? 'מאז שהתחלת: ' + plural(w.allDays, 'יום אחד', 'ימים') + ' בלי לקנות' : 'מאז שהתחלת נשארו אצלך ' + shekels(w.all);
       sub = 'השבוע עוד לא נספר יום. כל יום לפי היעד נכנס לכאן.';
     } else {
-      big = zero ? 'אמרת שאתה לא קונה בכלל' : 'אמרת שהולך לך ' + shekels(a) + ' ביום';
+      big = zero ? 'אמרת שאתה לא קונה בכלל' : 'אמרת שהולך לך ' + shekels(a) + ' ביום על בזבוזים';
       sub = zero ? 'כל יום כזה נספר כאן.' : 'כל יום שנשאר מזה משהו אצלך נספר כאן, שבוע אחרי שבוע.';
     }
     var row = '';
     if (done && td) row = '<p class="mm-today">' + ICON.check + '<span>' + (td.ok ? (td.k > 0 ? 'היום: ' + plus(fmt(td.k)) + ' ₪ למדד' : 'היום נספר') : 'היום נספר. מחר יום חדש.') + '</span></p>';
-    else if (done && !paGoalDue()) { // yesterday's goal card on home asks the same question: one of them
+    else if (done && !again && !paGoalDue()) { // yesterday's goal card on home asks the same question: one of them
       row = '<p class="mm-q">' + (zero ? 'וגם היום, עד עכשיו?' : 'והיום, עד עכשיו?') + '</p><div class="rate-btns mm-btns">' + (zero
         ? '<button class="chip-btn" data-act="mm-log" data-v="all">בלי לקנות</button><button class="chip-btn" data-act="mm-log" data-v="none">קניתי משהו</button>'
         : '<button class="chip-btn" data-act="mm-log" data-v="all">לא קניתי</button><button class="chip-btn" data-act="mm-log" data-v="half">חצי מהרגיל</button>' +
@@ -8737,7 +8781,7 @@
         (x.ok
           ? (est ? '<p>בפיקדון שלך, לפי המחשבון: ' + money(est.pikadon) + '.</p>'
             : calcEnabled() ? '<p><button class="link" data-act="tool-calc" data-id="pikadon_check">כמה יש לך בפיקדון? לחשב</button></p>' : '')
-          : '<p>מה שלא נוצל בחמש השנים הראשונות עובר אחר כך לבד לחשבון הבנק שרשום באזור האישי, ומותר לכל מטרה. רק לוודא שפרטי הבנק שם מעודכנים.</p>' +
+          : '<p>מה שלא נוצל בחמש השנים הראשונות עובר אחר כך לבד לחשבון הבנק שרשום באזור האישי באתר משרד הביטחון, ומותר לכל מטרה. רק לוודא שפרטי הבנק שם מעודכנים.</p>' +
             '<p>המענק, לעומת זאת, מותר לכל מטרה מהיום הראשון.' + (est ? ' לפי המחשבון: ' + money(est.grant) + '.' : '') + '</p>' +
             '<p>' + toolLink('my_plan', 'איך מחלקים אותו? התוכנית שלי') + '</p>') +
         srcLink({ src: x.src, id: 'pikadon_check' }, 'tool', '') + '</div>';
@@ -8887,7 +8931,7 @@
   function planLegend() { return '<div class="tm-legend plan-legend"><span><i class="ef"></i>קרן חירום</span><span><i class="tr"></i>פינוק</span><span><i class="lg"></i>טווח ארוך</span></div>'; }
   function planGoalLines(goal) {
     var w = WISHES[goal];
-    if (goal === 'wait5') return '<span>מחכים 5 שנים: מה שלא נוצל עובר אז לבד לחשבון הבנק שרשום באזור האישי. עוברים בנק? מעדכנים שם.</span>';
+    if (goal === 'wait5') return '<span>מחכים 5 שנים: מה שלא נוצל עובר אז לבד לחשבון הבנק שרשום באזור האישי באתר משרד הביטחון. עוברים בנק? מעדכנים שם.</span>';
     return (w && w.ok ? '<span>' + esc(w.how) + '</span>' : '') +
       '<span>נעול לשש מטרות בחמש השנים הראשונות, ולכן הוא לא קרן חירום.</span>' +
       (w ? '' : '<span>עוד לא החלטת, ויש זמן. כל מטרה אפשר לבדוק בכלי ״מה מותר לעשות עם הפיקדון?״. ' + toolLink('pikadon_check', 'לבדוק') + '</span>');
@@ -9206,6 +9250,7 @@
       case 'teach-more': teachMore(); break;
       case 'card-more': cardMore(); break;
       case 'grow-more': growMore(); break;
+      case 'open-go': openGo(); break;
       case 'next': next(); break;
       case 'back': back(); break;
       case 'peek': peekSheet(); break;
@@ -9581,6 +9626,7 @@
       return;
     }
     if (view !== 'lesson' || !session || sheetOpen) return;
+    if (session.opening) { if (e.key === 'Enter' && !e.target.closest('button, a')) { e.preventDefault(); openGo(); } return; }
     var st = step();
     var typing = e.target.classList && e.target.classList.contains('num');
     if (st.kind === 'q' && !st.checked && st.order && /^[1-4]$/.test(e.key) && !typing) {

@@ -2569,3 +2569,17 @@ details.sec-fold[open] summary svg { transform: rotate(90deg); }
 .explain-card .grow .grow-hint { min-height: 22px; font-weight: 700; color: var(--ink); }
 .explain-card .grow .fine { font-size: 13px; color: var(--ink-3); }
 @media (prefers-reduced-motion: reduce) { .grow-bars span.new, .mini-more { animation: none; } }
+
+/* ---------- 0.70: the opening of the next lesson after "עוד שיעור" (new flow) ---------- */
+.lesson-open .player-top { justify-content: flex-start; }
+.open-stage { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding-block: 8px 40px; }
+.open-stage > * { animation: rise .42s cubic-bezier(.2, .85, .25, 1) backwards; }
+.open-stage > :nth-child(2) { animation-delay: 70ms; }
+.open-stage > :nth-child(3) { animation-delay: 130ms; }
+.open-stage > :nth-child(4) { animation-delay: 190ms; }
+.open-stage .pic { width: 132px; height: 132px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--u, var(--brand)) 13%, var(--surface)); animation: pop .5s cubic-bezier(.2, 1.5, .4, 1) backwards; }
+.open-stage .pic img { width: 76px; height: 76px; display: block; }
+.open-stage .eyebrow { color: var(--u, var(--brand)); }
+.open-stage h2 { font-size: 27px; line-height: 1.22; max-width: 15em; text-wrap: balance; }
+.open-stage .chips { justify-content: center; }
+@media (prefers-reduced-motion: reduce) { .open-stage > * { animation: none; } }
