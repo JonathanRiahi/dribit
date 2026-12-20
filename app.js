@@ -1077,7 +1077,7 @@
   }
   function stepTexts(x) {
     if (!x) return [];
-    return x.kind === 'screen' ? [x.s.title, x.s.lead, x.s.body, x.s.example] : x.q ? [x.q.scenario, x.q.prompt] : [];
+    return x.kind === 'screen' ? [x.s.title, x.s.lead, x.s.body, x.s.example] : x.q ? [qStem(x.q).scenario, qStem(x.q).prompt] : [];
   }
   // the terms the lesson already showed before the current step: those are plain text now
   function glossSeen() {
@@ -3945,6 +3945,11 @@
   // 0.70: a card in the new flow. Its short text ("mini": a bold line, up to about 20 words more, the numbers box); the
   // full text of the old card opens under "עוד הסבר". A card without "mini" shows as it always did.
   function miniOf(s) { return F2 && isRec(s.mini) ? s.mini : null; }
+  // a question's short wording in the new flow ("mini": scenario and / or prompt); the options and the feedback stay
+  function qStem(q) {
+    var m = F2 && isRec(q.mini) ? q.mini : null;
+    return { scenario: m && typeof m.scenario === 'string' ? m.scenario : q.scenario, prompt: m && typeof m.prompt === 'string' && m.prompt ? m.prompt : q.prompt };
+  }
   function screenText2(st, seen) {
     var s = st.s, m = miniOf(s);
     if (!m) return screenText(s, seen) + screenBox(s, seen);
@@ -4108,8 +4113,8 @@
       : 'בחרו את התשובה הנכונה';
     var peek = session.lesson && !st.review && !q.guess && seenScreens().length ? '<button class="peek" data-act="peek">' + ICON.book + 'להציץ בהסבר</button>' : '';
     return '<div class="q-head"><div class="kicker' + (st.review || st.retry ? ' review' : '') + '">' + label + '</div>' + peek + '</div>' +
-      (q.scenario ? '<div class="scenario"><span class="sc-ic">' + ICON.user + '</span><p>' + gl(q.scenario, seen) + '</p></div>' : '') +
-      '<h2 class="q-prompt">' + gl(q.prompt, seen) + '</h2>';
+      (qStem(q).scenario ? '<div class="scenario"><span class="sc-ic">' + ICON.user + '</span><p>' + gl(qStem(q).scenario, seen) + '</p></div>' : '') +
+      '<h2 class="q-prompt">' + gl(qStem(q).prompt, seen) + '</h2>';
   }
 
   function questionBody(st) {
