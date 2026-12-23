@@ -49,6 +49,7 @@
     coin: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="currentColor"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="rgba(0,0,0,.18)" stroke-width="2"/></svg>',
     coins: '<svg viewBox="0 0 24 24" fill="currentColor"><ellipse cx="9" cy="5.5" rx="6" ry="2.5"/><path d="M3 5.5v3c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5v-3c0 1.4-2.7 2.5-6 2.5S3 6.9 3 5.5z" opacity=".7"/><path d="M3 9.5v3c0 1.4 2.7 2.5 6 2.5.7 0 1.4 0 2-.1v-3c-.6.1-1.3.1-2 .1-3.3 0-6-1.1-6-2.5z" opacity=".55"/><ellipse cx="16" cy="12.5" rx="5.5" ry="2.4"/><path d="M10.5 12.5V16c0 1.3 2.5 2.4 5.5 2.4s5.5-1.1 5.5-2.4v-3.5c0 1.3-2.5 2.4-5.5 2.4s-5.5-1.1-5.5-2.4z" opacity=".7"/><path d="M10.5 17v2.6c0 1.3 2.5 2.4 5.5 2.4s5.5-1.1 5.5-2.4V17c0 1.3-2.5 2.4-5.5 2.4s-5.5-1.1-5.5-2.4z" opacity=".55"/></svg>',
     star: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.5L12 17.2l-5.9 3.2 1.3-6.5L2.5 9.3l6.6-.8z"/></svg>',
+    touch: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11v-1a2 2 0 00-4 0"/><path d="M14 10V9a2 2 0 00-4 0v1"/><path d="M10 9.5V4a2 2 0 00-4 0v10"/><path d="M18 11a2 2 0 114 0v3a8 8 0 01-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 012.83-2.82L7 15"/></svg>',
     lock: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 10V7a5 5 0 0110 0v3h1a2 2 0 012 2v8a2 2 0 01-2 2H6a2 2 0 01-2-2v-8a2 2 0 012-2h1zm2 0h6V7a3 3 0 00-6 0v3z"/></svg>',
     check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
     x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
@@ -1905,7 +1906,8 @@
       buzz(18, 'light');
     },
     wrong: function () { if (fxRich()) return fxSfx.wrong(); note(220, 0, 0.14, 'square', 0.05, 180); note(160, 0.12, 0.22, 'square', 0.05, 120); buzz([40, 30, 40], 'error'); },
-    pair: function () { note(988, 0, 0.08, 'triangle', 0.12); note(1319, 0.06, 0.1, 'triangle', 0.1); },
+    // step: which pair of a matching question this is, every pair rings higher than the one before
+    pair: function (step) { if (step && fxRich()) return fxSfx.pair(step); note(988, 0, 0.08, 'triangle', 0.12); note(1319, 0.06, 0.1, 'triangle', 0.1); },
     combo: function (n) {
       [523, 659, 784, 1047, 1319, 1568].slice(0, Math.min(6, 2 + Math.floor(n / 2))).forEach(function (f, i) { note(f, i * 0.07, 0.13, 'square', 0.045); });
     },
@@ -2015,6 +2017,13 @@
       bell(semi(1046.5, 24), (top + 1) * 0.065, 0.6, 0.05);
       buzz([18, 50, 18, 50, 36], 'heavy');
     },
+    pair: function (n) {
+      var f = semi(784, [0, 4, 7, 9, 12][Math.min(n, 5) - 1]);
+      bell(f, 0, 0.16, 0.14); bell(f * 1.5, 0.07, 0.36, 0.11);
+      buzz([10, 40, 14], 'light');
+    },
+    // all the pairs are found: a run up the chord, also after a miss on the way (the last tap was a right one)
+    pairsDone: function () { [0, 4, 7, 12].forEach(function (s, i) { bell(semi(784, s), i * 0.07, 0.34, 0.11); }); buzz([14, 50, 20], 'success'); },
     coin: function (i) { bell(semi(2637, (i || 0) * 2), 0, 0.09, 0.035); }
   };
 
@@ -2093,6 +2102,30 @@
       })(i);
     }
   }
+  // matching (Jonathan 23.12, "תעשה את זה יותר אפקטים"): a line of light joins the two tiles, and both of them pop
+  function fxPair(i) {
+    var a = root.querySelector('.tile-btn[data-side="a"][data-i="' + i + '"]'), b = root.querySelector('.tile-btn[data-side="b"][data-i="' + i + '"]');
+    if (!a || !b || reducedMotion() || !fxRich()) return;
+    [a, b].forEach(function (el) { el.classList.add('pop'); fxRing(el); });
+    var p = center(a), q = center(b), w = document.createElement('div'), d = 'M' + p.x + ' ' + p.y + ' Q' + (p.x + q.x) / 2 + ' ' + (Math.min(p.y, q.y) - 26) + ' ' + q.x + ' ' + q.y;
+    w.className = 'fx-link';
+    w.innerHTML = '<svg><path class="glow" pathLength="1" d="' + d + '"/><path pathLength="1" d="' + d + '"/></svg>';
+    document.body.appendChild(w);
+    setTimeout(function () { fxBurst(q.x, q.y, 10, ['--gold', '--ok', '--flame'], 58); }, 170);
+    setTimeout(function () { w.remove(); }, 800);
+  }
+  // the whole board is done: the pairs jump one after the other, each with its own sparks
+  function fxBoard(st) {
+    if (reducedMotion() || !fxRich()) return;
+    var near = st.near;
+    root.querySelectorAll('.match .col:first-child .tile-btn').forEach(function (el, i) {
+      setTimeout(function () {
+        if (!el.isConnected) return;
+        var c = center(el.closest('.match')), y = center(el).y;
+        fxBurst(c.x, y, near ? 9 : 14, near ? ['--gold', '--flame', '--gold'] : ['--gold', '--ok', '--flame', '--q-accent'], near ? 80 : 120);
+      }, 120 + i * 130);
+    });
+  }
   function fxComboBanner(n) {
     var old = document.querySelector('.fx-combo');
     if (old) old.remove();
@@ -2111,14 +2144,15 @@
     setTimeout(function () { b.remove(); g.remove(); }, 1900);
   }
   function celebrateRich(st) {
+    if (st.q.type === 'match' && (st.right || st.near)) fxBoard(st);
     if (!st.right) return;
     var target = root.querySelector('.opt.right') || root.querySelector('.num-wrap.right') || root.querySelector('.order-slots') ||
       root.querySelector('.match') || root.querySelector('.verdict .badge');
     var milestone = [3, 5, 8, 12, 20].indexOf(session.combo) >= 0, comboNow = session.combo;
     if (target && !reducedMotion()) {
-      fxRing(target);
       var c = center(target);
-      fxBurst(c.x, c.y, 18, ['--gold', '--ok', '--flame', '--q-accent', '--gold'], Math.min(110, target.getBoundingClientRect().width / 3));
+      if (st.q.type !== 'match') fxRing(target); // a matching board has its own sparks, row by row
+      if (st.q.type !== 'match') fxBurst(c.x, c.y, 18, ['--gold', '--ok', '--flame', '--q-accent', '--gold'], Math.min(110, target.getBoundingClientRect().width / 3));
       if (st.gain) fxCoins(target, st.gain);
     } else if (st.gain) floatText(target, '+' + st.gain);
     if (milestone) {
@@ -2147,6 +2181,7 @@
     s.style.left = c.x + 'px'; s.style.top = c.y + 'px';
     document.body.appendChild(s);
     setTimeout(function () { s.remove(); }, 1100);
+    return s;
   }
   function burst(el) {
     if (!el || reducedMotion()) return;
@@ -3974,7 +4009,7 @@
       (ex ? '<div class="example"><span class="eyebrow">' + esc(exLabel) + '</span><p>' + gl(ex, seen) + '</p></div>' : '') +
       (st.more ? '<div class="mini-more">' + (s.lead && s.lead !== m.lead ? '<p class="lead-line">' + esc(s.lead) + '</p>' : '') + '<p>' + esc(s.body) + '</p>' +
           (s.example && s.example !== ex ? '<p class="ex">' + (s.exampleLabel ? '<b>' + esc(s.exampleLabel) + ': </b>' : '') + esc(s.example) + '</p>' : '') + '</div>'
-        : '<button class="more-btn" data-act="card-more">' + ICON.book + 'עוד הסבר</button>');
+        : '<button class="more-link on-card" data-act="card-more">עוד הסבר' + ICON.chevron + '</button>');
   }
   // 0.70: the "עוד שנה" screen (type "grow"): each tap adds one bar, split into what was put in and what it earned (or,
   // for a debt, what it cost). s.grow: start, monthly (a deposit each month, years as periods) or add (each period),
@@ -3985,8 +4020,17 @@
     var add = +g.add || 0;
     return { v: start * k + (r ? add * (k - 1) / r : add * n), base: start + add * n };
   }
-  function growWidget(st) {
-    var s = st.s, g = s.grow || {}, n = st.g ? st.g.n : 0, max = +g.max || 30, per = g.per || ['שנה', 'שנים'];
+  // 0.71 (Jonathan 23.12, "יותר משחקי... נגיעה בכל מקום במסך"): the whole screen is the button, holding a finger runs the
+  // years, and g.goals ([amount, label]) are medals that light up on the way (red ones where the money shrinks or a debt grows).
+  function growBad(g) { return !!g.debt || +g.rate < 0; }
+  function growGoals(g, n) {
+    var v = growAt(g, n).v;
+    return (g.goals || []).filter(function (x) { return +g.rate < 0 ? v <= x[0] : v >= x[0]; }).length;
+  }
+  function growMin(g) { return Math.min(+g.min || 3, +g.max || 30); } // years before "המשך" opens
+  function growLocked(st) { return st.s.type === 'grow' && (st.g ? st.g.n : 0) < growMin(st.s.grow || {}); }
+  function growInner(st) {
+    var s = st.s, g = s.grow || {}, n = st.g ? st.g.n : 0, max = +g.max || 30, per = g.per || ['שנה', 'שנים'], lit = growGoals(g, n);
     var top = Math.max(growAt(g, Math.max(n, +g.span || 5)).v, growAt(g, 0).v, 1), bars = '';
     for (var y = 0; y <= n; y++) {
       var a = growAt(g, y), tot = Math.max(a.v, a.base);
@@ -3995,30 +4039,73 @@
     }
     var now = growAt(g, n), diff = Math.round(now.v - now.base), hint = '';
     (g.hints || []).forEach(function (h) { if (n >= h[0]) hint = h[1]; });
-    return '<div class="grow' + (g.debt ? ' debt' : '') + (now.v < now.base ? ' loss' : '') + '">' +
-      '<div class="grow-legend"><span><i class="b"></i>' + esc(g.base || 'מה ששמת') + '</span><span><i class="g"></i>' + esc(g.gain || 'הרווח') + '</span></div>' +
-      '<div class="grow-bars" aria-hidden="true">' + bars + '</div>' +
+    return (g.goals ? '<div class="grow-goals">' + g.goals.map(function (x, i) {
+        return '<span class="' + (i < lit ? 'on' : i === lit ? 'next' : '') + '">' + (growBad(g) ? '' : ICON.star) + '<b>' + esc(x[1]) + '</b></span>';
+      }).join('') + '</div>' : '') +
       '<div class="grow-stat"><span class="grow-when">' + (n ? 'אחרי ' + plural(n, per[0], per[1]) : esc(g.zero || 'היום')) + '</span>' +
         '<b class="grow-val">' + shekels(Math.round(now.v)) + '</b></div>' +
+      '<div class="grow-bars" aria-hidden="true">' + bars + '</div>' +
+      '<div class="grow-legend"><span><i class="b"></i>' + esc(g.base || 'מה ששמת') + '</span><span><i class="g"></i>' + esc(g.gain || 'הרווח') + '</span></div>' +
       '<p class="grow-diff">' + (n ? esc(g.gain || 'הרווח') + ': <b>' + shekels(Math.abs(diff)) + '</b>' : '&nbsp;') + '</p>' +
       '<p class="grow-hint">' + esc(hint) + '</p>' +
-      '<button class="btn gold" data-act="grow-more"' + (n >= max ? ' disabled' : '') + '>' + esc(n >= max ? (g.end || 'זהו, הגענו לסוף') : (g.more || 'עוד ' + per[0])) + '</button>' +
-      (g.fine ? '<p class="fine">' + esc(g.fine) + '</p>' : '') + '</div>';
+      '<button class="grow-tap' + (n ? '' : ' first') + '" data-act="grow-more"' + (n >= max ? ' disabled' : '') + '>' + (n >= max ? '' : ICON.touch) +
+        '<span>' + esc(n >= max ? (g.end || 'זהו, הגענו לסוף') : n < 3 ? 'נוגעים בכל מקום במסך: עוד ' + per[0] : 'לחיצה ארוכה מריצה את ה' + per[1]) + '</span></button>' +
+      (g.fine ? '<p class="fine">' + esc(g.fine) + '</p>' : '');
   }
+  function growWidget(st) {
+    var g = st.s.grow || {}, now = growAt(g, st.g ? st.g.n : 0);
+    return '<div class="grow' + (g.debt ? ' debt' : '') + (now.v < now.base || +g.rate < 0 ? ' loss' : '') + '">' + growInner(st) + '</div>';
+  }
+  // one more year. Only the inside of the graph is replaced (never the screen under the finger), so a hold goes on.
+  // Returns true when a medal was just lit.
   function growMore() {
     var st = step();
-    if (!st || st.kind !== 'screen' || st.s.type !== 'grow') return;
-    var g = st.s.grow || {}, max = +g.max || 30;
+    if (!st || st.kind !== 'screen' || st.s.type !== 'grow') return false;
+    var g = st.s.grow || {}, max = +g.max || 30, bad = growBad(g), box = root.querySelector('.grow');
     st.g = st.g || { n: 0 };
-    if (st.g.n >= max) return;
-    var before = growAt(g, st.g.n).v;
+    if (!box || st.g.n >= max) return false;
+    var before = growAt(g, st.g.n).v, had = growGoals(g, st.g.n), focused = document.activeElement && document.activeElement.classList.contains('grow-tap');
     st.g.n++;
-    sfx.tap(); buzz(12, 'light');
-    if (st.g.n === 1 || st.g.n === (+g.min || 3) || st.g.n === max) track('grow_tapped', { lesson_id: session.lesson ? session.lesson.id : null, screen_id: st.s.id || null, taps: st.g.n, max: max });
-    render();
-    var last = root.querySelector('.grow-bars span:last-child'), d = Math.round(growAt(g, st.g.n).v - before - (g.monthly ? 12 * g.monthly : (+g.add || 0)));
-    if (last && d) floatText(last, (d > 0 ? '+' : '') + fmt(d) + ' ₪');
+    var n = st.g.n, lit = growGoals(g, n), won = lit > had;
+    note(bad ? 520 - n / max * 260 : 440 + n / max * 620, 0, 0.07, 'sine', 0.06); buzz(12, 'light'); // each year a little higher (or lower)
+    if (n === 1 || n === (+g.min || 3) || n === max) track('grow_tapped', { lesson_id: session.lesson ? session.lesson.id : null, screen_id: st.s.id || null, taps: n, max: max, held: !!growHold.used });
+    box.innerHTML = growInner(st);
+    if (focused) { var tap = box.querySelector('.grow-tap'); if (tap) tap.focus({ preventScroll: true }); }
+    var nx = root.querySelector('.player-foot [data-act="next"]');
+    if (nx) nx.disabled = growLocked(st);
+    var last = box.querySelector('.grow-bars span:last-child'), d = Math.round(growAt(g, n).v - before - (g.monthly ? 12 * g.monthly : (+g.add || 0)));
+    if (last && d && (!growHold.on || won)) { // while the years run by themselves, only the medal years
+      var fl = floatText(last, (d > 0 ? '+' : '') + fmt(d) + ' ₪');
+      fl.style.left = Math.max(70, parseFloat(fl.style.left)) + 'px'; // the newest bar is at the edge of the screen
+      if (bad) fl.classList.add('bad');
+    }
+    if (won) {
+      var chip = box.querySelectorAll('.grow-goals span')[lit - 1];
+      if (chip) chip.classList.add('won');
+      if (bad) { box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake'); buzz([40, 30, 40], 'error'); }
+      else { burst(chip); if (lit === g.goals.length) { sfx.done(); confetti(); } else sfx.pair(); }
+    }
+    snapshot();
+    return won;
   }
+  // a finger that stays down runs the years by itself, with a short stop at each medal
+  var growHold = { t: 0, on: false, used: false, x: 0, y: 0 };
+  function growDown(e) {
+    growUp(); growHold.on = false;
+    var t = e.target;
+    if (view !== 'lesson' || !session || sheetOpen || e.button > 0 || !t.closest || !t.closest('.grow-stage')) return;
+    var own = t.closest('[data-act]');
+    if (!own || own.getAttribute('data-act') !== 'grow-more') return; // a term with an explanation keeps its own tap
+    growHold.x = e.clientX; growHold.y = e.clientY;
+    var run = function () {
+      if (!root.querySelector('.grow-stage')) return growUp();
+      growHold.on = true; growHold.used = true;
+      growHold.t = setTimeout(run, growMore() ? 750 : 150);
+    };
+    growHold.t = setTimeout(run, 380);
+  }
+  function growMove(e) { if (growHold.t && Math.abs(e.clientX - growHold.x) + Math.abs(e.clientY - growHold.y) > 14) growUp(); }
+  function growUp() { clearTimeout(growHold.t); growHold.t = 0; }
 
   // 0.42: a new step slides in from the side the last one left to (a tap on "המשך" = forward, from the left in RTL; "אחורה"
   // = from the right; a swipe = against the swipe). Only when the step changes, not on every tap inside it.
@@ -4050,13 +4137,15 @@
   function renderPlayer() {
     if (session.opening) return lessonOpen();
     var st = step();
-    var cls = 'player u' + unitOfStep(st) + (st.justChecked ? ' just' + (st.right ? ' got' : st.soft ? '' : ' miss') : '') + (session.mode === 'skip' ? ' skip-mode' : '') + (fxRich() ? ' fx-rich' : '');
-    var seen = glossSeen(), enter = stepEnter();
+    var cls = 'player u' + unitOfStep(st) + (st.justChecked ? ' just' + (st.right ? ' got' : st.soft ? '' : st.near ? ' near' : ' miss') : '') + (session.mode === 'skip' ? ' skip-mode' : '') + (fxRich() ? ' fx-rich' : '');
+    // a question must stand on its own, so in the new flow its terms open every time, also when it comes back after the card
+    // (Jonathan 23.12: "למה הפעם אני לא יכול ללחוץ על המילה קרדיט"). A card marks a term only the first time in the lesson.
+    var seen = st.kind === 'q' && st.q.f2on ? Object.create(null) : glossSeen(), enter = stepEnter();
     if (st.kind === 'screen') {
       var dots = '';
       for (var i = 0; i < st.of; i++) dots += '<i class="' + (i === st.n ? 'on' : '') + '"></i>';
       return '<div class="' + cls + '">' + playerTop() +
-        '<div class="stage gutter' + enter + '">' +
+        '<div class="stage gutter' + enter + (st.s.type === 'grow' ? ' grow-stage" data-act="grow-more' : '') + '">' +
           '<div class="kicker">' + esc(session.lesson.title) + (st.f2 ? '' : ' · הסבר ' + (st.n + 1) + ' מתוך ' + st.of) + '</div>' +
           '<article class="explain-card' + (st.s.type === 'calculator' ? ' calc-screen' : '') + (st.s.type === 'grow' ? ' grow-screen' : '') + (st.s.pic && st.s.type !== 'grow' ? ' has-pic' : '') + '">' +
             (st.s.type === 'grow' ? '' : picHtml(st.s)) + '<h2>' + esc((st.f2 && miniOf(st.s) && miniOf(st.s).title) || st.s.title) + '</h2>' +
@@ -4067,7 +4156,7 @@
           (st.f2 ? '' : '<div class="dots" aria-hidden="true">' + dots + '</div>') + swipeHint() +
           legalLine(false) +
         '</div>' +
-        '<div class="player-foot gutter"><button class="btn" data-act="next"' + (st.s.type === 'grow' && (st.g ? st.g.n : 0) < Math.min(+((st.s.grow || {}).min) || 3, +((st.s.grow || {}).max) || 30) ? ' disabled' : '') + '>' +
+        '<div class="player-foot gutter"><button class="btn" data-act="next"' + (growLocked(st) ? ' disabled' : '') + '>' +
           (st.n + 1 === st.of && !session.lesson.flow ? 'לשאלות' : 'המשך') + '</button></div></div>';
     }
     return '<div class="' + cls + ' qt' + (session.idx % 4) + '">' + playerTop() +
@@ -4127,7 +4216,9 @@
       : q.type === 'numeric' ? 'חישוב'
       : 'בחרו את התשובה הנכונה';
     var peek = session.lesson && !st.review && !q.guess && seenScreens().length ? '<button class="peek" data-act="peek">' + ICON.book + 'להציץ בהסבר</button>' : '';
-    return '<div class="q-head"><div class="kicker' + (st.review || st.retry ? ' review' : '') + '">' + label + '</div>' + peek + '</div>' +
+    // 0.71 (Jonathan 23.12): which unit and lesson this is, so a question that opens a lesson has a context. New flow only
+    var where = q.f2on && session.mode === 'lesson' && !st.review ? '<div class="q-where">יחידה ' + session.lesson.unit.n + ' · שיעור ' + session.lesson.n + ' · ' + esc(session.lesson.title) + '</div>' : '';
+    return where + '<div class="q-head"><div class="kicker' + (st.review || st.retry ? ' review' : '') + '">' + label + '</div>' + peek + '</div>' +
       (qStem(q).scenario ? '<div class="scenario"><span class="sc-ic">' + ICON.user + '</span><p>' + gl(qStem(q).scenario, seen) + '</p></div>' : '') +
       '<h2 class="q-prompt">' + gl(qStem(q).prompt, seen) + '</h2>';
   }
@@ -4147,7 +4238,7 @@
         if (done(i)) c += ' matched';
         else if ((side === 'a' ? m.selA : m.selB) === i) c += ' sel';
         if (m.flash && m.flash[side] === i) c += ' wrong';
-        return '<button class="' + c + '" data-act="match" data-side="' + side + '" data-i="' + i + '"' + (done(i) || st.checked ? ' disabled' : '') + '>' + esc(text) + '</button>';
+        return '<button class="' + c + '" data-act="match" data-side="' + side + '" data-i="' + i + '" style="--n:' + (side === 'a' ? m.a : m.b).indexOf(i) + '"' + (done(i) || st.checked ? ' disabled' : '') + '>' + esc(text) + '</button>';
       };
       return '<div class="match"><div class="col">' + m.a.map(function (i) { return cell('a', i, q.pairs[i].a); }).join('') + '</div>' +
         '<div class="col">' + m.b.map(function (i) { return cell('b', i, q.pairs[i].b); }).join('') + '</div></div>';
@@ -4216,7 +4307,7 @@
       return '<div class="player-foot gutter">' + hint + '<button class="btn" data-act="check"' + (ready ? '' : ' disabled') + '>בדיקה</button></div>';
     }
     var right = st.right, ct = correctText(q);
-    var title = right ? st.praise : q.type === 'match' ? 'הותאם, עם ' + plural(st.m.mistakes, 'טעות אחת', 'טעויות') : st.oops || 'לא בדיוק';
+    var title = right ? st.praise : st.near ? 'כמעט מושלם, טעות אחת' : q.type === 'match' ? 'הותאם, עם ' + plural(st.m.mistakes, 'טעות אחת', 'טעויות') : st.oops || 'לא בדיוק';
     var fix = '';
     if (!right && ct) fix = '<p>התשובה הנכונה: <span class="ans">' + esc(ct) + '</span></p>';
     // 0.15: an answer can have its own reply ("feedback", one per option), shown instead of the general explanation
@@ -4242,12 +4333,14 @@
         '<button class="btn gold" data-act="next">' + (cardNext ? 'בוא נראה למה' : 'המשך') + '</button></div>';
     }
     var moreBtn = right && q.f2on && session.mode === 'lesson' && q.pre && !st.taught && !st.retry && !st.review && teachCard(q) && !cardInSteps(teachCard(q))
-      ? '<button class="more-btn in-foot" data-act="teach-more">' + ICON.book + 'עוד הסבר</button>' : '';
-    return '<div class="player-foot gutter ' + (right ? 'ok' : 'bad') + '">' +
-      '<div class="verdict"><div class="badge">' + (right ? ICON.check : ICON.x) + '</div><div>' +
+      ? ' <button class="more-link" data-act="teach-more">עוד הסבר' + ICON.chevron + '</button>' : ''; // 0.71: ends the sentence like "read more" (Jonathan: the grey pill looked switched off)
+    // q.extra: an example in numbers for whoever wants one (Jonathan 23.12, "רק כאקסטרה"): closed until a tap, after any answer
+    if (q.extra && !moreBtn && !st.extra) moreBtn = ' <button class="more-link" data-act="q-extra">' + esc(q.extra.label || 'דוגמה במספרים') + ICON.chevron + '</button>';
+    return '<div class="player-foot gutter ' + (right ? 'ok' : st.near ? 'soft' : 'bad') + '">' +
+      '<div class="verdict"><div class="badge">' + (right || st.near ? ICON.check : ICON.x) + '</div><div>' +
       '<h3>' + title + (st.gain ? ' <span class="gain">' + plus(st.gain) + '</span>' : '') + '</h3>' +
-      fix + '<p>' + esc(said) + '</p>' + srcLink(q, 'answer') + '</div></div>' + moreBtn +
-      '<button class="btn ' + (right ? 'ok' : 'bad') + '" data-act="next">המשך</button></div>';
+      fix + '<p>' + esc(said) + moreBtn + '</p>' + (q.extra && st.extra ? extraHtml(q) : '') + srcLink(q, 'answer') + '</div></div>' +
+      '<button class="btn ' + (right ? 'ok' : st.near ? 'gold' : 'bad') + '" data-act="next">המשך</button></div>';
   }
 
   var lastPraise = '', lastOops = '';
@@ -4277,6 +4370,8 @@
   function resolve(st, right) {
     st.checked = true;
     st.right = right;
+    // 0.71: every pair found with one miss on the way is almost perfect: gold, not red (Jonathan 23.12). Two and more stay red.
+    st.near = !right && st.q.type === 'match' && st.m.mistakes === 1;
     st.justChecked = true; // 0.42: the next render plays the answer's bounce or shake once
     if (st.q.guess) { // no points, no mistake, no combo change, not part of the lesson's accuracy
       st.gain = 0;
@@ -4346,7 +4441,7 @@
       S.mistakes[st.q.id] = (S.mistakes[st.q.id] || 0) + 1;
       // a wrong answer comes back once at the end (not matching, and not in the streak rescue test)
       if (!st.retry && !st.again && st.q.type !== 'match' && session.mode !== 'repair' && session.mode !== 'skip') session.steps.push(buildQuestionStep(st.q, { retry: true }));
-      sfx.wrong();
+      if (st.q.type === 'match' && fxRich()) fxSfx.pairsDone(); else sfx.wrong(); // the last tap of a matching question is always a right one
     }
     // what was picked, so a popular wrong answer shows up in the data (positions and indexes only, no texts)
     var props = {
@@ -4415,8 +4510,13 @@
     if (side === 'a') m.selA = m.selA === i ? null : i; else m.selB = m.selB === i ? null : i;
     if (m.selA !== null && m.selB !== null) {
       if (m.selA === m.selB) {
-        m.matched.push(m.selA); m.selA = m.selB = null; sfx.pair();
-        if (m.matched.length === st.q.pairs.length) { resolve(st, m.mistakes === 0); render(); celebrate(st); return; }
+        var pair = m.selA;
+        m.matched.push(pair); m.selA = m.selB = null;
+        if (m.matched.length === st.q.pairs.length) { resolve(st, m.mistakes === 0); render(); celebrate(st); fxPair(pair); return; }
+        sfx.pair(m.matched.length);
+        render();
+        fxPair(pair);
+        return;
       } else {
         m.mistakes++;
         (m.wrong = m.wrong || []).push(m.selA + '-' + m.selB);
@@ -4445,6 +4545,18 @@
     window.scrollTo(0, 0);
   }
   // 0.70: "עוד הסבר" after a right answer that skipped its card: the card comes next
+  function extraHtml(q) { return '<p class="q-extra">' + esc(q.extra.text) + '</p>'; }
+  // opens the example inside the reply, in place (a full render would play the answer's effects again)
+  function openExtra(btn) {
+    var st = step();
+    if (!st || !st.q || !st.q.extra || st.extra) return;
+    st.extra = true;
+    sfx.tap();
+    track('card_more_opened', { lesson_id: session.lesson ? session.lesson.id : null, question_id: st.q.id, from: 'example' });
+    var p = btn.closest('p');
+    btn.remove();
+    p.insertAdjacentHTML('afterend', extraHtml(st.q));
+  }
   function teachMore() {
     var st = step(), tc = st && st.kind === 'q' ? teachCard(st.q) : null;
     if (!tc) return next();
@@ -7753,10 +7865,10 @@
       '<div class="calc-field"><span class="eyebrow">סוג השירות</span><div class="seg">' + tiers + '</div></div>' +
       '<div class="calc-field"><span class="eyebrow">חודשי שירות</span>' + stepper('calc-months', c.months, M.min, M.max) + '<div class="chips">' + presets + '</div></div>' +
       (calcHasTraining(c.type) || CALC.loneSoldier
-        ? '<details class="calc-more"' + (moreOpen ? ' open' : '') + '><summary>חודשי טירונות והכשרה: ' + (c.training || 0) + '</summary>' +
+        ? '<details class="calc-more"' + (moreOpen ? ' open' : '') + '><summary>חודשי הכשרה בסכום נמוך יותר: ' + (c.training || 0) + '</summary>' +
           (calcHasTraining(c.type)
-            ? '<p class="fine">חודשי ההכשרה נספרים בדרך כלל בסוג נמוך יותר: ' + esc(tier.label) + ' מקבל/ת עליהם כמו ' + esc(low.label) + '. כבר הכנסנו את המספר הרגיל, ' +
-                calcTrainingDefault(c.type) + ' חודשים, ואפשר לשנות.</p>' + stepper('calc-training', c.training || 0, 0, c.months, true)
+            ? '<p class="fine">על חלק מחודשי ההכשרה משרד הביטחון נותן סכום נמוך יותר. ' + esc(tier.label) + ': בדרך כלל ' +
+                calcTrainingDefault(c.type) + ' חודשים, גם אם ההכשרה הייתה ארוכה יותר. כבר הכנסנו את המספר הזה.</p>' + stepper('calc-training', c.training || 0, 0, c.months, true)
             : '') +
           (CALC.loneSoldier ? '<label class="calc-check"><input type="checkbox" data-act="calc-lone"' + (c.lone ? ' checked' : '') + '><span>' + esc(CALC.loneSoldier.label || 'חייל/ת בודד/ה') + '</span></label>' : '') +
           '</details>'
@@ -9139,6 +9251,42 @@
   }
 
   // ---------- Events ----------
+  // 0.71: a press on a button always counts (Jonathan 23.12: "אני לוחץ עליהם איזה פעמיים, 3 לפעמים"). Browsers drop the
+  // click when the button moves away under the finger: a pressed button sinks 4px, so a press on its top edge ends outside
+  // it, and a finger that slides 10px sideways was taken for the start of a swipe. When a short press ends where it began
+  // and no click came, the button is clicked here. A real swipe, a scroll (pointercancel) and a disabled button stay as they were.
+  var press = null, pressMadeAt = 0;
+  function pressDown(e) {
+    press = null; pressMadeAt = 0;
+    if (e.button > 0 || e.isPrimary === false || !e.target.closest) return;
+    var el = e.target.closest('button[data-act]');
+    if (!el || el.disabled) return;
+    press = { el: el, x: e.clientX, y: e.clientY, t: Date.now(), done: false };
+  }
+  function pressUp(e) {
+    var p = press;
+    if (!p) return;
+    if (Math.abs(e.clientX - p.x) > 34 || Math.abs(e.clientY - p.y) > 24 || Date.now() - p.t > 900) { press = null; return; }
+    setTimeout(function () { // the browser's own click comes right after the finger is up
+      if (press !== p) return;
+      press = null;
+      if (p.done) return;
+      var el = p.el;
+      // the matching board is drawn again when a wrong pair stops blinking: the same tile, in its new drawing
+      if (!el.isConnected && el.getAttribute('data-act') === 'match') el = root.querySelector('.tile-btn[data-side="' + el.getAttribute('data-side') + '"][data-i="' + el.getAttribute('data-i') + '"]');
+      if (!el || !el.isConnected || el.disabled) return;
+      pressMadeAt = Date.now();
+      el.click();
+    }, 40);
+  }
+  function pressCancel() { press = null; }
+  // runs before every other click handler: notes that the click came, and drops a late one that was already made up for
+  function pressClick(e) {
+    if (!e.isTrusted) return;
+    if (pressMadeAt && Date.now() - pressMadeAt < 400) { pressMadeAt = 0; e.stopPropagation(); e.preventDefault(); return; }
+    if (press && press.el.contains(e.target)) press.done = true;
+  }
+
   function onClick(e) {
     // the notifications popup ignores taps in its first moment (a tap meant for home that landed as it slid up)
     if (Date.now() - askOpenedAt < 450 && e.target.closest('#sheet') && document.querySelector('#sheet .ask-ic, #sheet .ask-welcome, #sheet .tools-intro, #sheet .skins-intro')) return;
@@ -9322,8 +9470,9 @@
       case 'match': pickMatch(el.getAttribute('data-side'), +el.getAttribute('data-i')); break;
       case 'check': check(); break;
       case 'teach-more': teachMore(); break;
+      case 'q-extra': openExtra(el); break;
       case 'card-more': cardMore(); break;
-      case 'grow-more': growMore(); break;
+      case 'grow-more': if (growHold.on) growHold.on = false; else growMore(); break; // the click that ends a hold is not one more year
       case 'open-go': openGo(); break;
       case 'next': next(); break;
       case 'back': back(); break;
@@ -9734,7 +9883,7 @@
   }
   function swipeCan() {
     var st = session && step();
-    return !!st && (st.kind === 'screen' || st.checked);
+    return !!st && (st.kind === 'screen' ? !growLocked(st) : st.checked);
   }
   function swipeStart(e) {
     sw = null;
@@ -9955,6 +10104,10 @@
     root = document.getElementById('app');
     document.documentElement.lang = 'he';
     document.documentElement.dir = 'rtl';
+    document.addEventListener('pointerdown', pressDown, { capture: true, passive: true });
+    document.addEventListener('pointerup', pressUp, { capture: true, passive: true });
+    document.addEventListener('pointercancel', pressCancel, { capture: true, passive: true });
+    document.addEventListener('click', pressClick, true);
     document.addEventListener('click', onClick);
     document.addEventListener('input', onInput);
     document.addEventListener('change', function (e) {
@@ -9974,6 +10127,9 @@
       document.addEventListener(ev, function (e) { if (!typingBox(e.target)) e.preventDefault(); });
     });
     document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', growDown, { passive: true });
+    document.addEventListener('pointermove', growMove, { passive: true });
+    ['pointerup', 'pointercancel', 'blur'].forEach(function (ev) { window.addEventListener(ev, growUp, { passive: true }); });
     document.addEventListener('touchstart', swipeStart, { passive: true });
     document.addEventListener('touchmove', swipeMove, { passive: false });
     document.addEventListener('touchstart', sheetTouchStart, { passive: true });
