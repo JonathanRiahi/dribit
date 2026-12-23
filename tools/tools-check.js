@@ -163,6 +163,30 @@ const USED = "event IN ('tool_used', 'tool_completed', 'calculator_used')";
     ) ARRAY JOIN [0, 1] AS g
     GROUP BY f, 2 ORDER BY f, 2 DESC`);
 
+  // 10. the returners' done screen test (0.67.0, back = new | base, live since 19.12 23:35 IL). Return day = a day after the
+  //     first open on which the app was opened and a lesson had been finished on an earlier day (the app's returner()).
+  //     Split by iPhone app (first open) vs the rest. Counts only.
+  await section('10. ניסוי מסך הסיום לחוזרים (0.67, back): ימי חזרה מ-20.12 לפי קבוצה, אייפון מול השאר. again = חזרו שוב תוך 7 ימים (רק ימים שעברו עליהם 7 ימים)',
+    ['back', 'iPhone app', 'people', 'return days', 'days with a finished lesson', '% finished', 'days the new done screen showed', 'eligible for again', 'came back again within 7 days', '% again'], `
+    SELECT arm, if(ios0, 'iPhone', 'web/other'), uniq(person_id), count(), countIf(has(ld, d)), round(100 * countIf(has(ld, d)) / count()),
+      countIf(has(fd, d)), countIf(d + 7 < today()), countIf(d + 7 < today() AND arrayExists(x -> x > d AND x <= d + 7, od)),
+      round(100 * countIf(d + 7 < today() AND arrayExists(x -> x > d AND x <= d + 7, od)) / greatest(countIf(d + 7 < today()), 1))
+    FROM (
+      SELECT person_id, toDate(toTimeZone(minIf(timestamp, ${OPEN}), 'Asia/Jerusalem')) AS d0, argMinIf(${CTRY}, timestamp, ${OPEN}) AS c,
+        argMinIf(toString(properties.source) = 'ios' OR toString(properties.surface) = 'ios_app', timestamp, ${OPEN}) AS ios0,
+        argMaxIf(${P('back')}, timestamp, ${P('back')} IN ('new', 'base')) AS arm,
+        groupUniqArrayIf(toDate(${IL}), ${OPEN}) AS od, groupUniqArrayIf(toDate(${IL}), event = 'lesson_completed') AS ld,
+        groupUniqArrayIf(toDate(${IL}), event = 'done_focus_shown') AS fd
+      FROM events WHERE (${OPEN} OR event IN ('lesson_completed', 'done_focus_shown')) AND ${SINCE} AND ${T} GROUP BY person_id HAVING countIf(${OPEN}) > 0
+    ) ARRAY JOIN od AS d
+    WHERE c = 'IL' AND arm IN ('new', 'base') AND d > d0 AND d >= toDate('2026-12-20') AND arrayExists(x -> x < d, ld)
+    GROUP BY arm, 2 ORDER BY arm, 2`);
+  await section('10ב. ניסוי מסך הסיום: האירועים מגיעים? (מ-19.12, ישראל, לפי back)',
+    ['back', 'event', 'count', 'people'], `
+    SELECT ${P('back')}, event, count(), uniq(person_id) FROM events
+    WHERE event IN ('done_focus_shown', 'money_metric_shown', 'money_day_logged', 'echo_shown', 'lesson_completed') AND timestamp >= toDateTime('2026-12-19 21:35:00') AND ${T} AND ${ILP}
+    GROUP BY 1, 2 ORDER BY 1, 2`);
+
   // 8. what people chose inside the tools (ranges only)
   await section('8. מה בחרו בתוך הכלים (טווחים בלבד, בלי סכומים)',
     ['tool', 'choice', 'value', 'times', 'people'], `
