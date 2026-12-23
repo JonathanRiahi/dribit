@@ -8667,7 +8667,7 @@
       leftWhen(st) +
       '<div class="calc-field left-slide"><div class="left-q"><span class="eyebrow">' + (sol ? 'כמה יוצא לך ביום בשק״ם, בערך' : 'כמה יוצא לך ביום, בערך') + '</span><b>' + leftShek(st.daily) + '</b></div>' +
         leftRange('daily', st.daily, C.dailyMin, Math.max(C.dailyMax, st.daily), C.dailyStep, 'כמה שקלים יוצאים ביום') +
-        '<p class="fine">' + (st.dailyFrom === 'step' ? 'זה המספר שענית בסוף השיעור. אפשר להזיז. ' : '') + (sol ? 'ביום רגיל בבסיס: שק״ם, משלוחים, קפה, סיגריות. מחשבים ' + C.daysPerWeek + ' ימים בשבוע, כי בשישי ושבת השק״ם סגור ולא תמיד נשארים.' : 'הכול ביחד: קפה, משלוחים, סיגריות. ממוצע ליום.') + '</p></div>' +
+        '<p class="fine">' + (st.dailyFrom === 'step' ? 'זה המספר שענית בסוף השיעור. אפשר להזיז. ' : '') + (sol ? 'ביום רגיל בבסיס: שק״ם, משלוחים, קפה, סיגריות. מחשבים ' + C.daysPerWeek + ' ימים בשבוע, כי לא קונים כל יום, ולא תמיד נשארים בסופ״ש.' : 'הכול ביחד: קפה, משלוחים, סיגריות. ממוצע ליום.') + '</p></div>' +
       result + leftShareBox(st, c) +
       (c ? '<div class="calc-field">' + moneyField('left', 'goal', st.goal, 'יש לך יעד? לא חובה', 'למשל 5,000') + '</div>' + leftGoal(st, c) : '') +
       next +
