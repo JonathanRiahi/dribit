@@ -2,7 +2,7 @@
 window.DRIBIT_CONFIG = {
   appName: 'דריבית',
   appNameEn: 'Dribit',
-  version: '0.72.0',
+  version: '0.71.1',
   // 0.66 (יהונתן 19.12: לא אוהב את "הידע מצטבר כמו ריבית דריבית", רוצה סלוגן בסגנון דואולינגו, רק לכסף). מופיע בתמונת ההזמנה לחבר.
   tagline: 'הדרך הכיפית להבין בכסף',
 
@@ -506,7 +506,7 @@ window.DRIBIT_CONFIG = {
   // ?flow=new או ?flow=base מקבע מכשיר לבדיקה (flow=new פותח גם ביום הראשון). על כל אירוע: flow = 'new' | 'base', f2.
   // share: 1 = כל החוזרים (ChatGPT, 20.12: עם כמה עשרות חוזרים בחודש ניסוי חצי-חצי לא יכריע; מודדים לפני ואחרי). 0.5 = A/B.
   // lessons: רק השיעורים האלה בפורמט החדש (23.12: יהונתן ביקש למזג קודם את מה שעבר עליו: יחידה 1). null = כל השיעורים.
-  lessonFlow2: { enabled: true, key: 'flow1', share: 1, day0: false, lessons: null },
+  lessonFlow2: { enabled: true, key: 'flow1', share: 1, day0: false, lessons: ['0.2', '2.1', '0.5', '0.3', '0.1', '0.4', '2.2', '3.1', '3.2', '6.4', '6.3', '6.2'] },
 
   returnBackTest: { enabled: true, key: 'back1', share: 0.5 },
   focusDone: { enabled: true },
