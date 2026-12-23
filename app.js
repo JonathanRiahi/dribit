@@ -254,7 +254,10 @@
       // They open the feedback invitation (config.feedbackInvite) and mark a "recurring user" (recQ = the day it was met).
       mDays: [], recQ: null,
       fbInv: null,       // 0.54 the feedback invitation: { n: times shown, last: the day, yes: agreed (WhatsApp or the form) }
-      exitAsk: null      // 0.54 'why did you stop the lesson?' after the quit button: { n: times shown, last: the day }
+      exitAsk: null,     // 0.54 'why did you stop the lesson?' after the quit button: { n: times shown, last: the day }
+      // 0.69.2 iPhone app: the days Apple's rating question was asked for (config.reviewAsk), the last 10; null = not kept
+      // yet (rateLog works it out). It belongs to this phone: never in transfer codes.
+      revAsks: null
     };
   }
   // what a transfer code carries to another browser or phone. Never the reminder (it belongs to this browser),
@@ -347,6 +350,7 @@
     s.lessonStartedOnce = s.lessonStartedOnce === true;
     if (!isDayKey(s.firstDay)) s.firstDay = dayKey();
     s.firstAt = typeof s.firstAt === 'number' && isFinite(s.firstAt) && s.firstAt > 1.7e12 && s.firstAt <= Date.now() + 864e5 ? s.firstAt : null;
+    s.revAsks = Array.isArray(s.revAsks) ? s.revAsks.filter(isDayKey).slice(-10) : null; // 0.69.2
     if (s.lastDay != null && !isDayKey(s.lastDay)) { s.lastDay = null; s.streak = 0; }
     s.lostStreak = isRec(s.lostStreak) && isDayKey(s.lostStreak.lastDay) && num0(s.lostStreak.value) > 0
       ? { value: num0(s.lostStreak.value), lastDay: s.lostStreak.lastDay } : null;
@@ -879,7 +883,10 @@
     return isDayKey(S.firstDay) && S.firstDay !== dayKey() &&
       Object.keys(S.lessons || {}).some(function (k) { return S.lessons[k] && S.lessons[k].done; });
   }
-  function f2Has(x) { return F2 ? !x.f1 : !x.f2; }
+  // config.lessonFlow2.lessons: only these lessons get the new flow (null or missing = every lesson). The mark f2on is set
+  // on a lesson, its screens and its questions when the content is indexed; everything below asks the mark, never F2.
+  function f2Lesson(l) { return F2 && (!Array.isArray(F2C.lessons) || F2C.lessons.indexOf(l.id) >= 0); }
+  function f2Has(x) { return x.f2on ? !x.f1 : !x.f2; }
 
   // ---------- Content ----------
   var DATA = null, UNITS = [], LESSONS = [], BY_ID = {}, QUESTIONS = {}, SOURCES = Object.create(null);
@@ -1000,7 +1007,9 @@
       u.lessons.forEach(function (l) {
         l.unit = u;
         if (!l.mission) l.mission = { title: l.action, why: '', minutes: 10, steps: [], done: '' };
-        l.questions.forEach(function (q) { q.lessonId = l.id; QUESTIONS[q.id] = q; });
+        l.f2on = f2Lesson(l);
+        l.screens.forEach(function (sc) { sc.f2on = l.f2on; });
+        l.questions.forEach(function (q) { q.lessonId = l.id; q.f2on = l.f2on; QUESTIONS[q.id] = q; });
         BY_ID[l.id] = l;
       });
       var vis = u.lessons.filter(visible);
@@ -1240,7 +1249,7 @@
   function lessonSteps(l) {
     var screenStep = function (sc) { return { kind: 'screen', s: sc, n: l.vScreens.indexOf(sc), of: l.vScreens.length }; };
     if (!l.flow) return l.vScreens.map(screenStep).concat(l.vQuestions.map(function (q) { return buildQuestionStep(q); }));
-    if (F2) return lessonSteps2(l);
+    if (l.f2on) return lessonSteps2(l);
     var at = {}, steps = [];
     l.vQuestions.forEach(function (q) { var k = q.at || '_end'; (at[k] = at[k] || []).push(q); });
     var add = function (k) { (at[k] || []).forEach(function (q) { steps.push(buildQuestionStep(q)); }); delete at[k]; };
@@ -1271,19 +1280,19 @@
   }
   function teachCard(q) {
     var l = session && session.lesson, out = null;
-    var cid = l && ((F2 && q.at2) || q.at);
+    var cid = l && ((q.f2on && q.at2) || q.at);
     if (cid) l.vScreens.forEach(function (sc) { if (!out && sc.id === cid) out = sc; });
     return out;
   }
   function cardInSteps(sc) { return session.steps.some(function (x) { return x.kind === 'screen' && x.s === sc; }); }
   // a "pre" question that still stands before its card: this lesson, first time, nothing shown yet
-  function preOpen(st) { return F2 && session && session.mode === 'lesson' && st.kind === 'q' && !!st.q.pre && !st.retry && !st.review && !st.taught; }
+  function preOpen(st) { return !!st.q && !!st.q.f2on && session && session.mode === 'lesson' && st.kind === 'q' && !!st.q.pre && !st.retry && !st.review && !st.taught; }
 
   // 0.29: the time on the lesson card is what people really take. Lesson 0.2, first time: half finish in under
   // 3 minutes (median 174 s over 5 cards and 5 questions), so about 20 s a card and 15 s a question.
   function lessonMinutes(l) {
     // 0.70: in the new flow most cards are skipped or short, so a card counts 8 s and the floor is 2 minutes
-    if (F2 && l.flow) return Math.max(2, Math.round((l.vScreens.length * 8 + l.vQuestions.length * 15) / 60));
+    if (l.f2on && l.flow) return Math.max(2, Math.round((l.vScreens.length * 8 + l.vQuestions.length * 15) / 60));
     return Math.max(3, Math.round((l.vScreens.length * 20 + l.vQuestions.length * 15) / 60));
   }
   // The speed bonus keeps its roomier clock from before 0.29 (45 s a card, 30 s a question), so the shorter
@@ -3697,7 +3706,7 @@
     }
     session = newSession('lesson', l, steps);
     // 0.70 (Jonathan, 20.12: "עוד שיעור" dropped him straight into a new lesson): the next lesson opens on its own name
-    if (F2 && l.flow && startFrom === 'done_next') session.opening = true;
+    if (l.f2on && l.flow && startFrom === 'done_next') session.opening = true;
     cameIn(l);
     if (SESS) SESS.lessons++;
     track('lesson_started', { lesson_id: l.id, unit_id: l.unit.id, lesson_title: l.title, replay: isDone(l.id), restart: !!restart, from: startFrom,
@@ -3842,7 +3851,7 @@
     S.inProgress = {
       lessonId: session.lesson.id, idx: session.idx, combo: session.combo, maxCombo: session.maxCombo,
       firstTry: session.firstTry, firstTryRight: session.firstTryRight, reviewRight: session.reviewRight,
-      xp: session.xp, activeMs: elapsed(), savedAt: Date.now(), f2: F2, preMiss: session.preMiss || 0, preAgain: session.preAgain || 0,
+      xp: session.xp, activeMs: elapsed(), savedAt: Date.now(), f2: !!(session.lesson && session.lesson.f2on), preMiss: session.preMiss || 0, preAgain: session.preAgain || 0,
       steps: session.steps.map(function (st) {
         if (st.kind === 'screen') return { k: 's', n: st.n, g: st.g ? st.g.n : undefined };
         return {
@@ -3869,15 +3878,15 @@
   function restoreSession(ip) {
     var l = BY_ID[ip.lessonId];
     if (!shown(l) || !ip.steps || Date.now() - ip.savedAt > RESUME_DAYS * 864e5) return null;
-    if (!!ip.f2 !== F2) return null; // 0.70: the flow changed since (day 0 to day 1, or the switch): the lesson starts over
-    if (!F2 && ip.steps.filter(function (x) { return x.k === 's'; }).length !== l.vScreens.length) return null;
+    if (!!ip.f2 !== !!l.f2on) return null; // 0.70: the flow changed since (day 0 to day 1, or the switch): the lesson starts over
+    if (!l.f2on && ip.steps.filter(function (x) { return x.k === 's'; }).length !== l.vScreens.length) return null;
     var steps = [], ok = true;
     ip.steps.forEach(function (x) {
       if (x.k === 's') {
         var sc = l.vScreens[x.n];
         if (!sc) { ok = false; return; }
         var scSt = { kind: 'screen', s: sc, n: x.n, of: l.vScreens.length };
-        if (F2) scSt.f2 = true;
+        if (l.f2on) scSt.f2 = true;
         if (x.g != null && sc.type === 'grow') scSt.g = { n: +x.g || 0 };
         steps.push(scSt);
         return;
@@ -3944,10 +3953,10 @@
   }
   // 0.70: a card in the new flow. Its short text ("mini": a bold line, up to about 20 words more, the numbers box); the
   // full text of the old card opens under "עוד הסבר". A card without "mini" shows as it always did.
-  function miniOf(s) { return F2 && isRec(s.mini) ? s.mini : null; }
+  function miniOf(s) { return s.f2on && isRec(s.mini) ? s.mini : null; }
   // a question's short wording in the new flow ("mini": scenario and / or prompt); the options and the feedback stay
   function qStem(q) {
-    var m = F2 && isRec(q.mini) ? q.mini : null;
+    var m = q.f2on && isRec(q.mini) ? q.mini : null;
     return { scenario: m && typeof m.scenario === 'string' ? m.scenario : q.scenario, prompt: m && typeof m.prompt === 'string' && m.prompt ? m.prompt : q.prompt };
   }
   function screenText2(st, seen) {
@@ -4104,7 +4113,7 @@
       : st.again ? 'עכשיו, אחרי ההסבר'
       : preOpen(st) || st.soft ? esc(q.label || 'מה נראה לך?')
       : q.label && !st.review ? esc(q.label)
-      : F2 && q.transfer && !st.review && !st.retry ? 'ועכשיו, מצב חדש'
+      : q.f2on && q.transfer && !st.review && !st.retry ? 'ועכשיו, מצב חדש'
       : st.review ? 'חזרה' + (BY_ID[q.lessonId] && (!session.lesson || BY_ID[q.lessonId] !== session.lesson) ? ' · ' + esc(BY_ID[q.lessonId].title) : '')
       : q.type === 'trueFalse' ? 'נכון או לא נכון?'
       : q.type === 'match' ? 'התאמה'
@@ -4208,7 +4217,7 @@
     var said = q.feedback && st.sel !== null && q.feedback[st.sel] ? q.feedback[st.sel] : q.explanation;
     // 0.70: the title above the line already says "נכון!", so in the new flow the line starts with the reason
     // (224 of 239 right answers opened with "בדיוק." / "נכון.": one word less to read, and it stops sounding automatic)
-    if (F2 && right && said) { var lean = String(said).replace(/^(בדיוק|נכון)[.!]\s+/, ''); if (lean.length >= 12) said = lean; }
+    if (q.f2on && right && said) { var lean = String(said).replace(/^(בדיוק|נכון)[.!]\s+/, ''); if (lean.length >= 12) said = lean; }
     if (q.guess) {
       var guessTitle = st.sel === q.correctIndex ? 'ניחוש מעולה!' : 'ניחוש טוב, והתשובה מפתיעה';
       return '<div class="player-foot gutter ok guess">' +
@@ -4226,7 +4235,7 @@
         '<h3>' + esc(st.oops || 'כמעט') + '</h3>' + fix + '<p>' + esc(said) + '</p>' + srcLink(q, 'answer') + '</div></div>' +
         '<button class="btn gold" data-act="next">' + (cardNext ? 'בוא נראה למה' : 'המשך') + '</button></div>';
     }
-    var moreBtn = right && F2 && session.mode === 'lesson' && q.pre && !st.taught && !st.retry && !st.review && teachCard(q) && !cardInSteps(teachCard(q))
+    var moreBtn = right && q.f2on && session.mode === 'lesson' && q.pre && !st.taught && !st.retry && !st.review && teachCard(q) && !cardInSteps(teachCard(q))
       ? '<button class="more-btn in-foot" data-act="teach-more">' + ICON.book + 'עוד הסבר</button>' : '';
     return '<div class="player-foot gutter ' + (right ? 'ok' : 'bad') + '">' +
       '<div class="verdict"><div class="badge">' + (right ? ICON.check : ICON.x) + '</div><div>' +
@@ -4554,11 +4563,6 @@
       // 0.50: this lesson used the last bar, so the next new lesson is blocked until a bar comes back
       if (s.energy && !s.energy.free && s.energy.left === 0) track('energy_depleted', { lesson_id: l.id, lessons_today: props.lessons_today, lessons_done: doneCount(),
         next_in_min: Math.ceil(enNextMs() / 60000), has_next_lesson: !!currentLesson() });
-      if (IS_NATIVE && s.firstTime && (doneCount() === 3 || doneCount() === 12)) {
-        // the App Store's own "rate this app" question, at a good moment (iOS decides whether to show it, at most 3 a year)
-        track('review_asked', { lessons_done: doneCount() });
-        setTimeout(function () { if (view === 'done') nativeCall('review.request').catch(function () { /* ignore */ }); }, 2600);
-      }
     } else if (s.mode === 'repair') {
       props.passed = s.passed;
       track('repair_completed', props);
@@ -4580,7 +4584,60 @@
     // screen follows it (paEnd)
     if (paDue(s)) { paStart(s); setView('done'); return; }
     doneReveal(s, lost, true);
+    rateAsk(s);
   }
+
+  // ---------- The App Store's own "rate this app" question (iPhone app only, config.reviewAsk) ----------
+  // Apple allows only its own window for this (guideline 5.6.1: "we will disallow custom review prompts"). iOS decides
+  // whether it really shows: at most 3 times in 365 days, never to someone who already rated this version or turned
+  // these questions off, and it never tells the app. So review_asked counts requests, not windows seen.
+  // Since 0.27: after lessons 3 and 12. 0.69.2 (Jonathan, 22.12: "עוד פופ-אפ של לדרג אותנו באפסטור, למי שכבר בתוך
+  // האפליקציה"): also when someone who came back on another day finishes a lesson or a practice.
+  var RV = CFG.reviewAsk || {};
+  function rateOn() { return !!(RV.enabled && IS_NATIVE && NATIVE.platform === 'ios'); }
+  function rateLog() {
+    if (S.revAsks) return S.revAsks;
+    // before 0.69.2 the asks were not written down: work them out from the day the 3rd and the 12th lesson were finished
+    // (a lesson with no day is from before 0.53, or from a skip test: counted first)
+    var ids = LESSONS.filter(function (l) { return isDone(l.id); }).map(function (l) { return l.id; });
+    var days = ids.map(function (id) { return S.lessons[id].day; }).filter(isDayKey).sort(), undated = ids.length - days.length;
+    return [3, 12].filter(function (n) { return ids.length >= n; }).map(function (n) { return days[n - 1 - undated] || S.firstDay; });
+  }
+  function rateRoom() {
+    var today = dayKey(), log = rateLog(), last = log[log.length - 1];
+    return log.filter(function (d) { return daysBetween(d, today) < 365; }).length < (RV.maxPerYear || 3) &&
+      !(last && daysBetween(last, today) < (RV.gapDays || 7));
+  }
+  function rateWhy(s) {
+    if (!rateOn() || (s.mode !== 'lesson' && s.mode !== 'practice')) return null;
+    var n = doneCount(), milestone = s.mode === 'lesson' && s.firstTime && (n === 3 || n === 12);
+    // on the lesson that is just being finished the log must not count this very ask
+    if (milestone && !S.revAsks) { S.revAsks = n === 12 ? rateLog().slice(0, 1) : []; save(); }
+    if (!rateRoom()) return null;
+    if (milestone) return 'lesson_' + n;
+    if (!RV.onReturn || S.firstDay === dayKey() || n < (RV.minLessons || 2)) return null;
+    // the feedback invitation (0.54) goes first: never two requests on the same day
+    if (fbInviteDue() || (S.fbInv && S.fbInv.last === dayKey())) return null;
+    return 'return';
+  }
+  function rateAsked(why) {
+    S.revAsks = rateLog().concat(dayKey()).slice(-10); save();
+    track('review_asked', { lessons_done: doneCount(), why: why, n: S.revAsks.length, day_n: daysBetween(S.firstDay, dayKey()) });
+  }
+  function rateAsk(s) {
+    var why = rateWhy(s);
+    if (!why) return;
+    setTimeout(function tick() {
+      if (view !== 'done' || session !== s) return; // moved on: the next finished lesson is another chance
+      // not over another sheet (a new level) and not under a finger
+      if (sheetOpen || document.visibilityState === 'hidden' || Date.now() - lastTouchAt < 2000) { setTimeout(tick, 600); return; }
+      rateAsked(why);
+      nativeCall('review.request').catch(function () { /* ignore */ });
+    }, 2600);
+  }
+  // Apple's own link for people who choose to rate by themselves (the row in the profile): the review page in the App Store
+  function rateUrl() { return 'https://apps.apple.com/app/id' + RV.appStoreId + '?action=write-review'; }
+  function rateRow() { return !!(rateOn() && RV.profileRow && /^\d+$/.test(RV.appStoreId || '')); }
   // the points screen with its sounds and confetti. enter = coming from the lesson (false = from the personal step,
   // which already sits in the 'done' view)
   function doneReveal(s, lost, enter) {
@@ -5888,7 +5945,8 @@
       '<div class="set-list">' +
         (PILOT ? setRow('data-act="feedback" data-ctx="profile"', 'גרסת ניסיון: ספרו לנו מה לשפר', '', 'pilot-row') : '') +
         (CT.enabled ? setRow('data-act="contact" data-from="profile_card"', 'צור קשר', 'וואטסאפ, הודעה או מייל') : '') +
-        (PILOT ? '' : setRow('data-act="feedback" data-ctx="profile"', CT.enabled ? 'לדרג את ' + esc(CFG.appName) : 'לכתוב משוב', '')) +
+        (rateRow() ? setRow('data-act="rate-app"', 'לדרג את ' + esc(CFG.appName) + ' באפ סטור', '') // 0.69.2: a rating belongs in the store; writing to us = "צור קשר"
+          : PILOT ? '' : setRow('data-act="feedback" data-ctx="profile"', CT.enabled ? 'לדרג את ' + esc(CFG.appName) : 'לכתוב משוב', '')) +
         (CFG.about ? setRow('data-act="about" data-from="profile"', esc(CFG.about.title), '') : '') +
         setRow('data-act="legal"', 'חשוב לדעת', 'לא ייעוץ השקעות') +
         setSwitch('share-l', 'שיתוף נתוני שימוש אנונימיים', S.share, 'share') +
@@ -9456,6 +9514,10 @@
       case 'reminder-later':
         S.reminderNo = { count: ((S.reminderNo && S.reminderNo.count) || 0) + 1, day: dayKey() };
         save(); track('push_declined', { count: S.reminderNo.count }); askResult('not_now', 'card'); render();
+        break;
+      case 'rate-app':
+        track('review_link_opened', { from: 'profile', lessons_done: doneCount() }); flush();
+        nativeCall('open', { url: rateUrl() }).catch(function () { /* ignore */ });
         break;
       case 'native-settings': nativeCall('settings.open').catch(function () { /* ignore */ }); break;
       case 'reminder-toggle':
