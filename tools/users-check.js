@@ -528,10 +528,10 @@ const V53 = (v) => `match(${v}, '^(0\\\\.(5[3-9]|[6-9][0-9])|[1-9])')`;
   // % who turned the reminder on among those who saw a day-0 ask; then D1 by the one definition. Tens of people per group
   // is an indication only (read the 95% range): the plan reads it at about 100 people shown per group.
   await section('ניסוי בקשת התזכורת (0.60, A/B, E20): חדשים מישראל לפי קבוצה. preview = מראים את התזכורת של מחר, base = כמו קודם',
-    ['rem_ask', 'people', 'finished a lesson on day 0', 'saw a day-0 ask', 'turned it on (day 0)', '% on of those who saw', ...R.HEAD], `
-    SELECT ra, count(), countIf(l0), countIf(sh), countIf(sh AND ron), ${R.pct('countIf(sh AND ron)', 'countIf(sh)')}, ${R.cols()} FROM (
-      SELECT p.d0 AS d0, p.ds AS ds, ${R.TODAY} AS td, f.ra AS ra, has(p.ld, p.d0) AS l0, has(p.sd, p.d0) AS sh, has(p.od, p.d0) AS ron FROM (
-        SELECT person_id, toDate(toTimeZone(minIf(timestamp, ${OPEN}), 'Asia/Jerusalem')) AS d0, argMinIf(${CTRY}, timestamp, ${OPEN}) AS c,
+    ['rem_ask', 'first open', 'people', 'finished a lesson on day 0', 'saw a day-0 ask', 'turned it on (day 0)', '% on of those who saw', ...R.HEAD], `
+    SELECT ra, plat, count(), countIf(l0), countIf(sh), countIf(sh AND ron), ${R.pct('countIf(sh AND ron)', 'countIf(sh)')}, ${R.cols()} FROM (
+      SELECT p.d0 AS d0, p.ds AS ds, ${R.TODAY} AS td, f.ra AS ra, if(p.ios0, 'iPhone', 'web/other') AS plat, has(p.ld, p.d0) AS l0, has(p.sd, p.d0) AS sh, has(p.od, p.d0) AS ron FROM (
+        SELECT person_id, toDate(toTimeZone(minIf(timestamp, ${OPEN}), 'Asia/Jerusalem')) AS d0, argMinIf(${CTRY}, timestamp, ${OPEN}) AS c, argMinIf(${IOS_APP}, timestamp, ${OPEN}) AS ios0,
           groupUniqArrayIf(toDate(${IL}), ${OPEN}) AS ds, groupArrayIf(toDate(${IL}), event = 'lesson_completed') AS ld,
           groupArrayIf(toDate(${IL}), event = 'push_popup_shown' AND ${P('placement')} IN ('pa_goal', 'done')) AS sd,
           groupArrayIf(toDate(${IL}), event IN ('native_reminder_on', 'push_subscribed') OR (event = 'reminder_ask_result' AND ${P('result')} = 'on')) AS od
@@ -542,7 +542,7 @@ const V53 = (v) => `match(${v}, '^(0\\\\.(5[3-9]|[6-9][0-9])|[1-9])')`;
         WHERE ${P('rem_ask')} IN ('preview', 'base') AND timestamp >= toDateTime('2026-12-10 00:00:00') AND ${T} GROUP BY person_id
       ) f ON p.person_id = f.person_id
       WHERE p.c = 'IL' AND p.d0 >= toDate('2026-12-10')
-    ) GROUP BY ra ORDER BY ra`);
+    ) GROUP BY ra, plat ORDER BY ra, plat`);
   await section('ניסוי בקשת התזכורת: בדיקה שהחלוקה עובדת (אנשים לפי rem_ask, ולפי fx אם ניסוי הצלילים חי)', ['rem_ask', 'fx', 'people'], `
     SELECT ${P('rem_ask')}, ${P('fx')}, uniq(person_id) FROM events WHERE ${P('rem_ask')} IN ('preview', 'base') AND timestamp >= toDateTime('2026-12-10 00:00:00') AND ${T}
     GROUP BY 1, 2 ORDER BY 1, 2`);
@@ -552,14 +552,14 @@ const V53 = (v) => `match(${v}, '^(0\\\\.(5[3-9]|[6-9][0-9])|[1-9])')`;
   // per person, days with a tap, who turned reminders off, and D1 of new people in each group. Taps without a group
   // (older app versions) are left out. Tens of people per group is an indication only.
   await section('ניסוי נוסח ההתראות (0.68.1, A/B): new = הנוסח החדש, base = הישן. מי שהתזכורת דלוקה אצלו, ומי נכנס מלחיצה על תזכורת',
-    ['rem_copy', 'people with reminders on', 'iPhone app', 'tapped a reminder (people)', '% tapped', 'taps', 'days with a tap', 'turned reminders off', 'reminders planned (logs)'], `
-    SELECT g, count(), countIf(ios), countIf(taps > 0), round(100 * countIf(taps > 0) / count(), 1), sum(taps), sum(tapdays), countIf(off), sum(planned) FROM (
+    ['rem_copy', 'iPhone app', 'people with reminders on', 'tapped a reminder (people)', '% tapped', 'taps', 'days with a tap', 'turned reminders off', 'reminders planned (logs)'], `
+    SELECT g, if(ios, 'iPhone', 'web/other'), count(), countIf(taps > 0), round(100 * countIf(taps > 0) / count(), 1), sum(taps), sum(tapdays), countIf(off), sum(planned) FROM (
       SELECT person_id, argMin(${P('rem_copy')}, timestamp) AS g, max(${IOS_APP}) AS ios,
         countIf(event = 'push_clicked') AS taps, uniqIf(toDate(${IL}), event = 'push_clicked') AS tapdays,
         max(event IN ('push_unsubscribed', 'native_reminder_off')) AS off, countIf(event = 'reminders_planned') AS planned
       FROM events WHERE ${P('rem_copy')} IN ('new', 'base') AND ${P('reminders_on')} = 'true' AND timestamp >= toDateTime('2026-12-20 00:00:00', 'Asia/Jerusalem') AND ${T}
       GROUP BY person_id
-    ) GROUP BY g ORDER BY g`);
+    ) GROUP BY g, 2 ORDER BY g, 2`);
   await section('ניסוי נוסח ההתראות: על מה לחצו (סוג, כותרת), לפי קבוצה', ['rem_copy', 'kind', 'title', 'taps', 'people'], `
     SELECT ${P('rem_copy')}, ${P('kind')}, ${P('rem_title')}, count(), uniq(person_id) FROM events
     WHERE event = 'push_clicked' AND ${P('rem_copy')} IN ('new', 'base') AND timestamp >= toDateTime('2026-12-20 00:00:00', 'Asia/Jerusalem') AND ${T}
@@ -569,22 +569,22 @@ const V53 = (v) => `match(${v}, '^(0\\\\.(5[3-9]|[6-9][0-9])|[1-9])')`;
   // E21: a "return day" = a day with return_open (the first open of a later day) for someone eligible (a finished
   // lesson and a status), not through a reminder tap. Primary: the share of return days that end with a finished lesson.
   await section('ניסוי המסך כשחוזרים (0.60, A/B, E21): ימי חזרה לפי קבוצה. focus = כרטיס השיעור הבא נפתח מיד, base = מסך הבית',
-    ['ret', 'people', 'return days', 'ended with a finished lesson', '% of return days', 'started a lesson', '% started', 'people who finished a lesson on a return day'], `
-    SELECT r.ret, uniq(r.person_id), count(), countIf(l.fin > 0), ${R.pct('countIf(l.fin > 0)', 'count()')}, countIf(l.st > 0), ${R.pct('countIf(l.st > 0)', 'count()')}, uniqIf(r.person_id, l.fin > 0) FROM (
-      SELECT person_id, toDate(${IL}) AS d, argMin(${P('ret')}, timestamp) AS ret FROM events
+    ['ret', 'opened in', 'people', 'return days', 'ended with a finished lesson', '% of return days', 'started a lesson', '% started', 'people who finished a lesson on a return day'], `
+    SELECT r.ret, if(r.ios, 'iPhone', 'web/other'), uniq(r.person_id), count(), countIf(l.fin > 0), ${R.pct('countIf(l.fin > 0)', 'count()')}, countIf(l.st > 0), ${R.pct('countIf(l.st > 0)', 'count()')}, uniqIf(r.person_id, l.fin > 0) FROM (
+      SELECT person_id, toDate(${IL}) AS d, argMin(${P('ret')}, timestamp) AS ret, argMin(${IOS_APP}, timestamp) AS ios FROM events
       WHERE event = 'return_open' AND ${P('eligible')} = 'true' AND ${P('land')} != 'push' AND ${P('ret')} IN ('focus', 'base') AND ${CTRY} = 'IL' AND ${T}
         AND timestamp >= toDateTime('2026-12-10 00:00:00') GROUP BY person_id, d
     ) r LEFT JOIN (
       SELECT person_id, toDate(${IL}) AS d, countIf(event = 'lesson_completed') AS fin, countIf(event = 'lesson_started') AS st FROM events
       WHERE event IN ('lesson_completed', 'lesson_started') AND timestamp >= toDateTime('2026-12-10 00:00:00') AND ${T} GROUP BY person_id, d
     ) l ON r.person_id = l.person_id AND r.d = l.d
-    GROUP BY r.ret ORDER BY r.ret`);
+    GROUP BY r.ret, 2 ORDER BY r.ret, 2`);
   await section('ניסוי המסך כשחוזרים: return_open לפי קבוצה ומה נפתח (land)', ['ret', 'land', 'events', 'people'], `
     SELECT ${P('ret')}, ${P('land')}, count(), uniq(person_id) FROM events WHERE event = 'return_open' AND timestamp >= toDateTime('2026-12-10 00:00:00') AND ${T} GROUP BY 1, 2 ORDER BY 1, 2`);
   // E16 and E22: new people from Israel by the group their first event carried
   const NEWBY = (prop, arms) => `
-    SELECT f.g AS g, count(), countIf(p.s0), ${R.pct('countIf(p.s0)', 'count()')}, countIf(p.l0), ${R.pct('countIf(p.l0)', 'count()')}, ${R.pct('countIf(p.l0)', 'countIf(p.s0)')}, countIf(p.l02), ${R.cols('p.d0', 'p.ds', 'td')} FROM (
-      SELECT person_id, toDate(toTimeZone(minIf(timestamp, ${OPEN}), 'Asia/Jerusalem')) AS d0, argMinIf(${CTRY}, timestamp, ${OPEN}) AS c, ${R.TODAY} AS td,
+    SELECT f.g AS g, if(p.ios0, 'iPhone', 'web/other') AS plat, count(), countIf(p.s0), ${R.pct('countIf(p.s0)', 'count()')}, countIf(p.l0), ${R.pct('countIf(p.l0)', 'count()')}, ${R.pct('countIf(p.l0)', 'countIf(p.s0)')}, countIf(p.l02), ${R.cols('p.d0', 'p.ds', 'td')} FROM (
+      SELECT person_id, toDate(toTimeZone(minIf(timestamp, ${OPEN}), 'Asia/Jerusalem')) AS d0, argMinIf(${CTRY}, timestamp, ${OPEN}) AS c, argMinIf(${IOS_APP}, timestamp, ${OPEN}) AS ios0, ${R.TODAY} AS td,
         groupUniqArrayIf(toDate(${IL}), ${OPEN}) AS ds, has(groupArrayIf(toDate(${IL}), event = 'lesson_started'), d0) AS s0,
         has(groupArrayIf(toDate(${IL}), event = 'lesson_completed'), d0) AS l0, countEqual(groupArrayIf(toDate(${IL}), event = 'lesson_completed'), d0) >= 2 AS l02
       FROM events WHERE (${OPEN} OR event IN ('lesson_started', 'lesson_completed')) AND ${SINCE} AND ${T} GROUP BY person_id
@@ -592,8 +592,8 @@ const V53 = (v) => `match(${v}, '^(0\\\\.(5[3-9]|[6-9][0-9])|[1-9])')`;
       SELECT person_id, argMin(${P(prop)}, timestamp) AS g FROM events
       WHERE ${P(prop)} IN (${arms}) AND timestamp >= toDateTime('2026-12-10 00:00:00') AND ${T} GROUP BY person_id
     ) f ON p.person_id = f.person_id
-    WHERE p.c = 'IL' AND p.d0 >= toDate('2026-12-10') GROUP BY g ORDER BY g`;
-  const NEWHEAD = ['people', 'started a lesson on day 0', '% started', 'finished a lesson on day 0', '% finished', '% finished of starters', 'finished 2+ on day 0', ...R.HEAD];
+    WHERE p.c = 'IL' AND p.d0 >= toDate('2026-12-10') GROUP BY g, plat ORDER BY g, plat`;
+  const NEWHEAD = ['first open', 'people', 'started a lesson on day 0', '% started', 'finished a lesson on day 0', '% finished', '% finished of starters', 'finished 2+ on day 0', ...R.HEAD];
   await section('ניסוי ערך לפני לימוד (0.60, A/B, E16, מ-14.12): חדשים מישראל לפי קבוצה. value = המחשבון לפני שיעור 1, base = כמו קודם',
     ['val', ...NEWHEAD], NEWBY('val', "'value', 'base'"));
   await section('ניסוי ערך לפני לימוד: כמה מקבוצת value ראו את המחשבון, הגיעו לתוצאה והמשיכו ממנו לשיעור', ['saw the calculator first', 'got a result', 'went on to the lesson from it'], `
@@ -602,4 +602,26 @@ const V53 = (v) => `match(${v}, '^(0\\\\.(5[3-9]|[6-9][0-9])|[1-9])')`;
     FROM events WHERE event IN ('value_first_shown', 'tool_completed', 'lesson_started_from_tool') AND timestamp >= toDateTime('2026-12-10 00:00:00') AND ${T} AND ${CTRY} = 'IL'`);
   await section('ניסוי שיעור 1 קצר (0.60, A/B, E22, כבוי עד שמדליקים): חדשים מישראל לפי קבוצה. short = 3 כרטיסים ו-3 שאלות, base = 5 ו-5',
     ['short', ...NEWHEAD], NEWBY('short', "'short', 'base'"));
+  // 0.67.0: the returners' done screen test (config.returnBackTest, E36; every event carries back = 'new' | 'base').
+  // A return day = an open on a later day than the first open, after a lesson was finished on an earlier day (the app's
+  // returner()), from 20.12 (live 19.12 23:35 IL). Primary (E36): % of return days followed by another open within
+  // 7 days (only days at least 7 days old). Split by where the person first opened. Tens per group = direction only.
+  await section('ניסוי מסך הסיום לחוזרים (0.67, A/B): ימי חזרה מ-20.12 לפי קבוצה. new = מסך "עוד שיעור", כרטיס הכסף ותיבות "אצלך", base = כמו 0.66. again = חזרו שוב תוך 7 ימים (רק ימים שעברו עליהם 7 ימים)',
+    ['back', 'first open', 'people', 'return days', 'days with a finished lesson', '% finished', 'days the new done screen showed', 'days old enough for again', 'came back again within 7 days', '% again'], `
+    SELECT arm, if(ios0, 'iPhone', 'web/other'), uniq(person_id), count(), countIf(has(ld, d)), ${R.pct('countIf(has(ld, d))', 'count()')},
+      countIf(has(fd, d)), countIf(d + 7 < today()), countIf(d + 7 < today() AND arrayExists(x -> x > d AND x <= d + 7, od)),
+      ${R.pct('countIf(d + 7 < today() AND arrayExists(x -> x > d AND x <= d + 7, od))', 'countIf(d + 7 < today())')}
+    FROM (
+      SELECT person_id, toDate(toTimeZone(minIf(timestamp, ${OPEN}), 'Asia/Jerusalem')) AS d0, argMinIf(${CTRY}, timestamp, ${OPEN}) AS c,
+        argMinIf(${IOS_APP}, timestamp, ${OPEN}) AS ios0, argMaxIf(${P('back')}, timestamp, ${P('back')} IN ('new', 'base')) AS arm,
+        groupUniqArrayIf(toDate(${IL}), ${OPEN}) AS od, groupUniqArrayIf(toDate(${IL}), event = 'lesson_completed') AS ld,
+        groupUniqArrayIf(toDate(${IL}), event = 'done_focus_shown') AS fd
+      FROM events WHERE (${OPEN} OR event IN ('lesson_completed', 'done_focus_shown')) AND ${SINCE} AND ${T} GROUP BY person_id HAVING countIf(${OPEN}) > 0
+    ) ARRAY JOIN od AS d
+    WHERE c = 'IL' AND arm IN ('new', 'base') AND d > d0 AND d >= toDate('2026-12-20') AND arrayExists(x -> x < d, ld)
+    GROUP BY arm, 2 ORDER BY arm, 2`);
+  await section('ניסוי מסך הסיום לחוזרים: האירועים החדשים לפי קבוצה (מ-19.12, ישראל)', ['back', 'event', 'events', 'people'], `
+    SELECT ${P('back')}, event, count(), uniq(person_id) FROM events
+    WHERE event IN ('done_focus_shown', 'money_metric_shown', 'money_day_logged', 'money_amount_set', 'echo_shown') AND timestamp >= toDateTime('2026-12-19 21:35:00') AND ${T} AND ${ILP}
+    GROUP BY 1, 2 ORDER BY 1, 2`);
 })().catch((e) => { console.error(e.message); process.exit(1); });
