@@ -86,28 +86,49 @@ const RECORDS_TIMEOUT_MS = 120000;
 const CAPTURE_TIMEOUT_MS = 20000;
 // how long one push may stay silent before it counts as failed
 const PUSH_TIMEOUT_MS = 30000;
+// a push that got no answer (a timeout, a dropped connection) or a 429/5xx from the push service is tried again, up to
+// PUSH_TRIES times in all: by then the person is already recorded as reminded, so no later run would send it. If the
+// first try did arrive after all, the second lands on the same notification tag and replaces it on the phone.
+const PUSH_TRIES = 3;
+const PUSH_RETRY_MS = +(process.env.PUSH_RETRY_MS || 2000);
+async function push(s, body, opts) {
+  const tries = [];
+  for (let i = 0; ; i++) {
+    if (i) await new Promise((r) => setTimeout(r, PUSH_RETRY_MS * i));
+    try {
+      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, body, Object.assign({ timeout: PUSH_TIMEOUT_MS }, opts));
+      if (tries.length) console.log(`push went through on try ${i + 1} via ${host(s.endpoint)} (earlier tries: ${tries.join('; ')})`);
+      return;
+    } catch (e) {
+      const code = e && e.statusCode;
+      tries.push(`HTTP ${code || '?'}: ${String((e && e.message) || e).split('\n')[0].slice(0, 60)}`);
+      if ((!code || code === 429 || code >= 500) && i < PUSH_TRIES - 1) continue;
+      if (e && typeof e === 'object') e.tries = tries;
+      throw e;
+    }
+  }
+}
 const VAPID_PRIVATE = (process.env.VAPID_PRIVATE_KEY || '').trim();
 
 // 0.61 (Jonathan, 13.12: the reminders lead with the streak, with a fire emoji): the daily line's title. It shows only on
 // days the phone planned nothing of its own (app.js webReminderPlan writes the person's streak lines for two weeks after
 // each open), so it says nothing that may be false: no streak number, no "broken".
 const TITLE = '🔥 הרצף שלך מחכה';
-// the same lines as config.reminders.messages (0.44), one per date so two days in a row never repeat
+// 0.68 (Jonathan, 19.12: "הקופי רייטינג שם על הפנים", rewritten with GPT): lines for 18:00 that fit any day and anyone,
+// one per date so two days in a row never repeat. A moment, or a whole fact with its number (no question that only one
+// lesson answers: the tap lands on the person's next lesson), never "חזור לשיעור". The person's own
+// lines (streak, next lesson's question, payday, his ₪ a day) come from app.js webReminderPlan, which wins on its days.
 const MESSAGES = [
-  'שיעור אחד של 3 דקות, וזה כבר בכיס.',
-  'כמה מהמשכורת נשאר לך עד סוף החודש? שיעור קצר עוזר לענות.',
-  'משכורת של 2,000 ₪ זה לא הרבה. לדעת מה לעשות איתה, זה כן.',
-  'המענק נכנס פעם אחת. עדיף לדעת מה עושים איתו לפני שהוא נכנס.',
-  'שלוש דקות היום, פחות הפתעות בעו״ש בהמשך.',
-  'מינוס בבנק עולה ריבית כל יום. שווה לדעת כמה.',
-  'כרטיס אשראי זה לא כסף נוסף. שיעור קצר מסביר למה.',
-  'רוב האנשים לומדים על כסף אחרי טעות. אפשר גם לפני.',
-  'שלוש דקות ביום זה 21 דקות בשבוע. מספיק כדי להתחיל להבין כסף.',
-  'מה עושים עם 200 ₪ שנשארו בסוף החודש? יש לזה תשובה.',
-  'הידע מצטבר כמו ריבית דריבית. עוד שיעור קצר?',
-  'עוד שיעור, עוד נקודות, ואולי כלי חדש שנפתח לך.',
-  'דמי ניהול של חצי אחוז נשמעים כמו כלום. הם לא.',
-  'השיעור הבא לוקח פחות זמן מהתור בשק״ם.'
+  'טעות עם כסף בחיים יכולה לעלות ביוקר. פה היא עולה 0 ₪. ננסה?',
+  'יש תור בשק״ם? נראה אם אתה פוגע ב-3 שאלות ברצף עד הקופה.',
+  'ירדת משמירה ואין לך ראש לשיעור שלם? שאלה אחת, ותחליט אם בא לך עוד.',
+  '5,000 ₪ שישבו שנה בעו״ש קונים היום פחות ממה שקנו לפני שנה. ככה עובדת אינפלציה.',
+  'בטלגרם מבטיחים 20% בשבוע? הבטחה לרווח גבוה וקבוע היא הנורה האדומה הראשונה של עוקץ.',
+  'מינוס של 3,000 ₪ בריבית של 12% בשנה עולה כ-360 ₪. בלי שמרגישים.',
+  'קנית ב-300 ₪ באשראי? הם יורדים מהחשבון רק ביום החיוב, ועד אז העו״ש נראה עשיר ממה שהוא.',
+  'מי בחדר הכי מבין בכסף? תקריאו את השאלה הראשונה ותראו מי פוגע.',
+  'חצי אחוז דמי ניהול נשמע כמו כלום. על חיסכון של שנים הוא יכול להגיע לאלפי ₪.',
+  'היום הוצאת 0 ₪? נראה אם תסגור גם שיעור עם 0 טעויות.'
 ];
 
 function israelNow() {
@@ -268,7 +289,7 @@ async function main() {
   }));
   const send = async (s, body, onSent) => {
     try {
-      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, body, { TTL: 6 * 3600, urgency: 'normal', timeout: PUSH_TIMEOUT_MS });
+      await push(s, body, { TTL: 6 * 3600, urgency: 'normal' });
       onSent();
     } catch (e) {
       const code = e && e.statusCode;
@@ -277,7 +298,7 @@ async function main() {
         events.push({ event: 'push_unsubscribed', distinct_id: s.uid, properties: { endpoint: s.endpoint, reason: 'gone', status: code, $set: { reminders: false } } });
       } else {
         counts.failed++;
-        console.log(`push failed: HTTP ${code || '?'} via ${host(s.endpoint)}: ${String((e && e.message) || e).split('\n')[0].slice(0, 100)}`);
+        console.log(`push failed: HTTP ${code || '?'} via ${host(s.endpoint)}: ${String((e && e.message) || e).split('\n')[0].slice(0, 100)}${e && e.tries && e.tries.length > 1 ? ` (after ${e.tries.length} tries)` : ''}`);
       }
     }
   };
@@ -455,7 +476,7 @@ async function sendNow(list, kind, t) {
     const ttl = kind === 'test' ? 3600 : 12 * 3600;
     const one = async (s) => {
       try {
-        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: ttl, urgency: 'high', timeout: PUSH_TIMEOUT_MS });
+        await push(s, payload, { TTL: ttl, urgency: 'high' });
         counts.sent++;
         events.push({ event: 'reminder_sent', distinct_id: s.uid, properties: { [kind === 'test' ? 'test' : 'everyone']: true, custom_text: !!CUSTOM_MESSAGE, weekday: t.weekday, push_service: host(s.endpoint) } });
       } catch (e) {
@@ -465,7 +486,7 @@ async function sendNow(list, kind, t) {
           events.push({ event: 'push_unsubscribed', distinct_id: s.uid, properties: { endpoint: s.endpoint, reason: 'gone', status: code, $set: { reminders: false } } });
         } else {
           counts.failed++;
-          console.log(`push failed: HTTP ${code || '?'} via ${host(s.endpoint)}: ${String((e && e.message) || e).split('\n')[0].slice(0, 100)}`);
+          console.log(`push failed: HTTP ${code || '?'} via ${host(s.endpoint)}: ${String((e && e.message) || e).split('\n')[0].slice(0, 100)}${e && e.tries && e.tries.length > 1 ? ` (after ${e.tries.length} tries)` : ''}`);
         }
       }
     };

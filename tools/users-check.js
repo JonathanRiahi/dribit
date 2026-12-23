@@ -546,6 +546,24 @@ const V53 = (v) => `match(${v}, '^(0\\\\.(5[3-9]|[6-9][0-9])|[1-9])')`;
   await section('ניסוי בקשת התזכורת: בדיקה שהחלוקה עובדת (אנשים לפי rem_ask, ולפי fx אם ניסוי הצלילים חי)', ['rem_ask', 'fx', 'people'], `
     SELECT ${P('rem_ask')}, ${P('fx')}, uniq(person_id) FROM events WHERE ${P('rem_ask')} IN ('preview', 'base') AND timestamp >= toDateTime('2026-12-10 00:00:00') AND ${T}
     GROUP BY 1, 2 ORDER BY 1, 2`);
+  // 0.68.1: the reminder wording test (config.reminderCopyTest; Jonathan 19.12: "ותראה מה נותן יותר אנשים שנכנסים").
+  // Every event carries rem_copy = 'new' | 'base'. People = anyone whose events since 20.12 say reminders_on, split by
+  // their first group. Primary: % of them who opened the app from a reminder tap (push_clicked) at least once; also taps
+  // per person, days with a tap, who turned reminders off, and D1 of new people in each group. Taps without a group
+  // (older app versions) are left out. Tens of people per group is an indication only.
+  await section('ניסוי נוסח ההתראות (0.68.1, A/B): new = הנוסח החדש, base = הישן. מי שהתזכורת דלוקה אצלו, ומי נכנס מלחיצה על תזכורת',
+    ['rem_copy', 'people with reminders on', 'iPhone app', 'tapped a reminder (people)', '% tapped', 'taps', 'days with a tap', 'turned reminders off', 'reminders planned (logs)'], `
+    SELECT g, count(), countIf(ios), countIf(taps > 0), round(100 * countIf(taps > 0) / count(), 1), sum(taps), sum(tapdays), countIf(off), sum(planned) FROM (
+      SELECT person_id, argMin(${P('rem_copy')}, timestamp) AS g, max(${IOS_APP}) AS ios,
+        countIf(event = 'push_clicked') AS taps, uniqIf(toDate(${IL}), event = 'push_clicked') AS tapdays,
+        max(event IN ('push_unsubscribed', 'native_reminder_off')) AS off, countIf(event = 'reminders_planned') AS planned
+      FROM events WHERE ${P('rem_copy')} IN ('new', 'base') AND ${P('reminders_on')} = 'true' AND timestamp >= toDateTime('2026-12-20 00:00:00', 'Asia/Jerusalem') AND ${T}
+      GROUP BY person_id
+    ) GROUP BY g ORDER BY g`);
+  await section('ניסוי נוסח ההתראות: על מה לחצו (סוג, כותרת), לפי קבוצה', ['rem_copy', 'kind', 'title', 'taps', 'people'], `
+    SELECT ${P('rem_copy')}, ${P('kind')}, ${P('rem_title')}, count(), uniq(person_id) FROM events
+    WHERE event = 'push_clicked' AND ${P('rem_copy')} IN ('new', 'base') AND timestamp >= toDateTime('2026-12-20 00:00:00', 'Asia/Jerusalem') AND ${T}
+    GROUP BY 1, 2, 3 ORDER BY 1, 4 DESC LIMIT 60`);
   // 0.60: three more A/B tests (config.returnLandTest E21, valueFirstTest E16, lessonShortTest E22). Each event carries
   // ret / val / short for the tests the device is in. Tens of people per group is an indication only.
   // E21: a "return day" = a day with return_open (the first open of a later day) for someone eligible (a finished

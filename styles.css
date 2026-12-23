@@ -23,6 +23,7 @@
   --lock: #CBD5CC;
   --lock-deep: #A9B6AB;
   --flame: #F27A1A;
+  --flame-soft: #FDE7D3; --flame-deep: #B8560C; --flame-btn: #E8700F; --on-flame: #FFFFFF; --flame-glow: rgba(242, 122, 26, .30); /* 0.67 */
   --art-bg: #FFFFFF;
   --ok-ink: #157541;
   --bad-ink: #A3302A;
@@ -75,6 +76,7 @@
     --lock: #2A3A35;
     --lock-deep: #1E2B27;
     --flame: #FF9440;
+  --flame-soft: #3A2414; --flame-deep: #B8560C; --flame-btn: #FF9440; --on-flame: #2A1200; --flame-glow: rgba(255, 148, 64, .20);
     --art-bg: #E9F1EC;
     --ok-ink: #35C274;
     --bad-ink: #EE6A61;
@@ -114,6 +116,7 @@
   --lock: #2A3A35;
   --lock-deep: #1E2B27;
   --flame: #FF9440;
+  --flame-soft: #3A2414; --flame-deep: #B8560C; --flame-btn: #FF9440; --on-flame: #2A1200; --flame-glow: rgba(255, 148, 64, .20);
   --art-bg: #E9F1EC;
   --ok-ink: #35C274;
   --bad-ink: #EE6A61;
@@ -2383,3 +2386,200 @@ details.sec-fold[open] summary svg { transform: rotate(90deg); }
 .sec-fold-in { display: flex; flex-direction: column; gap: 10px; padding: 2px 0 16px; }
 @media (prefers-reduced-motion: reduce) { details.sec-fold summary svg { transition: none; } }
 .set-row:focus-visible, .me-card .rank-card:focus-visible { outline-offset: -3px; }
+
+/* ---------- 0.67: for people who came back (config.focusDone, moneyMetric, echo) ---------- */
+/* one big button at the end of a lesson, with the next lesson's name under the words */
+.btn.done-next.big { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 66px; padding-block: 10px; font-size: 21px; }
+.btn.done-next.big svg { width: 24px; height: 24px; flex: none; }
+.btn.done-next.big .dn-txt { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; min-width: 0; }
+.btn.done-next.big .dn-txt small { font-size: 13.5px; font-weight: 600; opacity: .85; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.done-foot.focus { padding-top: 26px; }
+/* the money number: what stayed in the pocket by the goal of lesson 1 */
+.money-card { display: flex; flex-direction: column; gap: 10px; border-color: var(--brand); background: var(--brand-soft); }
+.money-card .mm-head { display: flex; gap: 12px; align-items: center; }
+.money-card .rc-ic { background: var(--surface); }
+.money-card .fdg-txt b { font-family: var(--font-display); font-size: 19px; line-height: 1.3; }
+.money-card .mm-q { font-weight: 700; font-size: 15px; color: var(--ink); }
+.money-card .mm-btns .chip-btn, .money-card .mm-amounts .chip-btn { background: var(--surface); }
+.money-card .mm-amounts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.money-card .mm-amounts .chip-btn { text-align: center; padding-inline: 4px; }
+.money-card .mm-today { display: flex; gap: 6px; align-items: center; font-size: 14.5px; color: var(--brand); font-weight: 700; }
+.money-card .mm-today svg { width: 18px; height: 18px; flex: none; }
+.money-card .fine svg { width: 13px; height: 13px; vertical-align: -2px; margin-inline-end: 3px; }
+.money-card.home { padding-block: 12px; }
+.money-card.home .fdg-txt b { font-size: 17px; }
+/* "כלל ההד": an answer they already gave, back in their own shekels */
+.echo { margin-top: 12px; padding: 10px 14px; border-radius: var(--r-md); background: var(--brand-soft); border: 2px dashed var(--brand); display: flex; flex-direction: column; gap: 3px; }
+.echo .eyebrow { color: var(--brand); }
+.echo p { font-size: 15.5px; line-height: 1.55; color: var(--ink); }
+
+/* ---------- 0.68: the streak look (Jonathan 19.12, the streak mockup), from lesson 2 on ---------- */
+.btn.flame { --b: var(--flame-btn); --b-deep: var(--flame-deep); --b-ink: var(--on-flame); --b-img: none; font-size: 19px; font-weight: 700; padding-block: 16px; border-radius: 18px; box-shadow: 0 5px 0 var(--b-deep); }
+.btn.flame:active:not(:disabled) { transform: translateY(5px); }
+.fl-hero { --fc: var(--flame); display: flex; flex-direction: column; align-items: center; text-align: center; }
+.fl-hero.cold { --fc: var(--ink-3); }
+.fl-ic { position: relative; width: 112px; height: 112px; display: grid; place-items: center; color: var(--fc); }
+.fl-ic::before { content: ''; position: absolute; inset: -34%; border-radius: 50%; background: radial-gradient(circle, var(--flame-glow) 0%, transparent 66%); }
+.fl-hero.cold .fl-ic::before { display: none; }
+.fl-ic svg { position: relative; width: 100%; height: 100%; filter: drop-shadow(0 10px 18px var(--flame-glow)); transform-origin: 50% 90%; animation: fl-in .55s cubic-bezier(.2, 1.6, .4, 1), fl-sway 2.6s ease-in-out .6s infinite; }
+.fl-hero.cold .fl-ic svg { animation: none; filter: none; opacity: .6; }
+.fl-num { font-family: var(--font-display); font-weight: 700; font-size: 88px; line-height: .95; color: var(--fc); font-variant-numeric: tabular-nums; margin-top: 4px; }
+.fl-lbl { font-family: var(--font-display); font-weight: 600; font-size: 24px; color: var(--fc); margin-top: 2px; }
+@keyframes fl-in { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes fl-sway { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(1.04, 1.07) rotate(-2deg); } }
+@media (prefers-reduced-motion: reduce) { .fl-ic svg { animation: none; } }
+.fl-best { text-align: center; color: var(--ink-3); font-size: 15px; font-weight: 600; margin-top: -6px; }
+
+.wk-card { gap: 0; padding: 16px 14px 14px; border-radius: var(--r-lg); }
+.wk-card > p { margin-top: 14px; font-size: 15.5px; color: var(--ink-2); text-align: center; line-height: 1.45; }
+.wk-dots { display: flex; justify-content: space-between; list-style: none; margin: 0; padding: 0; }
+.wk-dots li { display: flex; flex-direction: column; align-items: center; gap: 7px; width: 40px; }
+.wk-dots li > b { font-size: 14px; font-weight: 700; color: var(--ink-3); }
+.wk-dots li.today > b { color: var(--flame); }
+.wk-dot { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); border: 2px solid var(--line); color: var(--on-flame); }
+.wk-dot svg { width: 20px; height: 20px; }
+.wk-dot.on { background: var(--flame-btn); border-color: var(--flame-btn); }
+.wk-dot.off { background: var(--q-blue-soft); border-color: var(--q-blue); color: var(--q-blue-ink); }
+.wk-dots li.today .wk-dot { border-color: var(--flame-deep); box-shadow: 0 0 0 4px var(--flame-soft); }
+.wk-dots li.today .wk-dot:not(.on):not(.off) { border-color: var(--flame); background: var(--surface); }
+
+.off-card { display: flex; flex-direction: row; align-items: center; gap: 12px; padding: 14px 16px; border-radius: var(--r-lg); }
+.oc-ic { flex: none; width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: var(--q-blue-soft); color: var(--q-blue-ink); }
+.oc-ic svg { width: 26px; height: 26px; }
+.off-card b { display: block; font-family: var(--font-display); font-weight: 600; font-size: 17px; line-height: 1.3; }
+.off-card p { margin-top: 2px; font-size: 14.5px; color: var(--ink-2); line-height: 1.4; }
+
+/* the streak sheet: the mockup, top to bottom */
+.sheet.streak-sheet { gap: 16px; }
+.sheet.streak-sheet .fl-hero { margin-top: 8px; }
+.sheet.streak-sheet .sec-folds { border-top: 0; }
+.sheet.streak-sheet .btn.flame { margin-top: 4px; }
+
+/* the profile: the streak card on top, three numbers under the level */
+.streak-card { display: flex; flex-direction: column; gap: 14px; width: 100%; padding: 16px 14px 14px; border-radius: var(--r-lg); color: inherit; font: inherit; text-align: center; cursor: pointer; margin-bottom: 14px; }
+.streak-card:active { background: var(--example-bg); }
+.fl-hero.mini { flex-direction: row; justify-content: center; gap: 10px; }
+.fl-hero.mini .fl-ic { width: 54px; height: 54px; }
+.fl-hero.mini .fl-ic::before { inset: -40%; }
+.fl-hero.mini .fl-num { font-size: 54px; margin-top: 0; }
+.fl-hero.mini .fl-lbl { font-size: 21px; align-self: flex-end; margin-bottom: 9px; }
+.stat-strip.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* the done screen from lesson 2 on */
+.done-hero.fire { gap: 10px; width: 100%; }
+.done-hero.fire .wk-card { width: 100%; margin-top: 6px; }
+.done-hero.fire h1 { color: var(--ink); font-size: 26px; margin-top: 6px; }
+.done-wrap.glow .tile { border-radius: 20px; padding: 10px 4px 12px; }
+.done-wrap.glow .tile .t-label { background: none; color: var(--ink-3); padding: 0; font-size: 13px; letter-spacing: 0; }
+.done-wrap.glow .tile .t-val { font-size: 28px; font-weight: 700; padding: 2px 4px 0; }
+.done-wrap.glow .tile.xp .t-val { color: var(--gold-ink); }
+.done-wrap.glow .tile.acc .t-val { color: var(--ok-ink); }
+.done-wrap.glow .tile.time .t-val { color: var(--brand); }
+.done-wrap.glow .card.done-level { border-radius: var(--r-lg); }
+
+/* the level-up sheet and the points sheet: the big number in gold */
+.level-up.glow .lvl-coin { margin-bottom: 2px; }
+.lvl-num { font-family: var(--font-display); font-weight: 700; font-size: 80px; line-height: .95; color: var(--gold-ink); font-variant-numeric: tabular-nums; }
+.level-up.glow h3 { font-size: 24px; color: var(--gold-ink); margin-top: -2px; }
+.pt-hero { display: flex; flex-direction: column; align-items: center; text-align: center; margin-top: 4px; }
+.pt-ic { position: relative; width: 64px; height: 64px; display: grid; place-items: center; color: var(--gold); }
+.pt-ic::before { content: ''; position: absolute; inset: -45%; border-radius: 50%; background: radial-gradient(circle, rgba(242, 182, 48, .32) 0%, transparent 66%); }
+.pt-ic svg { position: relative; width: 100%; height: 100%; filter: drop-shadow(0 8px 14px rgba(183, 130, 15, .3)); }
+.pt-hero b { font-family: var(--font-display); font-weight: 700; font-size: 64px; line-height: 1; color: var(--gold-ink); font-variant-numeric: tabular-nums; margin-top: 6px; }
+.pt-hero > span:last-child { font-family: var(--font-display); font-weight: 600; font-size: 20px; color: var(--gold-ink); }
+.done-hero.fire .fl-hero.big .fl-ic { width: 100px; height: 100px; }
+.done-hero.fire .fl-hero.big .fl-num { font-size: 80px; }
+.done-hero.fire.short { gap: 4px; }
+.done-hero.fire.short h1 { margin-top: 2px; }
+/* the level-up star, flat with a glow like the flame (Jonathan 19.12: the round 3D coin did not match the app) */
+.level-up.glow .lvl-coin { position: relative; width: 96px; height: 96px; background: none; box-shadow: none; color: var(--gold); animation: fl-in .55s cubic-bezier(.2, 1.6, .4, 1); }
+.level-up.glow .lvl-coin::before { content: ''; position: absolute; inset: -40%; border-radius: 50%; background: radial-gradient(circle, rgba(242, 182, 48, .34) 0%, transparent 66%); }
+.level-up.glow .lvl-coin svg { position: relative; width: 100%; height: 100%; filter: drop-shadow(0 8px 14px rgba(183, 130, 15, .3)); }
+/* 0.68: the profile's "הפרס הבא" card (instead of "השלב שלך") and the sheet of all the rewards */
+.me-card .rank-card.reward-card { flex-direction: column; align-items: stretch; gap: 10px; width: 100%; text-align: start; cursor: pointer; }
+.reward-card .eyebrow { color: var(--gold-ink); }
+.gift-chips { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.gift-chips li { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px 6px 8px; border-radius: 999px; background: var(--surface-2); font-weight: 700; font-size: 15px; line-height: 1.2; }
+.reward-card .gift-chips li { font-family: var(--font-display); font-weight: 600; font-size: 17px; padding-block: 8px; background: var(--gold-soft); }
+.gc-ic { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); color: var(--brand); flex: none; }
+.gc-ic svg { width: 16px; height: 16px; }
+.gc-ic.off { color: var(--q-blue-ink); }
+.gc-ic.sk { background: none; }
+.reward-card .bar { height: 12px; }
+.rw-left { font-size: 15px; color: var(--ink-2); }
+.rw-left b { font-family: var(--font-display); font-weight: 700; font-size: 20px; color: var(--gold-ink); }
+.rw-done { font-family: var(--font-display); font-size: 19px; }
+.rw-foot { display: flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 700; color: var(--ink-3); }
+.rw-foot svg { width: 15px; height: 15px; }
+.reward-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.reward-list > li { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 2px solid var(--line); border-radius: var(--r-md); }
+.reward-list > li > div { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.reward-list > li > div > b { font-family: var(--font-display); font-weight: 600; font-size: 16.5px; }
+.rl-n { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--ink-3); font-family: var(--font-display); font-weight: 700; }
+.rl-n svg { width: 18px; height: 18px; }
+.reward-list > li.got { opacity: .62; }
+.reward-list > li.got .rl-n { background: var(--gold); color: #5A3D00; }
+.reward-list > li.next { border-color: var(--gold); background: var(--gold-soft); }
+.reward-list > li.next .rl-n { background: var(--gold); color: #5A3D00; }
+
+/* ---------- 0.70: lessons with almost no reading (flow2) ---------- */
+.player-foot.soft { background: var(--gold-soft); border-color: transparent; }
+.player-foot.soft .verdict { color: var(--gold-ink); }
+.player-foot.soft .verdict .badge svg { width: 22px; height: 22px; }
+.player.just .player-foot.soft { animation: foot-up .28s cubic-bezier(.2, .9, .3, 1) backwards; }
+.opt.soft, .player[class*="qt"] .opt.soft { border-color: var(--gold); background: var(--gold-soft); box-shadow: 0 3px 0 var(--gold); }
+.opt.soft .key { border-color: var(--gold-deep); color: var(--gold-ink); }
+.slot.soft { border-color: var(--gold); background: var(--gold-soft); box-shadow: 0 3px 0 var(--gold); }
+.slot.soft .num-badge { background: var(--gold-deep); }
+.slot-note { margin-inline-start: auto; padding-inline-start: 8px; font-family: var(--font-display); font-weight: 600; font-size: 14px; white-space: nowrap; }
+.ans-list .slot-note { font-size: 13px; opacity: .85; }
+.more-btn {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 6px 12px;
+  border: 0; border-radius: 999px; background: var(--surface-2); color: var(--ink-2);
+  font-family: var(--font-display); font-weight: 600; font-size: 15px; cursor: pointer;
+}
+.more-btn svg { width: 16px; height: 16px; }
+.more-btn.in-foot { background: rgba(255, 255, 255, .55); color: inherit; align-self: center; }
+.mini-more { border-top: 2px dashed var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 8px; animation: up .2s ease; }
+.explain-card .mini-more p { font-size: 16px; line-height: 1.65; color: var(--ink-2); }
+.explain-card .mini-more .lead-line { font-size: 17px; color: var(--ink); }
+.options.duel { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.opt.duel-opt { flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 16px 10px; min-height: 130px; justify-content: center; }
+.opt.duel-opt b { font-family: var(--font-display); font-weight: 600; font-size: 21px; }
+.opt.duel-opt span { font-size: 15px; line-height: 1.4; color: var(--ink-2); }
+.opt.duel-opt.right span, .opt.duel-opt.soft span, .opt.duel-opt.wrong span { color: inherit; }
+.grow { display: flex; flex-direction: column; gap: 8px; }
+.grow-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 14px; font-weight: 600; color: var(--ink-2); }
+.grow-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-inline-end: 6px; vertical-align: -1px; }
+.grow-legend .b, .grow-bars i { background: var(--u, var(--brand)); }
+.grow-legend .g, .grow-bars span { background: var(--gold); }
+.grow.debt .grow-legend .g, .grow.debt .grow-bars span { background: var(--bad); }
+.grow.loss .grow-legend .g, .grow.loss .grow-bars span { background: var(--lock); }
+.grow-bars { display: flex; align-items: flex-end; gap: 3px; height: 190px; padding: 10px; border-radius: var(--r-md); background: var(--example-bg); }
+.grow-bars span { flex: 1; max-width: 34px; min-width: 0; border-radius: 6px 6px 2px 2px; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; transform-origin: bottom; }
+.grow-bars span.new { animation: grow-rise .32s cubic-bezier(.2, .9, .3, 1.2) backwards; }
+.grow-bars i { display: block; }
+@keyframes grow-rise { from { transform: scaleY(.1); opacity: .3; } to { transform: none; opacity: 1; } }
+.grow-stat { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.grow-when { font-family: var(--font-display); font-weight: 600; font-size: 17px; color: var(--ink-2); }
+.grow-val { font-family: var(--font-display); font-weight: 700; font-size: 36px; line-height: 1.1; color: var(--u, var(--brand)); font-variant-numeric: tabular-nums; }
+.explain-card .grow p { font-size: 15px; line-height: 1.45; }
+.explain-card .grow .grow-diff { color: var(--gold-ink); font-weight: 600; }
+.grow.debt .grow-diff { color: var(--bad-ink); }
+.explain-card .grow .grow-hint { min-height: 22px; font-weight: 700; color: var(--ink); }
+.explain-card .grow .fine { font-size: 13px; color: var(--ink-3); }
+@media (prefers-reduced-motion: reduce) { .grow-bars span.new, .mini-more { animation: none; } }
+
+/* ---------- 0.70: the opening of the next lesson after "עוד שיעור" (new flow) ---------- */
+.lesson-open .player-top { justify-content: flex-start; }
+.open-stage { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding-block: 8px 40px; }
+.open-stage > * { animation: rise .42s cubic-bezier(.2, .85, .25, 1) backwards; }
+.open-stage > :nth-child(2) { animation-delay: 70ms; }
+.open-stage > :nth-child(3) { animation-delay: 130ms; }
+.open-stage > :nth-child(4) { animation-delay: 190ms; }
+.open-stage .pic { width: 132px; height: 132px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--u, var(--brand)) 13%, var(--surface)); animation: pop .5s cubic-bezier(.2, 1.5, .4, 1) backwards; }
+.open-stage .pic img { width: 76px; height: 76px; display: block; }
+.open-stage .eyebrow { color: var(--u, var(--brand)); }
+.open-stage h2 { font-size: 27px; line-height: 1.22; max-width: 15em; text-wrap: balance; }
+.open-stage .chips { justify-content: center; }
+@media (prefers-reduced-motion: reduce) { .open-stage > * { animation: none; } }
