@@ -1009,7 +1009,13 @@
         if (!l.mission) l.mission = { title: l.action, why: '', minutes: 10, steps: [], done: '' };
         l.f2on = f2Lesson(l);
         l.screens.forEach(function (sc) { sc.f2on = l.f2on; });
-        l.questions.forEach(function (q) { q.lessonId = l.id; q.f2on = l.f2on; QUESTIONS[q.id] = q; });
+        l.questions.forEach(function (q) {
+          q.lessonId = l.id; q.f2on = l.f2on; QUESTIONS[q.id] = q;
+          // 0.71: the short answers and replies of the new flow (same order, so correctIndex and option_index keep their meaning)
+          if (q.f2on && isRec(q.mini) && Array.isArray(q.options)) ['options', 'feedback'].forEach(function (k) {
+            if (Array.isArray(q.mini[k]) && q.mini[k].length === q.options.length) q[k] = q.mini[k];
+          });
+        });
         BY_ID[l.id] = l;
       });
       var vis = u.lessons.filter(visible);
@@ -3954,7 +3960,7 @@
   // 0.70: a card in the new flow. Its short text ("mini": a bold line, up to about 20 words more, the numbers box); the
   // full text of the old card opens under "עוד הסבר". A card without "mini" shows as it always did.
   function miniOf(s) { return s.f2on && isRec(s.mini) ? s.mini : null; }
-  // a question's short wording in the new flow ("mini": scenario and / or prompt); the options and the feedback stay
+  // a question's short wording in the new flow ("mini": scenario and / or prompt; its options and feedback are put in by indexContent)
   function qStem(q) {
     var m = q.f2on && isRec(q.mini) ? q.mini : null;
     return { scenario: m && typeof m.scenario === 'string' ? m.scenario : q.scenario, prompt: m && typeof m.prompt === 'string' && m.prompt ? m.prompt : q.prompt };
@@ -4309,7 +4315,12 @@
       save();
       return;
     }
-    if (pre) session.preMiss = 0;
+    if (pre) {
+      session.preMiss = 0;
+      // 0.71: "keep": the card carries something the rest of the lesson needs, so a right guess does not skip it
+      var kc = st.q.keep && teachCard(st.q);
+      if (kc && !cardInSteps(kc)) session.steps.splice(session.idx + 1, 0, screenStep2(session.lesson, kc));
+    }
     S.answered++;
     fxNoteFirst();
     if (SESS) { SESS.answers++; if (!right) SESS.wrong++; }
