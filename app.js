@@ -254,7 +254,10 @@
       // They open the feedback invitation (config.feedbackInvite) and mark a "recurring user" (recQ = the day it was met).
       mDays: [], recQ: null,
       fbInv: null,       // 0.54 the feedback invitation: { n: times shown, last: the day, yes: agreed (WhatsApp or the form) }
-      exitAsk: null      // 0.54 'why did you stop the lesson?' after the quit button: { n: times shown, last: the day }
+      exitAsk: null,     // 0.54 'why did you stop the lesson?' after the quit button: { n: times shown, last: the day }
+      // 0.69.2 iPhone app: the days Apple's rating question was asked for (config.reviewAsk), the last 10; null = not kept
+      // yet (rateLog works it out). It belongs to this phone: never in transfer codes.
+      revAsks: null
     };
   }
   // what a transfer code carries to another browser or phone. Never the reminder (it belongs to this browser),
@@ -347,6 +350,7 @@
     s.lessonStartedOnce = s.lessonStartedOnce === true;
     if (!isDayKey(s.firstDay)) s.firstDay = dayKey();
     s.firstAt = typeof s.firstAt === 'number' && isFinite(s.firstAt) && s.firstAt > 1.7e12 && s.firstAt <= Date.now() + 864e5 ? s.firstAt : null;
+    s.revAsks = Array.isArray(s.revAsks) ? s.revAsks.filter(isDayKey).slice(-10) : null; // 0.69.2
     if (s.lastDay != null && !isDayKey(s.lastDay)) { s.lastDay = null; s.streak = 0; }
     s.lostStreak = isRec(s.lostStreak) && isDayKey(s.lostStreak.lastDay) && num0(s.lostStreak.value) > 0
       ? { value: num0(s.lostStreak.value), lastDay: s.lostStreak.lastDay } : null;
@@ -4326,11 +4330,6 @@
       // 0.50: this lesson used the last bar, so the next new lesson is blocked until a bar comes back
       if (s.energy && !s.energy.free && s.energy.left === 0) track('energy_depleted', { lesson_id: l.id, lessons_today: props.lessons_today, lessons_done: doneCount(),
         next_in_min: Math.ceil(enNextMs() / 60000), has_next_lesson: !!currentLesson() });
-      if (IS_NATIVE && s.firstTime && (doneCount() === 3 || doneCount() === 12)) {
-        // the App Store's own "rate this app" question, at a good moment (iOS decides whether to show it, at most 3 a year)
-        track('review_asked', { lessons_done: doneCount() });
-        setTimeout(function () { if (view === 'done') nativeCall('review.request').catch(function () { /* ignore */ }); }, 2600);
-      }
     } else if (s.mode === 'repair') {
       props.passed = s.passed;
       track('repair_completed', props);
@@ -4352,7 +4351,60 @@
     // screen follows it (paEnd)
     if (paDue(s)) { paStart(s); setView('done'); return; }
     doneReveal(s, lost, true);
+    rateAsk(s);
   }
+
+  // ---------- The App Store's own "rate this app" question (iPhone app only, config.reviewAsk) ----------
+  // Apple allows only its own window for this (guideline 5.6.1: "we will disallow custom review prompts"). iOS decides
+  // whether it really shows: at most 3 times in 365 days, never to someone who already rated this version or turned
+  // these questions off, and it never tells the app. So review_asked counts requests, not windows seen.
+  // Since 0.27: after lessons 3 and 12. 0.69.2 (Jonathan, 22.12: "עוד פופ-אפ של לדרג אותנו באפסטור, למי שכבר בתוך
+  // האפליקציה"): also when someone who came back on another day finishes a lesson or a practice.
+  var RV = CFG.reviewAsk || {};
+  function rateOn() { return !!(RV.enabled && IS_NATIVE && NATIVE.platform === 'ios'); }
+  function rateLog() {
+    if (S.revAsks) return S.revAsks;
+    // before 0.69.2 the asks were not written down: work them out from the day the 3rd and the 12th lesson were finished
+    // (a lesson with no day is from before 0.53, or from a skip test: counted first)
+    var ids = LESSONS.filter(function (l) { return isDone(l.id); }).map(function (l) { return l.id; });
+    var days = ids.map(function (id) { return S.lessons[id].day; }).filter(isDayKey).sort(), undated = ids.length - days.length;
+    return [3, 12].filter(function (n) { return ids.length >= n; }).map(function (n) { return days[n - 1 - undated] || S.firstDay; });
+  }
+  function rateRoom() {
+    var today = dayKey(), log = rateLog(), last = log[log.length - 1];
+    return log.filter(function (d) { return daysBetween(d, today) < 365; }).length < (RV.maxPerYear || 3) &&
+      !(last && daysBetween(last, today) < (RV.gapDays || 7));
+  }
+  function rateWhy(s) {
+    if (!rateOn() || (s.mode !== 'lesson' && s.mode !== 'practice')) return null;
+    var n = doneCount(), milestone = s.mode === 'lesson' && s.firstTime && (n === 3 || n === 12);
+    // on the lesson that is just being finished the log must not count this very ask
+    if (milestone && !S.revAsks) { S.revAsks = n === 12 ? rateLog().slice(0, 1) : []; save(); }
+    if (!rateRoom()) return null;
+    if (milestone) return 'lesson_' + n;
+    if (!RV.onReturn || S.firstDay === dayKey() || n < (RV.minLessons || 2)) return null;
+    // the feedback invitation (0.54) goes first: never two requests on the same day
+    if (fbInviteDue() || (S.fbInv && S.fbInv.last === dayKey())) return null;
+    return 'return';
+  }
+  function rateAsked(why) {
+    S.revAsks = rateLog().concat(dayKey()).slice(-10); save();
+    track('review_asked', { lessons_done: doneCount(), why: why, n: S.revAsks.length, day_n: daysBetween(S.firstDay, dayKey()) });
+  }
+  function rateAsk(s) {
+    var why = rateWhy(s);
+    if (!why) return;
+    setTimeout(function tick() {
+      if (view !== 'done' || session !== s) return; // moved on: the next finished lesson is another chance
+      // not over another sheet (a new level) and not under a finger
+      if (sheetOpen || document.visibilityState === 'hidden' || Date.now() - lastTouchAt < 2000) { setTimeout(tick, 600); return; }
+      rateAsked(why);
+      nativeCall('review.request').catch(function () { /* ignore */ });
+    }, 2600);
+  }
+  // Apple's own link for people who choose to rate by themselves (the row in the profile): the review page in the App Store
+  function rateUrl() { return 'https://apps.apple.com/app/id' + RV.appStoreId + '?action=write-review'; }
+  function rateRow() { return !!(rateOn() && RV.profileRow && /^\d+$/.test(RV.appStoreId || '')); }
   // the points screen with its sounds and confetti. enter = coming from the lesson (false = from the personal step,
   // which already sits in the 'done' view)
   function doneReveal(s, lost, enter) {
@@ -5643,7 +5695,8 @@
       '<div class="set-list">' +
         (PILOT ? setRow('data-act="feedback" data-ctx="profile"', 'גרסת ניסיון: ספרו לנו מה לשפר', '', 'pilot-row') : '') +
         (CT.enabled ? setRow('data-act="contact" data-from="profile_card"', 'צור קשר', 'וואטסאפ, הודעה או מייל') : '') +
-        (PILOT ? '' : setRow('data-act="feedback" data-ctx="profile"', CT.enabled ? 'לדרג את ' + esc(CFG.appName) : 'לכתוב משוב', '')) +
+        (rateRow() ? setRow('data-act="rate-app"', 'לדרג את ' + esc(CFG.appName) + ' באפ סטור', '') // 0.69.2: a rating belongs in the store; writing to us = "צור קשר"
+          : PILOT ? '' : setRow('data-act="feedback" data-ctx="profile"', CT.enabled ? 'לדרג את ' + esc(CFG.appName) : 'לכתוב משוב', '')) +
         (CFG.about ? setRow('data-act="about" data-from="profile"', esc(CFG.about.title), '') : '') +
         setRow('data-act="legal"', 'חשוב לדעת', 'לא ייעוץ השקעות') +
         setSwitch('share-l', 'שיתוף נתוני שימוש אנונימיים', S.share, 'share') +
@@ -9207,6 +9260,10 @@
       case 'reminder-later':
         S.reminderNo = { count: ((S.reminderNo && S.reminderNo.count) || 0) + 1, day: dayKey() };
         save(); track('push_declined', { count: S.reminderNo.count }); askResult('not_now', 'card'); render();
+        break;
+      case 'rate-app':
+        track('review_link_opened', { from: 'profile', lessons_done: doneCount() }); flush();
+        nativeCall('open', { url: rateUrl() }).catch(function () { /* ignore */ });
         break;
       case 'native-settings': nativeCall('settings.open').catch(function () { /* ignore */ }); break;
       case 'reminder-toggle':
