@@ -1865,6 +1865,9 @@ img { -webkit-user-drag: none; }
 .field input.code { text-transform: uppercase; letter-spacing: .2em; text-align: center; font-size: 22px; }
 .code-big { text-align: center; font-size: 34px; font-weight: 800; letter-spacing: .22em; color: var(--brand); background: var(--brand-soft); border-radius: var(--r-md); padding: 10px; }
 .btn.busy { opacity: .7; }
+.soc-steps { margin: 0; padding: 0; list-style: none; counter-reset: st; display: flex; flex-direction: column; gap: 10px; font-size: 16px; line-height: 1.4; }
+.soc-steps li { counter-increment: st; display: flow-root; position: relative; padding-inline-start: 38px; min-height: 28px; padding-top: 2px; }
+.soc-steps li::before { content: counter(st); position: absolute; inset-inline-start: 0; top: 0; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--brand-soft); color: var(--brand); font-weight: 800; }
 .soc-gift .ask-ic img { width: 40px; height: 40px; }
 .gift-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .gift-list li { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: var(--r-md); background: var(--surface-2); font-weight: 700; }
