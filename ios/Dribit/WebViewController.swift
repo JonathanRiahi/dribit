@@ -93,6 +93,7 @@ final class WebViewController: UIViewController {
         ])
 
         Reminders.shared.onOpen = { [weak self] in self?.emit("notification_open") }
+        PhonePlaces.shared.onOpen = { [weak self] in self?.placeOpened() }
 
         network.pathUpdateHandler = { [weak self] path in
             let nowOnline = path.status == .satisfied
@@ -115,6 +116,14 @@ final class WebViewController: UIViewController {
         guard isViewLoaded else { return } // viewDidLoad loads it
         if presentedViewController != nil { dismiss(animated: false) }
         load()
+    }
+
+    /// The widget or the icon's menu was tapped. A page that is on screen is told now; one that is still loading asks by
+    /// itself what opened the app (launch.info).
+    private func placeOpened() {
+        guard isViewLoaded else { return }
+        if presentedViewController != nil { dismiss(animated: false) }
+        emit("place_open")
     }
 
     deinit {
@@ -412,7 +421,13 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
             Reminders.shared.pending { replyHandler(["items": $0], nil) }
         case "launch.info":
             let opened: Any = Reminders.shared.takeOpened() ?? NSNull()
-            replyHandler(["notification": opened], nil)
+            let place: Any = PhonePlaces.shared.takeOpened() ?? NSNull()
+            replyHandler(["notification": opened, "place": place], nil)
+        case "widget.set": // 1.0.2: what the streak widget shows for the next two weeks
+            PhonePlaces.shared.setWidget(text("data")) { replyHandler($0, nil) }
+        case "shortcuts.set": // 1.0.2: the menu of a long press on the app's icon
+            PhonePlaces.shared.setShortcuts((args["items"] as? [[String: Any]]) ?? [])
+            replyHandler(true, nil)
         case "ads.attribution": // 1.0.1: did the install come from an Apple Ads ad (see Attribution.swift)
             Attribution.fetch { replyHandler($0, nil) }
         case "haptic":

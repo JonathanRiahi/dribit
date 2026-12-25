@@ -32,6 +32,8 @@
 	<string>$(APP_START_URL)</string>
 	<key>DribitHost</key>
 	<string>$(APP_HOST)</string>
+	<key>DribitKeychainGroup</key>
+	<string>$(APP_KEYCHAIN_GROUP)</string>
 	<key>DribitPathPrefix</key>
 	<string>$(APP_PATH_PREFIX)</string>
 	<key>WKAppBoundDomains</key>
