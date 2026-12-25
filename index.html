@@ -26,6 +26,13 @@
       return;
     }
     if (!/(^|\.)dribit\.app$/.test(host)) return;
+    // 0.71.5 (Jonathan, 25.12: a tap on a group link showed "מתחילים כאן", as if he had never been in the app he already
+    // has): an invitation opened in an iPhone's browser that holds no progress goes to its own page (landing/g/, landing/i/),
+    // with the way to the App Store app. here=1 = the person chose there to go on in the browser. Also the links sent before 0.71.5.
+    var inv = /[?&]g=[A-Za-z0-9]{4,8}(&|$)/.test(location.search) ? 'g/' : /[?&]ref=share(&|$)/.test(location.search) ? 'i/' : '';
+    if (inv && !installed && !hash && /iPhone|iPod/.test(navigator.userAgent) && !/[?&](here|web|team)=/.test(location.search) && !localStorage.getItem(KEY)) {
+      go('https://dribit.app/' + inv + location.search); return;
+    }
     var asked = sessionStorage.getItem(ASKED), m = /^#move=([A-Za-z0-9_-]*)$/.exec(hash);
     if (m) {
       try { history.replaceState(history.state, '', location.href.split('#')[0]); } catch (e) { /* ignore */ }
