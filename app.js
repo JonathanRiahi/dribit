@@ -7293,12 +7293,15 @@
   // ---------- Invite friends (config.invite) ----------
   var INVITE = CFG.invite || { enabled: false };
   if (INVITE.afterLessons == null) INVITE.afterLessons = 2;
+  // 0.71.5: the link leads to an invitation page of its own (landing/i/, landing/g/): its picture and title are what
+  // WhatsApp shows with the message. On an iPhone it opens the installed app (from 1.0.2), or shows the way to it;
+  // everyone else goes on to the web app at once.
   function inviteUrl(group) {
-    var base = String(INVITE.url || '').trim() || (location.origin + location.pathname);
+    var base = String(INVITE.url || '').trim() || (location.origin + location.pathname + 'landing/');
     // 0.31: with the friends server, the link carries my code (r=), so a friend who finishes a lesson counts for me,
     // and a group's code (g=)
-    var r = socOn() && S.social.ref ? '&r=' + S.social.ref : '';
-    return base + (base.indexOf('?') >= 0 ? '&' : '?') + 'ref=share' + r + (group ? '&g=' + group : '');
+    var q = (group ? ['g=' + group] : []).concat(socOn() && S.social.ref ? ['r=' + S.social.ref] : []);
+    return base + (group ? 'g/' : 'i/') + (q.length ? '?' + q.join('&') : '');
   }
   // the day off for sharing the link: once every inviteEveryDays days, and only while fewer than maxHeld are held
   function inviteOffState() {
@@ -7360,78 +7363,32 @@
     return '<p class="fine invite-note">' + (DO.friendGift ? 'חבר חדש שמתחיל מהקישור מקבל ' + DO.friendGift + ' ימי חופש לרצף אחרי השיעור הראשון.' : '') +
       (io.ready ? ' ולך: יום חופש לרצף על השיתוף.' : io.full ? '' : ' יום החופש הבא שלך על שיתוף: ' + (io.wait === 1 ? 'מחר.' : 'בעוד ' + io.wait + ' ימים.')) + '</p>';
   }
-  // the message, without the link (the link is added by the share sheet, or after the text in WhatsApp).
-  // 0.66 (Jonathan 19.12: "הוא מנסח את זה ממש כמו רובוטי"): short, like a friend writes on WhatsApp, with GPT's review:
-  // curiosity + a friendly contest, no list of topics, no gendered "בוא/בואי", no other brand's name. The first line
-  // still says what the app is, because the iPhone share has no picture.
+  // the message, without the link (the link goes on its own line under it).
+  // 0.71.5 (Jonathan 25.12: "זה לא מצחיק, זה קרינג'י רצח" on "נראה אותך עוקף אותי 😂", and "2 ימי חופש לרצף ... לא כל כך
+  // ברור"): a question the friend wants answered, one plain line on what the app is, no jokes about streaks and no gift
+  // that means nothing before the first lesson. Short, no gendered "בוא/בואי", no other brand's name (0.66).
   function inviteText(from, lesson, group) {
-    var st = currentStreak(), done = doneCount(), name = CFG.appName;
-    var lines = [], what = 'אפליקציה שמלמדת על כסף כמו משחק, כמה דקות ביום';
-    var gift = DO.enabled && DO.friendGift ? 'דרך הקישור שלי מקבלים ' + DO.friendGift + ' ימי חופש לרצף \uD83C\uDF81' : '';
+    var name = CFG.appName, free = 'בחינם, בלי הרשמה:';
     if (from === 'group' && group) {
       var gr = socBoards[group] || S.social.groups.filter(function (x) { return x.code === group; })[0] || { name: group };
-      lines.push('מצטרפים לקבוצה "' + gr.name + '" ב' + name + '? \uD83C\uDFC6');
-      lines.push('נראה מי צובר הכי הרבה נקודות השבוע. ' + what + '.');
-      lines.push('קוד הקבוצה: ' + group);
-      lines.push('האפליקציה כבר אצלך? נכנסים ל"חברים" ומדביקים שם את הקוד.'); // 0.71.2: a link cannot open the iPhone app by itself
-      if (gift) lines.push(gift);
-      return lines.join('\n');
+      return 'יש לנו קבוצה ב' + name + ': ' + gr.name + ' \uD83C\uDFC6\n' +
+        'לומדים על כסף כמה דקות ביום, ורואים מי במקום הראשון. כל שבוע מתחילים מאפס.\n' +
+        'קוד הקבוצה: ' + group; // socCodeIn reads the code out of this line when the whole message is pasted
     }
     if (from === 'challenge' && lesson && session && session.firstTry > 0) {
-      var all = session.firstTryRight === session.firstTry;
-      // the title goes in brackets: many titles carry quote marks of their own (עו"ש)
-      lines.push('יצא לי ' + session.firstTryRight + ' מתוך ' + session.firstTry + ' בשיעור ב' + name + (all ? ' \uD83D\uDE0E' : ' \uD83D\uDC40') + ' (' + lesson.title + ')');
-      lines.push(all ? 'מי משחזר? ' + what + '.' : 'יש מצב ל-' + session.firstTry + ' מתוך ' + session.firstTry + '? ' + what + '.');
-      if (gift) lines.push(gift);
-      return lines.join('\n');
+      // the title stands after a colon: many titles carry quote marks of their own (עו"ש)
+      return session.firstTryRight + ' מתוך ' + session.firstTry + ' יצא לי בשיעור ב' + name + ': ' + lesson.title + '\n' +
+        (session.firstTryRight === session.firstTry ? 'כמה ייצא לך?' : 'אפשר יותר מזה?') + ' לוקח כמה דקות. ' + free;
     }
-    if (from === 'done' && lesson) {
-      lines.push('סיימתי עכשיו שיעור ב' + name + ' \u2705 (' + lesson.title + ')');
-      lines.push(what + '.');
-    } else {
-      lines.push('מצאתי ' + what + ' \uD83C\uDFAE');
-    }
-    lines.push(st > 1 ? 'אני כבר ' + st + ' ימים ברצף \uD83D\uDD25 נראה מי נשבר קודם \uD83D\uDE02'
-      : done > 1 ? 'עשיתי כבר ' + done + ' שיעורים, נראה אותך עוקף אותי \uD83D\uDE02' : 'שווה לנסות \uD83D\uDC40');
-    if (gift) lines.push(gift);
-    return lines.join('\n');
+    if (from === 'done' && lesson) return 'סיימתי עכשיו שיעור ב' + name + ': ' + lesson.title + '\nשיעורים של כמה דקות על כסף, בלי לחפור. ' + free;
+    // before and during the service the money at the discharge is the question; after it, the salary
+    return (!S.status || S.status === 'sadir' || S.status === 'pre'
+      ? 'ידעת כמה כסף מחכה לך בשחרור? \uD83D\uDCB0\n' + name + ' מראה לך את הסכום, ומלמדת מה לעשות איתו. שיעורים של כמה דקות, בלי לחפור.\n'
+      : 'כמה מהמשכורת שלך נשאר בסוף החודש? \uD83D\uDCB0\n' + name + ' מלמדת לנהל את הכסף בשיעורים של כמה דקות, בלי לחפור.\n') + free;
   }
   function roundBox(x, l, t, w, h, r) {
     x.beginPath(); x.moveTo(l + r, t); x.arcTo(l + w, t, l + w, t + h, r); x.arcTo(l + w, t + h, l, t + h, r);
     x.arcTo(l, t + h, l, t, r); x.arcTo(l, t, l + w, t, r); x.closePath();
-  }
-  // a square picture for the share sheet, drawn at once (the share must start inside the tap): streak or lessons,
-  // the app name and the address. Fixed light colors (the share sheet has no theme), rtl text, no emoji. null = no picture.
-  function inviteImage() {
-    if (!INVITE.image || typeof File !== 'function') return null;
-    try {
-      var W = 1080, c = document.createElement('canvas'); c.width = W; c.height = W;
-      var x = c.getContext('2d');
-      if (!x) return null;
-      var display = (document.fonts && document.fonts.check && document.fonts.check('600 40px Fredoka')) ? 'Fredoka, Assistant, system-ui, sans-serif' : 'Assistant, system-ui, sans-serif';
-      var body = 'Assistant, system-ui, sans-serif';
-      var st = currentStreak(), done = doneCount(), total = LESSONS.length;
-      var big = st > 0 ? st : done, label = st > 0 ? 'ימים ברצף' : (done === 1 ? 'שיעור ראשון' : 'שיעורים');
-      var sub = st > 0 ? done + ' מתוך ' + total + ' שיעורים' : 'מתוך ' + total + ' שיעורים בקורס';
-      x.fillStyle = '#0E6E58'; x.fillRect(0, 0, W, W);
-      x.fillStyle = '#F2F6F1'; roundBox(x, 64, 64, W - 128, W - 128, 56); x.fill();
-      x.direction = 'rtl'; x.textAlign = 'right'; x.textBaseline = 'alphabetic';
-      x.fillStyle = '#0E6E58'; x.font = '600 84px ' + display; x.fillText(CFG.appName, W - 140, 220);
-      x.fillStyle = '#12302A'; x.font = '600 38px ' + body; x.fillText(CFG.tagline, W - 140, 290);
-      x.direction = 'ltr'; x.textAlign = 'center';
-      x.fillStyle = '#F2B630'; x.font = '600 300px ' + display; x.fillText(String(big), W / 2, 640);
-      x.direction = 'rtl';
-      x.fillStyle = '#12302A'; x.font = '700 64px ' + body; x.fillText(label, W / 2, 730);
-      x.fillStyle = '#4E655E'; x.font = '600 42px ' + body; x.fillText(sub, W / 2, 800);
-      x.direction = 'ltr'; x.fillStyle = '#0E6E58'; x.font = '700 40px ' + body;
-      x.fillText(String(INVITE.url || location.host + location.pathname).replace(/^https?:\/\//, '').replace(/\/$/, ''), W / 2, 905);
-      x.direction = 'rtl'; x.fillStyle = '#7A8E87'; x.font = '400 30px ' + body; x.fillText(CFG.disclaimer, W / 2, 965);
-      var data = c.toDataURL('image/png').split(',')[1];
-      if (!data) return null;
-      var raw = atob(data), u8 = new Uint8Array(raw.length);
-      for (var i = 0; i < raw.length; i++) u8[i] = raw.charCodeAt(i);
-      return new File([u8], 'dribit.png', { type: 'image/png' });
-    } catch (e) { return null; }
   }
   function waInvite(text, url) {
     var full = text + '\n' + url, w = null;
@@ -7444,24 +7401,18 @@
     if (sharing && Date.now() - sharingAt < 4000) return;
     if (socOn() && !S.social.ref) socQuiet(true); // no code yet (offline at lesson 1): this share goes without it, the next one has it
     var l = lessonId && BY_ID[lessonId], url = inviteUrl(group), text = inviteText(from, l, group);
-    // 0.71.4 (Jonathan's screenshot, 25.12): the iPhone's share sheet offered only the picture ("dribit, PNG"), and the
-    // message with the link was left out. On an iPhone the invitation is one text with the link inside it, no picture.
-    var file = null, data = IS_IOS ? { text: text + '\n' + url } : { title: CFG.appName, text: text, url: url };
-    try {
-      if (!IS_IOS && navigator.share && navigator.canShare) {
-        file = inviteImage();
-        // with a picture, the link travels inside the text (some apps drop the url field when files are attached)
-        if (file && navigator.canShare({ files: [file] })) data = { title: CFG.appName, text: text + '\n' + url, files: [file] }; else file = null;
-      }
-    } catch (e) { file = null; }
+    // one text with the link inside it, on every phone. A picture file is never attached: the iPhone's share sheet then
+    // sends the picture alone and drops the link (Jonathan's screenshot, 25.12). The picture comes with the link itself,
+    // from its page, and a tap on it opens the invitation.
+    var data = { text: text + '\n' + url };
     var method = navigator.share ? 'native' : 'wa_link';
-    var props = { from: from, method: method, with_image: !!file, lesson_id: l ? l.id : null, streak: currentStreak(), lessons_done: doneCount(), level: levelInfo(S.xp).n,
+    var props = { from: from, method: method, link_picture: true, lesson_id: l ? l.id : null, streak: currentStreak(), lessons_done: doneCount(), level: levelInfo(S.xp).n,
       days_off_held: S.daysOff, reward_ready: inviteOffState().ready, with_code: socOn() && !!S.social.ref, group: !!group, friends: S.social.friends };
     track('share_clicked', props);
     if (method === 'native' && sharing) {
       // the last share never finished: no second share sheet (it would fail), WhatsApp instead
       sharing = false;
-      track('share_failed', { from: from, error: 'stuck', with_image: !!file });
+      track('share_failed', { from: from, error: 'stuck' });
       waInvite(text, url);
       grantInviteOff('wa_link');
       return;
@@ -7479,7 +7430,7 @@
         sharing = false;
         // cancelled, or a share sheet already open: no WhatsApp fallback and no reward
         if (e && (e.name === 'AbortError' || e.name === 'InvalidStateError')) return;
-        track('share_failed', { from: from, error: String((e && e.name) || e).slice(0, 60), with_image: !!file });
+        track('share_failed', { from: from, error: String((e && e.name) || e).slice(0, 60) });
         waInvite(text, url);
         grantInviteOff('wa_link');
       });
@@ -7854,46 +7805,16 @@
   // 0.71.2 (Jonathan, 24.12: "הקישור לא עובד"): a tap on a group link opened the ordinary app with not a word about the
   // group. The code waited for the end of lesson 1, and another popup could still come before it. Now the group comes first:
   //   already in it            the group's table
-  //   an iPhone's browser      the code and the way to the app (the App Store app keeps its own progress, and Apple passes
-  //                            nothing from this page to it), or joining right here in the browser
   //   everyone else            the name, a nickname and "להצטרף", also before the first lesson
+  // 0.71.5: an iPhone's browser stops earlier, on the group's own page (landing/g/), with the way to the App Store app.
   function socLand(code) {
     if (S.social.groups.some(function (x) { return x.code === code; })) {
       if (!socTab()) return false;
       socOpenGroup(code, 'link');
       return true;
     }
-    if (IS_IOS && !isStandalone() && !IN_FRAME && !hasProgress() && storeUrl()) socStoreSheet(code);
-    else socInviteSheet(code, null, 'link');
+    socInviteSheet(code, null, 'link');
     return true;
-  }
-  function storeUrl() { return /^\d+$/.test(RV.appStoreId || '') ? 'https://apps.apple.com/il/app/id' + RV.appStoreId : ''; }
-  function socStoreSheet(code) {
-    var show = function (b) {
-      track('group_invite_seen', { size: b ? b.size : null, from: 'link', to: 'app_store', lessons_done: doneCount() });
-      openSheet('<div class="eyebrow">הוזמנת לקבוצה</div><h3>' + (b ? esc(b.name) : 'קבוצה בדריבית') + '</h3>' +
-        '<p class="lead">' + (b ? plural(b.size, 'חבר אחד', 'חברים') + ' כבר בפנים. ' : '') + 'כל שבוע: מי צובר יותר נקודות. זה הקוד שלך לכניסה:</p>' +
-        '<div class="code-big" dir="ltr">' + esc(code) + '</div>' +
-        '<ol class="soc-steps"><li>לוחצים על הכפתור. הקוד מועתק, ודריבית נפתחת באפ סטור.</li>' +
-        '<li>פותחים את האפליקציה. פעם ראשונה? קודם מסיימים שיעור אחד.</li>' +
-        '<li>בלשונית <b>חברים</b> לוחצים <b>להצטרף עם קוד</b> ומדביקים.</li></ol>' +
-        '<button class="btn gold" data-act="group-store" data-id="' + esc(code) + '">להעתיק את הקוד ולעבור לאפליקציה</button>' +
-        '<button class="btn text" data-act="group-here" data-id="' + esc(code) + '">להצטרף כאן, בדפדפן</button>', 'tall soc-store');
-    };
-    socCall('/v1/groups/' + code).then(function (j) { show(j.group); }, function (e) {
-      if (e.code === 'no_group') socInviteSheet(code, null, 'link'); else show(null); // no connection: the code alone is enough
-    });
-  }
-  function socToStore(code) {
-    var gone = false, go = function (ok) {
-      if (gone) return;
-      gone = true;
-      track('group_store_tapped', { copied: ok });
-      flush();
-      location.href = storeUrl();
-    };
-    copyText(code, go);
-    setTimeout(function () { go(false); }, 800); // the copy never answered: the code is still on the screen and in the message
   }
   // 0.31.2: a personal thank-you to someone who sent feedback (config.thanks, by their uid), once, at the next open
   function thanksDue() {
@@ -9593,8 +9514,6 @@
       case 'group-create': socFormSheet('create'); track('group_create_opened', {}); break;
       case 'group-join': socFormSheet('join'); track('group_join_opened', {}); break;
       case 'group-create-go': socCreate(); break;
-      case 'group-store': socToStore(id); break;
-      case 'group-here': socInviteSheet(id, null, 'store_sheet'); break;
       case 'group-join-go': socJoin(id || socVal('soc-code'), id ? 'link' : 'code'); break;
       case 'group-invite-open': socInviteSheet(id, null, 'friends_card'); break;
       case 'group-share': invite('group', null, id); break;

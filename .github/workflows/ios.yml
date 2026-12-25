@@ -173,6 +173,16 @@ jobs:
           xcrun simctl terminate "$DEVICE" com.dribit.app
           xcrun simctl uninstall "$DEVICE" com.dribit.app
 
+          # 5b. an invitation link opened the app (the link is given on the launch line: the simulator's build is not signed,
+          #     so the phone itself does not hand it links): the app must load its own page with the group's code
+          xcrun simctl install "$DEVICE" "$APP"
+          serve
+          xcrun simctl launch --stderr="$PWD/logs/run9.log" "$DEVICE" com.dribit.app -dribitLink "https://dribit.app/g/?g=abc123&r=XYZ789"
+          logged run9 "DRIBIT-APP page ready" 6; xcrun simctl io "$DEVICE" screenshot shots/10-invitation.png
+          xcrun simctl terminate "$DEVICE" com.dribit.app
+          xcrun simctl uninstall "$DEVICE" com.dribit.app
+          kill "$SERVER"; wait "$SERVER" 2>/dev/null || true
+
           # 6. someone who finished one lesson yesterday opens the app: the offer to turn the reminder on
           serve
           xcrun simctl install "$DEVICE" "$APP"
@@ -188,7 +198,7 @@ jobs:
           xcrun simctl terminate "$DEVICE" com.dribit.app
 
           set +x
-          for n in 3 4 5 6 7 8; do
+          for n in 3 4 5 6 7 8 9; do
             echo "===== run $n ====="
             grep -a "DRIBIT-" logs/run$n.log | sed 's/.*DRIBIT-[A-Z]* //' || echo "(nothing logged)"
           done
@@ -204,6 +214,7 @@ jobs:
             echo "::warning::No offline copy was kept for the build machine's address, so opening without a connection was not checked here"
           fi
           grep -a -q "DRIBIT-APP no connection screen" logs/run6.log || { echo "::error::The no connection screen did not come up"; tail -n 30 logs/run6.log; exit 1; }
+          grep -a -q "DRIBIT-APP finished .*ref=share&g=ABC123&r=XYZ789&tap=" logs/run9.log || { echo "::error::The invitation link did not open its page"; tail -n 30 logs/run9.log; exit 1; }
           grep -a -q "DRIBIT-TEST app done = true" logs/run8.log || { echo "::error::The reminder offer check did not finish"; tail -n 30 logs/run8.log; exit 1; }
 
       - uses: actions/upload-artifact@v4
@@ -275,11 +286,29 @@ jobs:
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGNING_ALLOWED=NO archive > archive.log 2>&1 \
             || { grep -n -E "error:|fatal" archive.log | head -60; tail -n 40 archive.log; exit 1; }
           echo "Archived build ${{ github.run_number }}"
+          # The archive is not signed, and signing for the store (next step) takes the app's rights from the archive's own
+          # signature. So the archive gets a plain local signature that carries them: the app may open dribit.app links.
+          codesign --force --sign - --entitlements Dribit/Dribit.entitlements "$RUNNER_TEMP/Dribit.xcarchive/Products/Applications/Dribit.app"
+
+      - name: Let the app id open dribit.app links
+        run: node ios/capability.mjs
 
       - name: Sign and upload
         working-directory: ios
         run: |
           sed "s/__TEAM__/$APPLE_TEAM_ID/" ExportOptions.plist > "$RUNNER_TEMP/ExportOptions.plist"
+          # first a signed copy that stays here, to see that it really may open dribit.app links: without that right the
+          # upload would still pass, and the links would quietly go on opening the browser
+          cp "$RUNNER_TEMP/ExportOptions.plist" "$RUNNER_TEMP/ExportCheck.plist"
+          /usr/libexec/PlistBuddy -c "Set :destination export" "$RUNNER_TEMP/ExportCheck.plist"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Dribit.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/ExportCheck.plist" \
+            -exportPath "$RUNNER_TEMP/check" -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" > check.log 2>&1 \
+            || { grep -n -E "error|Error" check.log | head -60; tail -n 60 check.log; exit 1; }
+          unzip -q "$RUNNER_TEMP"/check/*.ipa -d "$RUNNER_TEMP/check/open"
+          codesign -d --entitlements - --xml "$RUNNER_TEMP/check/open/Payload/Dribit.app" 2>/dev/null | grep -q "applinks:dribit.app" \
+            || { echo "::error::The signed app may not open dribit.app links (no applinks entitlement). Nothing was uploaded."; exit 1; }
+          echo "The signed app may open dribit.app links"
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Dribit.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
             -exportPath "$RUNNER_TEMP/export" -allowProvisioningUpdates \
             -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" > export.log 2>&1 \
