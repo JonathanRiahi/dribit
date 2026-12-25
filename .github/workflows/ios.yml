@@ -16,6 +16,10 @@ on:
         description: 'Sign the app and upload it to App Store Connect'
         type: boolean
         default: false
+      skip_home_check:
+        description: 'Upload also when the home screen check (icon menu, widget) did not pass'
+        type: boolean
+        default: false
 
 concurrency:
   group: ios-${{ github.ref }}
@@ -28,7 +32,9 @@ jobs:
   simulator:
     name: Build and open in a simulator
     runs-on: macos-26
-    timeout-minutes: 40
+    timeout-minutes: 45
+    outputs:
+      home_check: ${{ steps.home.outcome }}
     permissions:
       contents: write # the last step keeps the pictures on a side ref of this repository (refs/ios-shots/latest)
     steps:
@@ -238,16 +244,24 @@ jobs:
           grep -a -q "DRIBIT-TEST app done = true" logs/run8.log || { echo "::error::The reminder offer check did not finish"; tail -n 30 logs/run8.log; exit 1; }
 
       # Outside the app: the menu of a long press on the icon, and the real widget on the simulator's home screen.
-      # It drives Apple's own screens, which change between versions, so a miss here is a warning and not a failure.
+      # It drives Apple's own screens, which change between versions, so a miss here is a warning and not a failure, but
+      # nothing is uploaded to Apple after a miss (unless the run was started with "skip_home_check").
       - name: The icon's menu and the widget on the home screen
+        id: home
         continue-on-error: true
         timeout-minutes: 14
         run: |
           python3 ios/tests/serve.py 8765 >> logs/server.log 2>&1 & SERVER=$!
+          for try in $(seq 1 40); do curl -sf -o /dev/null http://localhost:8765/config.js && break; sleep 1; done
+          # the made-up streak goes in first; the test then only opens the app as a person would
           xcrun simctl uninstall "$DEVICE" com.dribit.app || true
+          xcrun simctl install "$DEVICE" ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app
+          xcrun simctl launch --stderr="$PWD/logs/run12.log" "$DEVICE" com.dribit.app -dribitJS "window.__seed='widget'; $(cat ios/tests/seed.js)"
+          for try in $(seq 1 60); do grep -a -q "widget plan kept, streak 4" logs/run12.log 2>/dev/null && break; sleep 1; done
+          sleep 3; xcrun simctl terminate "$DEVICE" com.dribit.app
           mkdir -p "$RUNNER_TEMP/places"
           cd ios
-          TEST_RUNNER_PLACES_OUT="$RUNNER_TEMP/places" TEST_RUNNER_PLACES_SEED="$PWD/tests/seed.js" \
+          TEST_RUNNER_PLACES_OUT="$RUNNER_TEMP/places" \
           xcodebuild -project Dribit.xcodeproj -scheme DribitUITests -configuration Debug -destination "id=$DEVICE" -derivedDataPath build-local \
             CODE_SIGN_IDENTITY=- APP_INFOPLIST="$RUNNER_TEMP/Info-local.plist" APP_HOST=localhost "APP_START_URL=http://localhost:8765/?source=ios" APP_PATH_PREFIX=/ \
             test > ../logs/places.log 2>&1 && OK=1 || OK=0
@@ -286,7 +300,7 @@ jobs:
 
   release:
     name: Sign and upload to App Store Connect
-    if: github.event_name == 'workflow_dispatch' && inputs.upload
+    if: github.event_name == 'workflow_dispatch' && inputs.upload && (needs.simulator.outputs.home_check == 'success' || inputs.skip_home_check)
     needs: simulator
     runs-on: macos-26
     timeout-minutes: 45

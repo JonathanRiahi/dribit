@@ -18,15 +18,14 @@ final class PlacesTests: XCTestCase {
         try? board.debugDescription.write(toFile: "\(out)/\(file).txt", atomically: true, encoding: .utf8)
     }
 
-    private func seededApp() throws -> XCUIApplication {
-        let seed = try String(contentsOfFile: ProcessInfo.processInfo.environment["PLACES_SEED"] ?? "", encoding: .utf8)
+    /// The app, with the made-up streak the build workflow put in it (ios/tests/seed.js, 'widget').
+    private func seededApp() -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-dribitJS", "window.__seed='widget'; if (!localStorage.getItem('seeded')) { localStorage.setItem('seeded', '1'); \(seed) }"]
         app.launch()
         // a question of the phone may still be on screen from the step before (the reminder); it also holds back the home button
         let question = board.alerts.buttons.firstMatch
         if question.waitForExistence(timeout: 5) { question.tap() }
-        // the first load, the made-up progress, and the load after it: the build machine can take a minute for these
+        // the build machine can take a minute to show the page
         let streak = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "הרצף של 4 ימים")).firstMatch
         if !streak.waitForExistence(timeout: 90) { shoot("p0-no-streak") }
         sleep(3)
@@ -45,7 +44,7 @@ final class PlacesTests: XCTestCase {
     }
 
     func test1IconMenu() throws {
-        let app = try seededApp()
+        let app = seededApp()
         shoot("p1-app")
         let icon = icon()
         XCTAssertTrue(icon.waitForExistence(timeout: 10), "the app's icon is not on the home screen")
