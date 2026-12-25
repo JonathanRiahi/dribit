@@ -276,6 +276,31 @@ const V53 = (v) => `match(${v}, '^(0\\\\.(5[3-9]|[6-9][0-9])|[1-9])')`;
     FROM (${PA}) GROUP BY k ORDER BY k`);
 
 
+  // 0.74.1 (25.12.2026): the return card (one ready goal, "how much was it today?", four weeks) and the reminder offer to
+  // whoever leaves the first lesson in the middle. People from Israel, by app; `card` and `answer` exist only from 0.74.1
+  const RC = `timestamp >= toDateTime('2026-12-25 00:00:00', 'Asia/Jerusalem') AND ${T} AND ${CTRY} = 'IL'`;
+  await section('כרטיס החזרה (מ-0.74.1, 25.12, ישראל), אנשים לפי פלטפורמה. "עוד לא קניתי" הוא לא תשובה סופית',
+    ['platform', 'goal up-to-X set', 'opened other goals', 'saw the question', 'final answer', 'no purchase', 'within the goal', 'over', 'only "not yet"', 'late offer seen', 'late offer yes', 'four weeks seen', 'four weeks tapped'], `
+    SELECT if(ia, 'iPhone app', 'web'), countIf(cap), countIf(chg), countIf(q), countIf(fin), countIf(a0), countIf(a1), countIf(a2), countIf(ny AND NOT fin), countIf(late), countIf(lyes), countIf(w), countIf(wt) FROM (
+      SELECT person_id, max(${IOS_APP}) AS ia, countIf(event = 'practical_action_completed' AND ${P('goal')} = 'cap') > 0 AS cap, countIf(event = 'practical_goal_change') > 0 AS chg,
+        countIf(event = 'practical_goal_shown' AND ${P('card')} = 'amount') > 0 AS q, countIf(event = 'practical_goal_checked' AND ${P('answer')} IN ('none', 'under', 'over')) > 0 AS fin,
+        countIf(event = 'practical_goal_checked' AND ${P('answer')} = 'none') > 0 AS a0, countIf(event = 'practical_goal_checked' AND ${P('answer')} = 'under') > 0 AS a1,
+        countIf(event = 'practical_goal_checked' AND ${P('answer')} = 'over') > 0 AS a2, countIf(event = 'practical_goal_not_yet') > 0 AS ny,
+        countIf(event = 'practical_goal_shown' AND ${P('card')} = 'late') > 0 AS late, countIf(event = 'practical_goal_late' AND ${P('yes')} = 'true') > 0 AS lyes,
+        countIf(event = 'four_weeks_shown') > 0 AS w, countIf(event = 'four_weeks_tapped') > 0 AS wt
+      FROM events WHERE ${RC} AND event IN ('practical_action_completed', 'practical_goal_change', 'practical_goal_shown', 'practical_goal_checked', 'practical_goal_not_yet',
+        'practical_goal_late', 'four_weeks_shown', 'four_weeks_tapped') GROUP BY person_id
+    ) GROUP BY 1 ORDER BY 1`);
+  await section('תזכורת למי שיצא באמצע שיעור 1 (מ-0.74.1, 25.12, ישראל), אנשים לפי פלטפורמה',
+    ['platform', 'left lesson 1 (quit or back)', 'saw the offer', 'turned on', 'not now', 'phone refused', 'came back from that reminder'], `
+    SELECT if(ia, 'iPhone app', 'web'), countIf(lft), countIf(s), countIf(o), countIf(nn), countIf(d), countIf(c) FROM (
+      SELECT person_id, max(${IOS_APP}) AS ia, countIf(event = 'lesson_exited' AND ${P('lesson_id')} = '0.2' AND ${P('first_time')} = 'true' AND ${P('reason')} IN ('quit', 'back')) > 0 AS lft,
+        countIf(event = 'push_popup_shown' AND ${P('placement')} = 'lesson_exit') > 0 AS s, countIf(event = 'reminder_ask_result' AND ${P('from')} = 'lesson_exit' AND ${P('result')} = 'on') > 0 AS o,
+        countIf(event = 'reminder_ask_result' AND ${P('from')} = 'lesson_exit' AND ${P('result')} = 'not_now') > 0 AS nn,
+        countIf(event = 'reminder_ask_result' AND ${P('from')} = 'lesson_exit' AND ${P('result')} = 'denied') > 0 AS d, countIf(event = 'push_clicked' AND ${P('kind')} = 'resume') > 0 AS c
+      FROM events WHERE ${RC} AND event IN ('lesson_exited', 'push_popup_shown', 'reminder_ask_result', 'push_clicked') GROUP BY person_id
+    ) GROUP BY 1 ORDER BY 1`);
+
   // ---------- 6.12.2026 (leak-fix plan, step 0): does what is already built work? ----------
   // a) D1 of the people who finished a lesson on their first day, split by whether a reminder was on by the end of that
   //    day (push_subscribed on the web, native_reminder_on in the iPhone app). Says whether the reminder is worth chasing.
