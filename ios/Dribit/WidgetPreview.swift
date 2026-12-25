@@ -2,7 +2,7 @@
 import SwiftUI
 
 /// Test builds only: `-dribitWidgets light|dark` shows the widget's sizes side by side, for the build workflow's
-/// pictures. The first row is what the app really kept for the widget; the rest are examples of the other states.
+/// pictures. The first wide one and the small one near the end are what the app really kept for the widget; the rest are examples.
 struct WidgetPreview: View {
     let dark: Bool
 
@@ -21,7 +21,7 @@ struct WidgetPreview: View {
             VStack(spacing: 18) {
                 HStack(spacing: 18) { small(done); small(waits) }
                 HStack(spacing: 18) { small(hot); small(none) }
-                medium(done)
+                medium(kept)
                 medium(hot)
                 HStack(spacing: 24) {
                     circle(done); circle(waits)
@@ -29,7 +29,7 @@ struct WidgetPreview: View {
                 }
                 .foregroundColor(.white)
                 HStack(spacing: 18) { small(kept); small(.unknown(Date())) }
-                medium(kept)
+                medium(done)
             }
             .padding(.vertical, 40)
             .frame(maxWidth: .infinity)

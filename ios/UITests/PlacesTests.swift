@@ -6,7 +6,7 @@ import XCTest
 final class PlacesTests: XCTestCase {
     private let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
     private let out = ProcessInfo.processInfo.environment["PLACES_OUT"] ?? "/tmp/places"
-    private let name = "דריבית"
+    private let appName = "דריבית"
 
     override func setUp() {
         continueAfterFailure = false
@@ -30,7 +30,7 @@ final class PlacesTests: XCTestCase {
     private func icon() -> XCUIElement {
         XCUIDevice.shared.press(.home)
         sleep(2)
-        let icon = board.icons[name].firstMatch
+        let icon = board.icons[appName].firstMatch
         for _ in 0..<3 where !(icon.exists && icon.isHittable) {
             board.swipeLeft()
             sleep(1)
@@ -72,10 +72,10 @@ final class PlacesTests: XCTestCase {
         let search = board.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap()
-        search.typeText(name)
+        search.typeText(appName)
         sleep(3)
         shoot("p6-search")
-        let found = board.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND elementType IN %@", name,
+        let found = board.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND elementType IN %@", appName,
             [XCUIElement.ElementType.cell.rawValue, XCUIElement.ElementType.button.rawValue])).firstMatch
         XCTAssertTrue(found.waitForExistence(timeout: 5))
         found.tap()
@@ -87,7 +87,7 @@ final class PlacesTests: XCTestCase {
         sleep(4)
         shoot("p8-widget")
         // a tap on it opens the next lesson
-        let widget = board.icons.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
+        let widget = board.icons.matching(NSPredicate(format: "label CONTAINS %@", appName)).firstMatch
         if widget.exists { widget.tap(); sleep(6); shoot("p9-from-widget") }
     }
 }

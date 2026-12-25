@@ -139,7 +139,7 @@ struct StreakSmall: View {
             StreakNumber(moment: moment)
             Spacer(minLength: 4)
             Text(moment.line)
-                .font(StreakLook.text(14)).foregroundColor(moment.lineColor)
+                .font(StreakLook.text(15)).foregroundColor(moment.lineColor)
                 .lineLimit(2).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
