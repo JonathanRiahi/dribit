@@ -90,33 +90,23 @@ const V53 = (v) => `match(${v}, '^(0\\\\.(5[3-9]|[6-9][0-9])|[1-9])')`;
   const SEG = `ARRAY JOIN arrayFilter(x -> x != '', ['1 IL all', if(c = 'IL' AND ia, '2 IL iPhone app', ''), if(c = 'IL' AND NOT ia, '3 IL web', ''), if(c != 'IL', '4 abroad', '')]) AS g`;
 
   const ILP = `person_id IN (SELECT person_id FROM (SELECT person_id, argMin(${CTRY}, timestamp) AS c FROM events WHERE ${OPEN} AND ${SINCE} AND ${T} GROUP BY person_id) WHERE c = 'IL')`;
-  await section('WEEKS', ['week', 'segment', 'new', 'started', 'finished 1+', 'finished day 0', ...R.HEAD], `
-    SELECT b, g, count(), countIf(st), countIf(fin), countIf(fin0), ${R.cols()} FROM (
-      SELECT *, g, multiIf(d0 <= toDate('2026-11-25'), '1 19-25.11', d0 <= toDate('2026-12-02'), '2 26.11-2.12', d0 <= toDate('2026-12-09'), '3 3-9.12',
-        d0 <= toDate('2026-12-16'), '4 10-16.12', d0 <= toDate('2026-12-23'), '5 17-23.12', '6 24.12+') AS b
-      FROM (${COH}) ${SEG}) WHERE c = 'IL' GROUP BY b, g ORDER BY g, b`);
-  await section('BASELINE from 20.12, iPhone', ['finished day 0', 'new', 'D1 eligible', 'D1 back'], `
-    SELECT fin0, count(), countIf(d0 <= addDays(td, -2)), countIf(d0 <= addDays(td, -2) AND has(ds, addDays(d0, 1))) FROM (${COH})
-    WHERE c = 'IL' AND ia AND d0 >= toDate('2026-12-20') GROUP BY fin0 ORDER BY fin0`);
-  await section('SIMULATION unique people', ['sim', 'saw', 'started', 'finished', 'exited and never finished'], `
-    SELECT 'payday', countIf(o), countIf(s), countIf(s AND f), countIf(s AND x AND NOT f) FROM (
-      SELECT person_id, countIf(event = 'simulation_offered') > 0 AS o, countIf(event = 'simulation_started') > 0 AS s,
-        countIf(event = 'simulation_completed') > 0 AS f, countIf(event = 'simulation_exited') > 0 AS x
-      FROM events WHERE event IN ('simulation_offered', 'simulation_started', 'simulation_completed', 'simulation_exited') AND ${SINCE} AND ${T} AND ${ILP} GROUP BY person_id)`);
-  await section('SHARE CARD since 10.12', ['event', 'from', 'people', 'times'], `
-    SELECT event, ${P('from')}, uniq(person_id), count() FROM events
-    WHERE event IN ('tool_completed', 'share_completed', 'share_tapped') AND (${P('tool_id')} = 'left_at_discharge' OR ${P('from')} = 'left_tool')
-      AND timestamp >= toDateTime('2026-12-10 00:00:00', 'Asia/Jerusalem') AND ${T} AND ${ILP} GROUP BY 1, 2 ORDER BY 1, 3 DESC`);
-  await section('SHARE CARD visits', ['event', 'people', 'times'], `
-    SELECT event, uniq(person_id), count() FROM events WHERE (${P('source')} = 'share_left' OR ${P('ref')} LIKE '%share_left%' OR ${P('acquisition_detail')} LIKE '%share_left%')
-      AND timestamp >= toDateTime('2026-12-10 00:00:00', 'Asia/Jerusalem') AND ${T} GROUP BY 1 ORDER BY 2 DESC LIMIT 10`);
-  await section('NEW FORMAT unit 1, returners since 23.12 10:47', ['event', 'people', 'times', 'transfer first try right', 'transfer first try answered'], `
-    SELECT e.event, uniq(e.person_id), count(), 0, 0 FROM events e
-    WHERE e.event IN ('lesson_started', 'lesson_completed') AND toString(e.properties.lesson_id) LIKE '0.%' AND toString(e.properties.flow) = 'new'
-      AND e.timestamp >= toDateTime('2026-12-23 10:47:00', 'Asia/Jerusalem') AND ${T.replace(/person_id/g, 'e.person_id')} AND e.${ILP} GROUP BY 1 ORDER BY 1`);
-  await section('FLOW lessons by id since 23.12', ['flow', 'lesson', 'event', 'people', 'times'], `
-    SELECT ${P('flow')}, ${P('lesson_id')}, event, uniq(person_id), count() FROM events
-    WHERE event IN ('lesson_started', 'lesson_completed') AND timestamp >= toDateTime('2026-12-23 10:47:00', 'Asia/Jerusalem') AND ${T} AND ${ILP} GROUP BY 1, 2, 3 ORDER BY 1, 2, 3`);
-  await section('NEW LOCK popups (0.74)', ['event', 'people', 'times'], `
-    SELECT event, uniq(person_id), count() FROM events WHERE event IN ('vip_popup_shown', 'vip_popup_tapped', 'vip_unlocked') AND ${T} GROUP BY 1`);
+
+  const D = `toDate(${IL})`;
+  await section('SHARE LINK first opens', ['day', 'country', 'os', 'people', 'opened the calculator', 'got a result', 'started a lesson'], `
+    SELECT d, c, os, count(), countIf(t), countIf(r), countIf(l) FROM (
+      SELECT person_id, min(${D}) AS d, argMin(${CTRY}, timestamp) AS c, argMin(${P('$os')}, timestamp) AS os,
+        countIf(event = 'tool_opened') > 0 AS t, countIf(event = 'tool_completed') > 0 AS r, countIf(event = 'lesson_started') > 0 AS l,
+        countIf(event = 'first_open' AND (${P('source')} = 'share_left' OR ${P('ref')} LIKE '%share_left%' OR ${P('acquisition_detail')} LIKE '%share_left%')) > 0 AS sh
+      FROM events WHERE timestamp >= toDateTime('2026-12-10 00:00:00', 'Asia/Jerusalem') AND ${T} GROUP BY person_id) WHERE sh GROUP BY d, c, os ORDER BY d, c`);
+  await section('SHARE events any', ['event', 'from', 'il people', 'people', 'times'], `
+    SELECT event, ${P('from')}, uniqIf(person_id, ${CTRY} = 'IL'), uniq(person_id), count() FROM events WHERE event LIKE '%share%' AND timestamp >= toDateTime('2026-12-10 00:00:00', 'Asia/Jerusalem') AND ${T} GROUP BY 1, 2 ORDER BY 1`);
+  await section('RETURNERS, lessons since 23.12 10:47 (first open on an earlier day, a finished lesson on an earlier day)', ['unit 1', 'event', 'people', 'person-lessons'], `
+    SELECT u, countIf(s), countIf(s AND f), uniqIf(person_id, s), uniqIf(person_id, s AND f) FROM (
+      SELECT e.person_id AS person_id, ${P('lesson_id').replace('properties', 'e.properties')} AS l, l IN ('0.2', '2.1', '0.5', '0.3', '0.1', '0.4') AS u,
+        countIf(e.event = 'lesson_started') > 0 AS s, countIf(e.event = 'lesson_completed') > 0 AS f
+      FROM events e JOIN (SELECT person_id, minIf(${D}, ${OPEN}) AS d0, minIf(timestamp, event = 'lesson_completed') AS fl, countIf(event = 'lesson_completed') AS n FROM events
+        WHERE (${OPEN} OR event = 'lesson_completed') AND ${SINCE} AND ${T} GROUP BY person_id HAVING n > 0) p ON e.person_id = p.person_id
+      WHERE e.event IN ('lesson_started', 'lesson_completed') AND e.timestamp >= toDateTime('2026-12-23 10:47:00', 'Asia/Jerusalem') AND e.${ILP}
+        AND toDate(toTimeZone(e.timestamp, 'Asia/Jerusalem')) > p.d0 AND toDate(toTimeZone(p.fl, 'Asia/Jerusalem')) < toDate(toTimeZone(e.timestamp, 'Asia/Jerusalem'))
+      GROUP BY person_id, l) GROUP BY u`);
 })().catch((e) => { console.error(e.message); process.exit(1); });
