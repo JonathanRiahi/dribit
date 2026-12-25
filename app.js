@@ -2795,6 +2795,7 @@
   // that opens nothing (no tool, no color, and the days off are full) is skipped to the first one that opens something.
   function levelGifts(n, dayOffOk) {
     var g = [];
+    if (vipOn() && vipNeed() > 0 && levelIndex(vipNeed()) + 1 === n) g.push({ ic: ICON.coins, cls: 'vip', txt: VIP.gift }); // 0.74: first, it is the big one
     toolsAtLevel(n).forEach(function (t) { g.push({ ic: toolIcon(t.id), cls: 't-' + t.id, txt: toolShort(t.id) }); });
     skinsAtLevel(n).forEach(function (x) { g.push({ ic: skinSw(x.id, '', 20), cls: 'sk', txt: 'צבע ' + skinName(x.id) }); });
     if (dayOffOk) g.push({ ic: ICON.dayoff, cls: 'off', txt: 'יום חופש לרצף' });
@@ -2856,7 +2857,7 @@
       var chainEnd = sk ? andList([DO.enabled ? 'ימי חופש לרצף' : '', tl.length ? 'כלים' : '', 'צבעים'].filter(Boolean))
         : tl.length ? (DO.enabled ? 'ימי חופש לרצף וכלים חדשים' : 'כלים חדשים') : 'יום חופש לרצף';
       var openTools = tl.filter(function (t) { return t.open; }).length;
-      var facts = (tl.length ? fact(ICON.toolbox, 'teal', 'כלים שמחשבים בשבילך', 'כל כמה שלבים נפתח כלי חדש: בוחרים, והאפליקציה מחשבת.') : '') +
+      var facts = (vipOn() && vipNeed() > 0 ? fact(ICON.coins, 'gold', esc(VIP.gift), vipText(VIP.fact)) : '') + (tl.length ? fact(ICON.toolbox, 'teal', 'כלים שמחשבים בשבילך', 'כל כמה שלבים נפתח כלי חדש: בוחרים, והאפליקציה מחשבת.') : '') +
         (sk ? fact(ICON.sk_sea, 'violet', 'צבעים לאפליקציה', 'כל כמה שלבים נפתח צבע חדש. לא קונים כלום: הנקודות נשארות, והשלב לא יורד.') : '') +
         (DO.enabled ? fact(ICON.dayoff, 'blue', 'ימי חופש לרצף', 'כל שלב חדש נותן יום אחד. ' + (S.status === 'civ' ? 'מבחן, משמרת, טיול?' : 'שמירה, שטח, בסיס סגור?') +
           ' ביום בלי שיעור הוא נכנס לבד, והרצף לא נשבר' + minStreakNote() + '.') : '');
@@ -3067,6 +3068,7 @@
     var back = '<button class="link" data-act="unit" data-id="' + esc(P.unitId) + '">' + esc(P.doneBack || 'להשוואה בין שלוש האפשרויות') + '</button>';
     if (a === 'later') return '<div class="intent later">' + ICON.info + '<span>' + esc(P.doneLater || '') + ' <button class="link" data-act="unit" data-id="' + esc(P.unitId) + '">להשוואה</button></span></div>';
     if (a !== 'soon') return '';
+    if (vipLocked()) return vipLockedBox('');
     ps.forEach(function (p) {
       if (offerSeen[p.id + l.id]) return;
       offerSeen[p.id + l.id] = true;
@@ -3100,7 +3102,8 @@
           return '<a class="link" href="' + esc(p.url) + '" target="_blank" rel="noopener sponsored" data-act="partner-link" data-id="' + esc(p.id) + '" data-option="' + esc(o.id) + '" data-place="unit_sheet">' + esc(p.name) + '</a>';
         }).join(', ') + '</p>' : '') +
         (ps.length ? '<p class="fine">' + esc(P.notRanking || 'זה לא דירוג. כדאי להשוות תעריפונים לפני שבוחרים.') + '</p>' : '') +
-        (offers.length > 1 && P.table && P.table.enabled ? '<div class="cmp-table">' + offerTable(offers, 'unit_sheet') + '</div>'
+        (offers.length && vipLocked() ? vipLockedBox('') // 0.74
+          : offers.length > 1 && P.table && P.table.enabled ? '<div class="cmp-table">' + offerTable(offers, 'unit_sheet') + '</div>'
           : offers.map(function (p) { return partnerOffer(p, o.id, 'unit_sheet'); }).join('')) + '</li>';
     }).join('');
     if (!partnerCardSeen) { partnerCardSeen = true; track('partner_card_viewed', { unit_id: u.id, partners: all.length, comparison_only: !all.length }); }
@@ -3124,6 +3127,84 @@
     var open = S.team || S.xp >= (C.minXp || 0) || ls.some(function (l) { return isDone(l.id); });
     return { open: open, lessons: ls, toGo: Math.max(0, (C.minXp || 0) - S.xp), level: levelIndex(C.minXp || 0) + 1 };
   }
+  // ---------- 0.74: the offers as something you earn (config.partner.vip) ----------
+  // Jonathan 25.12 ("exclusive offer mockup, טוב מאוד", with popups that push to one more lesson and to come back tomorrow):
+  // one dark card with the highest benefit in sight and a bar to it. It opens with the points (partner.profile.minXp).
+  // Popups over home: 'after' a lesson and 'back' on a new day, each at most once a day and only while it is locked;
+  // 'open' once. The choice of what to show lives on the device (VIP_KEY), not in the progress that moves between phones.
+  var VIP = (CFG.partner && CFG.partner.vip) || { enabled: false }, VIP_KEY = 'dribit.vip.v1';
+  function vipPartners() { return livePartners().filter(function (p) { return p.offer; }); }
+  function vipOn() { return !!(VIP.enabled && CFG.partner.profile && CFG.partner.profile.enabled && vipPartners().length); }
+  function vipLocked() { return vipOn() && !acctUnlock().open; }
+  function vipNeed() { return (CFG.partner.profile.minXp || 0); }
+  function vipSeen() { try { return JSON.parse(localStorage.getItem(VIP_KEY) || '{}') || {}; } catch (e) { return {}; } }
+  function vipMark(k, v) { var o = vipSeen(); o[k] = v; try { localStorage.setItem(VIP_KEY, JSON.stringify(o)); } catch (e) { /* ignore */ } }
+  function vipText(t) {
+    var ps = vipPartners(), num = function (x) { return +String(x || '').replace(/[^0-9]/g, '') || 0; };
+    var top = ps.slice().sort(function (a, b) { return num(b.offer.bonus) - num(a.offer.bonus); })[0];
+    return fillIn(t, { left: fmt(acctUnlock().toGo), need: fmt(vipNeed()), max: top.offer.bonus, deposit: String(top.offer.deposit).replace(/ /g, '\u00a0'), partners: heAnd(ps.map(function (p) { return p.name; })) });
+  }
+  function vipCard(locked, tilt) {
+    return '<div class="vip-card' + (locked ? ' locked' : '') + (tilt ? ' tilt' : '') + '">' +
+      '<span class="vc-top"><span>' + esc(VIP.brand) + '</span>' + (locked ? ICON.lock : ICON.unlock) + '</span>' +
+      '<b class="vc-sum">' + (locked ? vipText(VIP.sum) : esc(VIP.name)) + '</b>' +
+      '<span class="vc-sub">' + vipText(locked ? VIP.sub : VIP.openSub) + '</span>' +
+      '<span class="vc-logos">' + vipPartners().map(partnerLogo).join('') + '</span></div>';
+  }
+  function vipBar() {
+    return '<div class="vip-bar"><span class="bar gold"><i style="width:' + fillPct(S.xp / Math.max(1, vipNeed())) + '%"></i></span>' +
+      '<span class="vb-num">' + fmt(S.xp) + ' מתוך ' + fmt(vipNeed()) + ' נקודות</span></div>';
+  }
+  // about how many lessons are left, and the one true reason to come tomorrow: from a streak of N days points count more
+  function vipHint() {
+    var tier = sbTiers().filter(function (t) { return t.days > currentStreak(); })[0];
+    return lessonsToGo(acctUnlock().toGo) + (tier ? ' ברצף של ' + tier.days + ' ימים כל שיעור נותן ' + timesText(tier.times) + ' נקודות.' : '');
+  }
+  function vipFine() { return '<p class="fine vip-fine">' + esc(CFG.partner.doneEyebrow) + '</p>'; }
+  function vipKind() {
+    if (!vipOn() || !VIP.popups || S.team || !S.status) return null;
+    var seen = vipSeen(), t = dayKey();
+    if (!vipLocked()) return seen.o ? null : 'open';
+    if (seen.o) vipMark('o', null); // the progress was reset: the card can be earned again
+    if (!doneCount() || !shown(currentLesson())) return null;
+    if (todayXp() > 0) return seen.a === t || doneCount() < (VIP.afterLessons || 1) ? null : 'after';
+    return S.firstDay !== t && seen.b !== t ? 'back' : null;
+  }
+  // gets: what else the same level opened (from the level-up sheet, which this one replaces)
+  function vipSheet(kind, gets) {
+    var cur = currentLesson(), can = !!cur && enCanStart(), open = kind === 'open';
+    openAsked = true;
+    vipMark(open ? 'o' : kind === 'after' ? 'a' : 'b', open ? 1 : dayKey());
+    if (open) track('vip_unlocked', { by: S.xp >= vipNeed() ? 'points' : 'lesson', lessons_done: doneCount(), days_since_first: daysBetween(S.firstDay, dayKey()), $set: { vip_open: true } });
+    track('vip_popup_shown', { kind: kind, to_go_band: open ? null : pointsBand(acctUnlock().toGo), lessons_done: doneCount(), day_n: daysBetween(S.firstDay, dayKey()), can_start: can });
+    var go = function (label) {
+      return can ? '<button class="btn gold" data-act="vip-lesson" data-kind="' + kind + '" data-id="' + esc(cur.id) + '">' + ICON.play + esc(label) + '</button>'
+        : '<button class="btn gold" data-act="vip-later" data-kind="' + kind + '">' + esc(VIP.tomorrow) + '</button>';
+    };
+    if (open) {
+      sfx.level(); buzz([30, 40, 70], 'success'); confetti(true);
+      var byPts = S.xp >= vipNeed();
+      openSheet('<div class="vip-pop open"><h3>' + esc(VIP.openTitle) + '</h3>' + (byPts ? '<p class="lead">' + vipText(VIP.openLead) + '</p>' : '') + vipCard(false, true) +
+        (gets ? '<div class="vip-gets"><span>ועוד נפתח לך</span><ul class="lu-gets">' + gets + '</ul></div>' : '') +
+        '<button class="btn gold" data-act="vip-see" data-kind="open">' + esc(VIP.see) + '</button>' +
+        '<button class="btn text" data-act="vip-later" data-kind="open">' + esc(VIP.later) + '</button>' + vipFine() + '</div>', 'vip-sheet');
+      return;
+    }
+    openSheet('<div class="vip-pop"><h3>' + vipText(kind === 'back' ? VIP.backTitle : VIP.lockedTitle) + '</h3>' + vipCard(true) + vipBar() +
+      '<p class="lead">' + vipHint() + '</p>' + go(kind === 'back' ? VIP.today : VIP.more) +
+      (can ? '<button class="btn text" data-act="vip-later" data-kind="' + kind + '">' + esc(kind === 'back' ? VIP.later : VIP.tomorrow) + '</button>' : '') + vipFine() + '</div>', 'vip-sheet');
+  }
+  function vipOffersSheet() {
+    var P = CFG.partner, ps = vipPartners();
+    openSheet('<div class="compare on-done vip-offers"><h3>' + esc(VIP.name) + '</h3><div class="eyebrow">' + esc(P.doneEyebrow) + '</div>' +
+      offerList(ps, 'vip', true) + '<p class="fine">' + esc(P.notRanking) + '</p>' +
+      '<button class="btn text" data-act="close-sheet">סגירה</button></div>', 'tall vip-sheet');
+  }
+  // the locked card on a page (the profile, the done screen of an investing lesson, the comparison)
+  function vipLockedBox(btn) {
+    return '<div class="vip-box"><b class="vb-title">' + vipText(VIP.lockedTitle) + '</b>' + vipCard(true) + vipBar() + '<p class="vb-hint">' + vipHint() + '</p>' + (btn || '') + vipFine() + '</div>';
+  }
+
   function accountCard() {
     var P = CFG.partner, C = P && P.profile;
     if (!C || !C.enabled) return '';
@@ -3136,6 +3217,7 @@
       // 0.45.3: the card is open to everyone (config.partner.profile.minXp 0); lessons_done tells who sees it early
       track('partner_profile_viewed', { open: u.open, partners: ps.length, to_go_band: u.open ? null : pointsBand(u.toGo), lessons_done: doneCount() });
     }
+    if (!u.open && vipOn()) return vipLockedBox(nextStepBtn('start').replace('class="btn"', 'class="btn gold"'));
     if (!u.open) {
       var lsn = u.lessons[0], pct = fillPct(S.xp / Math.max(1, C.minXp));
       return '<div class="card acct-card locked">' + head + '<p class="fine">' + esc(C.lockedLead) + '</p>' +
@@ -3144,7 +3226,7 @@
           (lsn ? ', או מיד כשמסיימים את השיעור "' + esc(lsn.title) + '".' : '.') + '</span></p>' +
         nextStepBtn('start') + '</div>';
     }
-    return '<div class="card acct-card"><div class="compare on-done">' + head +
+    return '<div class="card acct-card' + (vipOn() ? ' vip-box' : '') + '"><div class="compare on-done">' + head +
       '<div class="eyebrow">' + esc(P.doneEyebrow || 'לא המלצה') + '</div>' +
       '<p class="lead">' + esc(ps.length > 1 ? C.openLead : P.doneLead) + '</p>' +
       // the eyebrow above already says "קישור הפניה · לא המלצה"; the chip repeated it, so the table version leaves it out
@@ -3168,7 +3250,8 @@
   function doneTeaser(s, l) {
     var t = s.mode === 'lesson' && s.firstTime ? teaserInfo(l) : null;
     if (!t) return '';
-    if (teaserSeen[l.id] !== s) { teaserSeen[l.id] = s; track('partner_teaser_viewed', { lesson_id: l.id, place: 'done_teaser', partners: t.ps.length, lessons_done: doneCount() }); }
+    if (teaserSeen[l.id] !== s) { teaserSeen[l.id] = s; track('partner_teaser_viewed', { lesson_id: l.id, place: 'done_teaser', locked: vipLocked(), partners: t.ps.length, lessons_done: doneCount() }); if (vipLocked()) vipMark('a', dayKey()); }
+    if (vipLocked()) return vipLockedBox(''); // 0.74: the button under it already goes on to the next lesson. The mark keeps the 'after' popup from repeating it on home
     var names = t.ps.map(function (p) { return p.name; });
     var who = heAnd(names);
     // 0.45: the highest benefit in big type, three short lines and a full button (11 saw the old card, 2 tapped it)
@@ -3671,6 +3754,7 @@
     colors.slice().reverse().forEach(function (c) { gets += '<li><span class="lu-ic">' + skinSw(c.id, '', 22) + '</span>צבע ' + esc(skinName(c.id)) + '</li>'; });
     if (g && g.added) gets += '<li><span class="lu-ic off">' + ICON.dayoff + '</span>' + (g.added > 1 ? g.added + ' ימי חופש לרצף' : 'יום חופש לרצף') + '</li>';
     buzz(t || sk ? [30, 40, 70] : 30, 'success');
+    if (VIP.popups && vipOn() && !S.team && S.status && !vipLocked() && !vipSeen().o) { vipSheet('open', gets); return; } // 0.74: this level opened the offers
     var glow = glowOn(); // 0.68: the big number, like the streak
     openSheet('<div class="level-up clean' + (glow ? ' glow' : '') + '"><div class="lvl-coin">' + ICON.star + '</div>' +
       (glow ? '<b class="lvl-num">' + r.n + '</b><h3>עלית שלב!</h3>' : '<h3>עלית לשלב ' + r.n + '!</h3>') +
@@ -6154,8 +6238,9 @@
       // 0.68: the week is in the streak card now; the points-per-day chart goes (GPT and Jonathan 19.12)
       (glow ? '' : '<div class="card week"><div class="sk-head"><h2>השבוע שלי</h2><span class="chip">' + learned7() + ' מתוך 7 ימים</span></div>' + weekChart() +
         '<p class="fine">הקו המקווקו הוא היעד היומי.' + (weekHasOff() ? ' עמודה כחולה עם מטרייה: יום חופש לרצף, לא יום למידה.' : '') + '</p></div>') +
+      (vipOn() ? accountCard() : '') + // 0.74: above the colors, which people said they don't care about
       skinsCard() +
-      inviteBar('profile') + (toolInfo('discharge') ? '' : calcCard()) + accountCard() +
+      inviteBar('profile') + (toolInfo('discharge') ? '' : calcCard()) + (vipOn() ? '' : accountCard()) +
       '<div class="sec-head"><h2>הגדרות</h2></div>' +
       '<div class="set-list">' +
         setRow('data-act="explain" data-what="status"', 'המצב שלי', stNow ? esc(stNow.label) : 'לבחור', 'status-card') +
@@ -7188,14 +7273,19 @@
   var askTimer = null, lastTouchAt = 0, askOpenedAt = 0;
   function maybeAsk() {
     clearTimeout(askTimer);
-    if (openAsked || view !== 'home' || sheetOpen || tour || tourDue('home') || !doneCount() || !S.status || !(thanksDue() || socAskDue() || toolsIntroDue() || skinsIntroDue() || installAskState() || notifAskState() || fbInviteDue())) return;
+    // 0.74: 'after' and 'open' come right after a lesson, also when this open already had its popup
+    var vk = function () { var k = vipKind(); return k && (k !== 'back' || !openAsked) ? k : null; };
+    if ((openAsked && !vk()) || view !== 'home' || sheetOpen || tour || tourDue('home') || !doneCount() || !S.status || !(vk() || thanksDue() || socAskDue() || toolsIntroDue() || skinsIntroDue() || installAskState() || notifAskState() || fbInviteDue())) return;
     askTimer = setTimeout(function tick() {
       var quiet = Date.now() - lastTouchAt;
       if (quiet < 700) { askTimer = setTimeout(tick, 700 - quiet); return; }
-      if (openAsked || view !== 'home' || sheetOpen || tour || tourDue('home') || document.visibilityState === 'hidden') return;
-      if (thanksDue()) thanksSheet(thanksDue());
+      var v = vk();
+      if ((openAsked && !v) || view !== 'home' || sheetOpen || tour || tourDue('home') || document.visibilityState === 'hidden') return;
+      if (openAsked) vipSheet(v);
+      else if (thanksDue()) thanksSheet(thanksDue());
       else if (socAskDue()) { openAsked = true; socInviteSheet(S.social.group, null, 'link'); } // 0.31: the group they were invited to comes first
       else if (isStandalone() && notifAskState()) notifAskSheet(); // 0.21: in the home-screen app notifications come first
+      else if (v) vipSheet(v);
       else if (toolsIntroDue()) { openAsked = true; toolsIntro(); } else if (skinsIntroDue()) { openAsked = true; skinsIntro(); }
       else if (installAskState()) installAskSheet(); else if (notifAskState()) notifAskSheet();
       else if (fbInviteDue()) fbInviteSheet(); // 0.54: last, so it never pushes another ask aside
@@ -8175,7 +8265,7 @@
   function skinPointsTo(x) { var L = CFG.levels[x.level - 1]; return L ? Math.max(0, L.min - S.xp) : 0; }
   function skinsOpenCount() { return skinList().filter(function (x) { return x.open; }).length; }
   function newSkinsCount() { return skinList().filter(function (x) { return x.open && (x.level > 1 || x.friends) && S.skins.seen.indexOf(x.id) < 0; }).length; }
-  function skinsIntroDue() { return skinList().length > 0 && S.onboarded && !!S.status && !S.skins.introSeen; }
+  function skinsIntroDue() { return skinList().length > 0 && S.onboarded && !!S.status && !S.skins.introSeen && !vipOn(); } // 0.74: one prize in the popups, the offers
   function skinName(id) { return SKIN_NAME[id] || ''; }
   function markSkinsSeen() {
     var add = skinList().filter(function (x) { return x.open && (x.level > 1 || x.friends) && S.skins.seen.indexOf(x.id) < 0; });
@@ -9549,6 +9639,15 @@
         break;
       }
       case 'preview': sfx.tap(); previewSheet(id, el.getAttribute('data-from') || (el.closest('#sheet') ? 'sheet' : view)); break;
+      case 'vip-lesson': case 'vip-later': case 'vip-see': {
+        var vkind = el.getAttribute('data-kind');
+        sfx.tap();
+        track('vip_popup_tapped', { kind: vkind, action: act.slice(4), lessons_done: doneCount() });
+        if (act === 'vip-lesson') { notesId = null; startLesson(id); }
+        else if (act === 'vip-see') vipOffersSheet();
+        else closeSheet();
+        break;
+      }
       case 'teaser': sfx.tap(); teaserSheet(id); break;
       case 'unit': unitSheet(id); break;
       case 'explain': explainSheet(el.getAttribute('data-what')); break;
