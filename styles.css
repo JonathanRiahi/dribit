@@ -1950,6 +1950,10 @@ details.faq p { padding: 0 14px 12px; color: var(--ink-2); font-size: 15px; line
 /* a step slides in once, when it changes (app.js stepEnter); before, the card and the question replayed a slide on every tap */
 .player .explain-card, .player .q-prompt, .player[class*="qt"] .scenario { animation: none; }
 .player .stage { touch-action: pan-y; }
+/* 0.71.4: a sideways swipe goes back (app.js backStart); the browser keeps only the up and down scroll */
+main.screen, .notes, #sheet .sheet { touch-action: pan-y; }
+html.backing { overflow-x: hidden; }
+html.backing #app { overflow-x: hidden; overflow-x: clip; }
 .stage.in-l { animation: step-in-l .34s cubic-bezier(.2, .85, .25, 1) backwards; }
 .stage.in-r { animation: step-in-r .34s cubic-bezier(.2, .85, .25, 1) backwards; }
 @keyframes step-in-l { from { transform: translateX(-56px); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -2627,15 +2631,45 @@ details.sec-fold[open] summary svg { transform: rotate(90deg); }
 }
 
 /* ---------- 0.73: the calm path (config.calmPath, only for someone who came back) ---------- */
-.done-units {
-  display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 16px; padding: 10px 14px; min-height: 48px;
-  border: 0; border-radius: var(--r-md); background: var(--surface-2); color: var(--ink-2); cursor: pointer;
-  font: inherit; font-size: 16px; font-weight: 700; text-align: start;
+.hero-lesson {
+  position: relative; overflow: hidden; margin-top: 14px; padding: 26px 20px 20px; border-radius: 30px; color: #fff; text-align: center;
+  background: var(--u-deep, var(--brand-deep)); background: color-mix(in srgb, var(--u, #0E6E58) 72%, var(--u-deep, #08503F));
+  display: flex; flex-direction: column; align-items: center; gap: 16px;
 }
-.done-units span { flex: 1; }
-.done-units svg { width: 20px; height: 20px; flex: none; color: var(--gold-deep); }
-.done-units svg:last-child { width: 18px; height: 18px; color: var(--ink-3); }
-.unit-banner.slim { padding: 12px 18px; border-radius: var(--r-md); }
-.unit-banner.slim h2 { flex: 1; min-width: 0; font-size: 19px; margin: 0; line-height: 1.3; }
-.unit-banner.slim .meta { flex: none; margin: 0; font-size: 16px; font-weight: 700; }
-.du-unit { margin: 18px 0 8px; }
+.hero-lesson > .pic { width: 156px; height: 156px; margin: 0; border-radius: 50%; background: rgba(255, 255, 255, .15); display: grid; place-items: center; }
+.hero-lesson > .pic img { width: 104px; height: 104px; }
+.hl-txt h1 { font-family: var(--font-display); font-weight: 600; font-size: 31px; line-height: 1.15; margin: 0; text-wrap: balance; }
+.hl-txt p { font-size: 19px; font-weight: 600; line-height: 1.35; margin: 5px 0 0; text-wrap: balance; }
+.hero-lesson .bar { width: 100%; height: 8px; background: rgba(255, 255, 255, .28); }
+.hero-lesson .bar > i { background: #fff; }
+.btn.hl-go { --b: #fff; --b-deep: rgba(0, 0, 0, .26); --b-ink: var(--u-deep, #08503F); width: 100%; min-height: 60px; font-size: 22px; margin: 0; }
+.hl-line { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 2px 0 0; font-size: 16px; font-weight: 700; }
+.hl-line svg { width: 20px; height: 20px; flex: none; }
+.hl-while { margin-top: 14px; display: grid; gap: 14px; }
+.hl-while .btn { margin: 0; }
+.next-row .chip-new { margin-inline-end: 8px; vertical-align: 2px; }
+.hero-lesson.in > .pic { animation: hl-in .5s cubic-bezier(.2, 1.5, .4, 1) .15s backwards; }
+@keyframes hl-in { from { transform: scale(.4); opacity: 0; } }
+.up-next, .unit-list { margin-top: 26px; }
+.up-next h2, .unit-list h2 { font-family: var(--font-display); font-weight: 600; font-size: 20px; margin: 0 0 4px; }
+.up-next ul, .unit-list ul { list-style: none; margin: 0; padding: 0; }
+.next-row, .unit-row {
+  width: 100%; border: 0; background: none; padding: 0; color: var(--ink); font: inherit; text-align: start; cursor: pointer;
+  display: flex; align-items: center; gap: 14px; min-height: 66px; position: relative;
+}
+.next-row:active, .unit-row:active { opacity: .6; }
+.next-row > .pic, .unit-row > .pic { flex: none; margin: 0; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; background: var(--surface); }
+.next-row > .pic { border: 2px solid var(--line); }
+.next-row > .pic img { width: 28px; height: 28px; }
+.next-row > .pic.sim { background: var(--q-violet); border-color: var(--q-violet); color: #fff; }
+.next-row > .pic.sim svg { width: 24px; height: 24px; }
+.up-next li:not(:last-child) .next-row::after { content: ''; position: absolute; inset-inline-start: 23px; bottom: -9px; width: 2px; height: 18px; background: var(--line); }
+.unit-row > .pic { background: none; width: 40px; }
+.unit-row > .pic img { width: 34px; height: 34px; }
+.next-row .t, .unit-row .t { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+.next-row .t b, .unit-row .t b { font-family: var(--font-display); font-weight: 600; font-size: 18px; }
+.next-row .t span, .unit-row .t span { font-size: 15px; color: var(--ink-2); }
+.unit-list li + li { border-top: 1px solid var(--line); }
+.ur-done { width: 28px; height: 28px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--gold); color: #5A3D00; }
+.ur-done svg { width: 17px; height: 17px; }
+.ur-now { flex: none; font-style: normal; font-size: 14px; font-weight: 700; color: #fff; background: var(--u-deep, var(--brand-deep)); border-radius: 999px; padding: 3px 11px; }
