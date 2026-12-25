@@ -10014,6 +10014,8 @@
     }
     return false;
   }
+  // while the screen moves, the part outside the phone's edge must not make the page wider (the bars would shift along)
+  function backClip(on) { document.documentElement.classList.toggle('backing', on); }
   function backStart(e) {
     bk = null;
     if (!e.touches || e.touches.length !== 1 || tour || !inApp()) return;
@@ -10033,6 +10035,7 @@
       if (Math.abs(dx) <= Math.abs(dy) * 1.5) { bk = null; return; } // an ordinary scroll
       bk.axis = 'x';
       bk.el.style.animation = 'none'; bk.el.style.transition = 'none';
+      backClip(true);
     }
     if (e.cancelable) e.preventDefault();
     bk.dx = dx;
@@ -10044,7 +10047,7 @@
     if (!g || !g.axis) return;
     g.el.style.transition = 'transform .2s ease, opacity .2s ease';
     g.el.style.transform = ''; g.el.style.opacity = '';
-    setTimeout(function () { g.el.style.transition = ''; }, 220);
+    setTimeout(function () { g.el.style.transition = ''; if (!bk) backClip(false); }, 220);
   }
   function backEnd() {
     var g = bk;
@@ -10053,6 +10056,7 @@
     if (!(far > 90 || (far > 45 && v > 0.45)) || view !== g.view || sheetOpen !== g.sheet) { backReset(); return; }
     bk = null;
     var go = function () {
+      backClip(false);
       if (view !== g.view || sheetOpen !== g.sheet || !g.el.isConnected) return;
       lastAct = 'swipe-back'; lastActAt = Date.now();
       track('swipe_back', { from: g.sheet ? 'sheet' : g.view });
