@@ -70,85 +70,44 @@ const SINCE = "timestamp >= toDateTime('2026-11-15 00:00:00')";
     WHERE e.${SINCE} AND ${TE} AND p.c = 'IL' AND p.ia AND p.d0 >= toDate('2026-11-19')
     GROUP BY p.person_id, p.t0, p.d0, p.ds, p.v0 LIMIT 2000`)).map((r) => Object.fromEntries(keys.map((k, i) => [k, r[i]])));
   const yes = (x) => x === true || x === 1 || x === '1' || x === 'true';
-  const per = (r) => (r.d0 <= '2026-12-02' ? 'A 19.11-2.12' : r.d0 <= '2026-12-09' ? 'B 3-9.12' : 'C 10-23.12');
   const el = rows.filter((r) => yes(r.elig));
-  console.log(`iPhone app, Israel, first open 19.11+: ${rows.length} people, ${el.length} with a finished day 1`);
-  const PER = ['A 19.11-2.12', 'B 3-9.12', 'C 10-23.12'];
-  const cell = (xs) => `${xs.filter((r) => yes(r.back1)).length}/${xs.length}`;
-  const tab = (title, f, base) => {
-    const xs = (base ? el.filter(base) : el), g = {};
-    for (const r of xs) { const k = String(f(r)); (g[k] = g[k] || []).push(r); }
-    console.log(`\n=== ${title} === (back next day / people)`);
-    console.log('  group | ' + PER.join(' | ') + ' | all');
-    for (const k of Object.keys(g).sort()) console.log(`  ${k} | ` + PER.map((p) => cell(g[k].filter((r) => per(r) === p))).join(' | ') + ` | ${cell(g[k])}`);
-    console.log(`  TOTAL | ` + PER.map((p) => cell(xs.filter((r) => per(r) === p))).join(' | ') + ` | ${cell(xs)}`);
-  };
-  const fin = (r) => +r.lc0 > 0, med = (a) => { a = a.filter((x) => x !== null && !isNaN(x)).map(Number).sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] : '-'; };
-  const rem = (r) => (+r.on0 > 0 ? '1 reminder on' : +r.ask0 > 0 ? '2 asked, not on' : '3 never asked');
-  tab('all', () => 'all');
-  tab('day 0 lessons', (r) => (+r.ls0 === 0 ? '0 never started' : +r.lc0 === 0 ? '1 started only' : +r.lc0 === 1 ? '2 one' : +r.lc0 === 2 ? '3 two' : '4 three+'));
-  tab('source', (r) => (yes(r.ads) ? 'apple_ads' : r.src || '(before 0.50)'));
-  tab('source, finishers', (r) => (yes(r.ads) ? 'apple_ads' : r.src || '(before 0.50)'), fin);
-  tab('reminder, finishers of day 0', rem, fin);
-  tab('reminder, everyone', rem);
-  tab('status', (r) => r.st || '(not set)');
-  tab('status, finishers', (r) => r.st || '(not set)', fin);
-  tab('hour of first open', (r) => (r.hour < 6 ? '1 00-06' : r.hour < 12 ? '2 06-12' : r.hour < 18 ? '3 12-18' : r.hour < 21 ? '4 18-21' : '5 21-24'));
-  tab('weekday (1 Mon .. 7 Sun)', (r) => r.dow);
-  tab('minutes with activity on day 0', (r) => (r.act0 < 3 ? '1 1-2' : r.act0 < 6 ? '2 3-5' : r.act0 < 11 ? '3 6-10' : r.act0 < 21 ? '4 11-20' : '5 21+'));
-  tab('first version', (r) => r.v0);
-  tab('native app version', (r) => r.nv || '-');
-  tab('iOS major', (r) => String(r.osv || '-').split('.')[0]);
-  tab('ret arm (first seen from 0.60)', (r) => r.ret || '-');
-  tab('rem_ask arm', (r) => r.remask || '-', fin);
-  tab('val arm, from 14.12', (r) => `${r.val || '-'} / saw calculator ${+r.vf > 0}`, (r) => r.d0 >= '2026-12-14');
-  tab('copy arm, from 20.12', (r) => r.copy || '-', (r) => r.d0 >= '2026-12-20');
-  tab('came by a friend or group link', (r) => +r.friend > 0);
-  tab('asked to rate', (r) => +r.rated > 0);
-  tab('opened a second time on day 0', (r) => (+r.opens0 > 1 ? '2+ opens' : '1 open'));
-  tab('version changed on day 0', (r) => (+r.nver > 1 ? 'yes' : 'no'));
-  const line = (name, f) => console.log(`  ${name} | ` + PER.map((p) => f(el.filter((r) => per(r) === p))).join(' | '));
-  console.log('\n=== per period ===\n  measure | ' + PER.join(' | '));
-  const n = (f) => (xs) => `${xs.filter(f).length}/${xs.length}`;
-  line('started a lesson day 0', n((r) => +r.ls0 > 0));
-  line('finished a lesson day 0', n(fin));
-  line('finished 2+ day 0', n((r) => +r.lc0 > 1));
-  line('of finishers: 2+ lessons', (xs) => n((r) => +r.lc0 > 1)(xs.filter(fin)));
-  line('of finishers: asked for a reminder', (xs) => n((r) => +r.ask0 > 0)(xs.filter(fin)));
-  line('of finishers: reminder on', (xs) => n((r) => +r.on0 > 0)(xs.filter(fin)));
-  line('of finishers: saw the goal', (xs) => n((r) => +r.goal0 > 0)(xs.filter(fin)));
-  line('of finishers: tapped next lesson', (xs) => n((r) => +r.nextTap > 0)(xs.filter(fin)));
-  line('opened 12-48 h after the first open (by the clock)', n((r) => +r.clock > 0));
-  line('any event on day 1', n((r) => +r.any1 > 0));
-  line('any event on day 1 but no open counted (measurement gap)', n((r) => +r.any1 > 0 && !yes(r.back1)));
-  line('back on day 2', n((r) => yes(r.back2)));
-  line('back on days 2-7 (elig 8 days)', (xs) => n((r) => yes(r.back27))(xs.filter((r) => yes(r.elig7))));
-  line('not back on day 1, back on days 2-7', (xs) => n((r) => yes(r.back27) && !yes(r.back1))(xs.filter((r) => yes(r.elig7))));
-  line('came back day 1: by a reminder tap', (xs) => n((r) => +r.pc1 > 0)(xs.filter((r) => yes(r.back1))));
-  line('came back day 1: finished a lesson', (xs) => n((r) => +r.lc1 > 0)(xs.filter((r) => yes(r.back1))));
-  line('median minutes with activity day 0', (xs) => med(xs.map((r) => r.act0)));
-  line('median load ms', (xs) => med(xs.map((r) => r.load)));
-  line('people with an error event day 0', n((r) => +r.err > 0));
-  line('finished the tour', n((r) => +r.tourEnd > 0));
-  line('median % wrong day 0, of those who answered', (xs) => med(xs.filter((r) => +r.ans0 > 0).map((r) => Math.round(100 * r.wr0 / r.ans0))));
-  console.log('\n=== by day: people, finished day 0, reminder on, back, finishers back, 21-24h first opens, sources ===');
-  const days = [...new Set(el.map((r) => r.d0))].sort();
-  for (const d of days) { const xs = el.filter((r) => r.d0 === d); const s = {}; xs.forEach((r) => { const k = yes(r.ads) ? 'ads' : r.src || 'old'; s[k] = (s[k] || 0) + 1; });
-    console.log(`  ${d} | ${xs.length} | ${xs.filter(fin).length} | ${xs.filter((r) => +r.on0 > 0).length} | ${xs.filter((r) => yes(r.back1)).length} | ${xs.filter((r) => fin(r) && yes(r.back1)).length} | ${xs.filter((r) => r.hour >= 21).length} | ${JSON.stringify(s)}`); }
-
-  // is it chance? the best and the worst stretch if every person had the same chance to come back (labels shuffled)
-  const back = el.map((r) => (yes(r.back1) ? 1 : 0)), idx = (p) => el.map((r, i) => (per(r) === p ? i : -1)).filter((i) => i >= 0);
-  const iB = idx(PER[1]), iC = idx(PER[2]), rate = (b, ix) => ix.reduce((s, i) => s + b[i], 0) / ix.length;
-  const obs = rate(back, iB) - rate(back, iC); let hit = 0, any = 0; const N = 20000, b = back.slice();
-  const byDay = el.map((r, i) => [r.d0, i]).sort((x, y) => (x[0] < y[0] ? -1 : 1)).map((x) => x[1]);
-  for (let k = 0; k < N; k++) {
-    for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = b[i]; b[i] = b[j]; b[j] = t; }
-    if (rate(b, iB) - rate(b, iC) >= obs - 1e-9) hit++;
-    // any 72 in a row followed by the next 52 people, anywhere in the period
-    const seq = byDay.map((i) => b[i]); let ok = false;
-    const pre = [0]; for (const x of seq) pre.push(pre[pre.length - 1] + x);
-    for (let s = 0; s + 124 <= seq.length && !ok; s++) ok = (pre[s + 72] - pre[s]) / 72 - (pre[s + 124] - pre[s + 72]) / 52 >= obs - 1e-9;
-    if (ok) any++;
-  }
-  console.log(`\nchance: B-C difference ${(100 * obs).toFixed(1)} points. Shuffled labels reach it in ${(100 * hit / N).toFixed(1)}% (this exact split), ${(100 * any / N).toFixed(1)}% (any such split in the period).`);
+  const fin = (r) => +r.lc0 > 0, B = (xs) => `${xs.filter((r) => yes(r.back1)).length}/${xs.length}`;
+  const sub = (r) => (r.d0 <= '2026-12-02' ? 'A 19.11-2.12' : r.d0 === '2026-12-05' ? 'B2 5.12 only' : r.d0 <= '2026-12-09' ? 'B1 3-9.12 without 5.12' : r.d0 <= '2026-12-13' ? 'C1 10-13.12' : r.d0 <= '2026-12-19' ? 'C2 14-19.12' : 'C3 20-23.12');
+  console.log('\n=== sub-periods === all | ads | not ads | not ads, calculator first | not ads, no calculator | finishers | finishers, reminder on');
+  for (const k of [...new Set(el.map(sub))].sort()) { const xs = el.filter((r) => sub(r) === k), na = xs.filter((r) => !yes(r.ads));
+    console.log(`  ${k} | ${B(xs)} | ${B(xs.filter((r) => yes(r.ads)))} | ${B(na)} | ${B(na.filter((r) => +r.vf > 0))} | ${B(na.filter((r) => !(+r.vf > 0)))} | ${B(xs.filter(fin))} | ${B(xs.filter((r) => fin(r) && +r.on0 > 0))}`); }
+  const vs = rows.filter((r) => r.d0 >= '2026-12-14' && r.d0 <= '2026-12-24');
+  console.log('\n=== calculator before lesson 1, 14-24.12 === people | ads | calculator result | started | finished | median active minutes | D1 | days 1-7 any (open windows too)');
+  for (const v of ['value', 'base']) { const xs = vs.filter((r) => r.val === v), m = xs.map((r) => +r.act0).sort((x, y) => x - y);
+    console.log(`  ${v} | ${xs.length} | ${xs.filter((r) => yes(r.ads)).length} | ${xs.filter((r) => +r.vt > 0).length} | ${xs.filter((r) => +r.ls0 > 0).length} | ${xs.filter(fin).length} | ${m[Math.floor(m.length / 2)]} | ${B(xs.filter((r) => yes(r.elig)))} | ${xs.filter((r) => yes(r.elig) && (yes(r.back1) || yes(r.back27))).length}`); }
+  const print = (t, h, rs) => { console.log(`\n=== ${t} ===\n  ${h}`); rs.forEach((r) => console.log('  ' + r.join(' | '))); };
+  const sec = async (t, h, q) => { try { print(t, h, await hogql(q)); } catch (e) { console.log(`\n=== ${t} === FAILED ${e.message}`); } };
+  const NEW = `SELECT person_id, d0 FROM (${PB}) WHERE c = 'IL' AND ia AND d0 >= toDate('2026-11-19')`;
+  const WK = `multiIf(d <= toDate('2026-12-02'), 'A to 2.12', d <= toDate('2026-12-09'), 'B 3-9.12', d <= toDate('2026-12-13'), 'C1 10-13.12', d <= toDate('2026-12-19'), 'C2 14-19.12', 'C3 20.12+')`;
+  const jobs = [
+    ['reminders: people with one on, and taps, everyone on iPhone in Israel', 'dates | turned on (people) | turned off | tapped a reminder (people) | taps | kinds', `
+      SELECT ${WK} AS w, uniqIf(person_id, event = 'native_reminder_on'), uniqIf(person_id, event = 'native_reminder_off'), uniqIf(person_id, event = 'push_clicked'), countIf(event = 'push_clicked'),
+        arrayStringConcat(arraySort(groupUniqArrayIf(${P('kind')}, event = 'push_clicked')), ',')
+      FROM (SELECT *, ${DAY} AS d FROM events WHERE event IN ('native_reminder_on', 'native_reminder_off', 'push_clicked') AND ${SINCE} AND ${T} AND ${P('native')} = 'ios' AND ${P('$geoip_country_code')} = 'IL') GROUP BY w ORDER BY w`],
+    ['reminders planned (0.68.1+)', 'day | people | median planned | next hour min | next hour max | kinds of the next one', `
+      SELECT ${DAY} AS d, uniq(person_id), quantile(0.5)(toFloatOrNull(${P('n')})), min(toFloatOrNull(${P('next_hour')})), max(toFloatOrNull(${P('next_hour')})), arrayStringConcat(groupUniqArray(${P('next_kind')}), ',')
+      FROM events WHERE event = 'reminders_planned' AND ${P('native')} = 'ios' AND ${SINCE} AND ${T} GROUP BY d ORDER BY d`],
+    ['iPhone notification permission (0.69.1+)', 'event / permission | people', `
+      SELECT concat(event, ' ', ${P('permission')}, ' ', ${P('state')}), uniq(person_id) FROM events WHERE event = 'notif_permission' AND ${SINCE} AND ${T} GROUP BY 1 ORDER BY 2 DESC`],
+    ['lesson 1 (0.2), first try per question, new iPhone people, first time', 'question | A people | A right % | B people | B right % | C people | C right %', `
+      SELECT q, countIf(w = 'A'), round(100 * avgIf(ok, w = 'A')), countIf(w = 'B'), round(100 * avgIf(ok, w = 'B')), countIf(w = 'C'), round(100 * avgIf(ok, w = 'C')) FROM (
+        SELECT e.person_id, ${E('question_id')} AS q, argMin(if(${E('correct')} = 'true', 1, 0), e.timestamp) AS ok, any(multiIf(p.d0 <= toDate('2026-12-02'), 'A', p.d0 <= toDate('2026-12-09'), 'B', 'C')) AS w
+        FROM events e INNER JOIN (${NEW}) p ON e.person_id = p.person_id WHERE e.event = 'question_answered' AND ${E('lesson_id')} = '0.2' AND ${E('mode')} = 'lesson' AND e.${SINCE} AND ${ED} = p.d0
+        GROUP BY e.person_id, q) GROUP BY q ORDER BY count() DESC LIMIT 12`],
+    ['people who had already come back once: iPhone opens on later days', 'dates | people-days | people | finished a lesson (people-days) | days in the window', `
+      SELECT w, count(), uniq(pid), countIf(f), uniq(d) FROM (SELECT e.person_id AS pid, ${ED} AS d, ${WK} AS w, countIf(e.event = 'lesson_completed') > 0 AS f, countIf(e.event IN ('app_opened', 'day_started')) AS o
+        FROM events e INNER JOIN (${NEW}) p ON e.person_id = p.person_id WHERE e.${SINCE} AND ${ED} > p.d0 GROUP BY pid, d HAVING o > 0) GROUP BY w ORDER BY w`],
+    ['last thing on day 0 of finishers, by period (not back next day)', 'event | A | B | C', `
+      SELECT le, countIf(w = 'A'), countIf(w = 'B'), countIf(w = 'C') FROM (SELECT e.person_id, argMax(e.event, e.timestamp) AS le, any(multiIf(p.d0 <= toDate('2026-12-02'), 'A', p.d0 <= toDate('2026-12-09'), 'B', 'C')) AS w, countIf(e.event = 'lesson_completed') AS f
+        FROM events e INNER JOIN (${NEW}) p ON e.person_id = p.person_id WHERE e.${SINCE} AND ${ED} = p.d0 AND e.event NOT LIKE '$%' AND e.event NOT IN ('sheet_closed', 'app_hidden', 'session_ended') GROUP BY e.person_id HAVING f > 0) GROUP BY le ORDER BY count() DESC LIMIT 14`],
+    ['personal step answers of finishers', 'answer | A | B | C', `
+      SELECT concat(e.event, ' ', ${E('result')}), uniqIf(e.person_id, p.d0 <= toDate('2026-12-02')), uniqIf(e.person_id, p.d0 > toDate('2026-12-02') AND p.d0 <= toDate('2026-12-09')), uniqIf(e.person_id, p.d0 > toDate('2026-12-09'))
+      FROM events e INNER JOIN (${NEW}) p ON e.person_id = p.person_id WHERE e.${SINCE} AND ${ED} = p.d0 AND e.event IN ('practical_action_shown', 'practical_action_answered', 'practical_action_completed', 'practical_action_skipped', 'reminder_ask_result', 'push_popup_shown', 'review_asked', 'done_next_shown', 'done_next_tapped') GROUP BY 1 ORDER BY 1`]
+  ];
+  await Promise.all(jobs.map((j) => sec(...j)));
 })().catch((e) => { console.error(e.message); process.exit(1); });
