@@ -2373,7 +2373,7 @@
       : view === 'profile' ? renderProfile() : view === 'tools' && toolsTab() ? renderTools()
       : view === 'friends' && socTab() ? renderFriends() : view === 'group' && socTab() && socGroup ? renderGroup() : renderPath();
     root.innerHTML = renderTopbar() + '<main class="screen gutter">' + body + '</main>' + renderLegalBar() + renderNav();
-    if (view === 'home') revealCurrent();
+    if (view === 'home') { revealCurrent(); homeDrawn = true; }
     homeAnims();
     if (view === 'home' && offToast && !sheetOpen) showOffToast();
     tourAfterRender();
@@ -2419,6 +2419,13 @@
   }
   // the next lesson is what people came for: bring it into view, unless a resume, repair or reminder card leads
   // the page; then the page starts at that card (the previous screen may have been scrolled down)
+  // 0.73: Jonathan 25.12 on his own home screen: "למה אני צריך שהאפליקציה תיפתח לי כל כך למעלה ולא על השיעור שלי? ... שלב 4
+  // מתוך 11 ... מבולגן". The "להמשיך מאיפה שהפסקת" card also held the page at its top, so whoever left a lesson in the middle
+  // landed above everything they had finished. For someone who came back the page opens on the next lesson, without that card
+  // and without the level strip. Everything else on the path looks as it did (he turned down a new design, same day).
+  // The first day is not touched (plan 3.1, until 11.1).
+  function calm() { return !!(CFG.calmPath && CFG.calmPath.enabled) && isDayKey(S.firstDay) && S.firstDay !== dayKey() && doneCount() >= 1; }
+  var homeDrawn = false;
   function revealCurrent() {
     var lead = root.querySelector('.pa-check, .resume-card, .repair-card, .energy-card, .reminder-card');
     if (lead) {
@@ -2433,6 +2440,14 @@
     // the path is never cut in half under the top bar
     if (r.bottom + window.scrollY <= window.innerHeight * 0.85) { if (window.scrollY > 0) window.scrollTo(0, 0); return; }
     if (r.top < 96 || r.bottom > window.innerHeight * 0.72) {
+      if (calm()) {
+        // the first time it is already there; later (back from a lesson) the page glides, as before. A lesson near the start of
+        // its unit shows the whole unit title above it, not a title cut by the top bar
+        var bar = root.querySelector('.topbar'), top = (bar ? bar.offsetHeight : 60) + 16, sec = cur.closest('.unit').getBoundingClientRect();
+        var dy = r.bottom - sec.top + top <= window.innerHeight * 0.8 ? sec.top - top : (r.top + r.bottom - window.innerHeight) / 2;
+        window.scrollTo({ top: Math.max(0, window.scrollY + dy), behavior: homeDrawn ? 'smooth' : 'auto' });
+        return;
+      }
       try { cur.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { cur.scrollIntoView(); }
     }
   }
@@ -2512,7 +2527,8 @@
   function homeCards() {
     var html = '';
     var ip = S.inProgress, l = ip && BY_ID[ip.lessonId];
-    if (l && shown(l)) {
+    var started = !!(l && shown(l)), quiet = calm();
+    if (started && !quiet) {
       var pct = fillPct(resumeAt(ip) / Math.max(1, ip.steps.length));
       html += '<button class="resume-card u' + l.unit.id + '" data-act="start" data-id="' + esc(l.id) + '">' +
         '<span class="r-ic">' + ICON.play + '</span>' +
@@ -2527,9 +2543,9 @@
         '<button class="btn gold" data-act="repair">להציל את הרצף</button></div>';
     }
     // 0.14: an empty battery says when the next lesson opens (not while a started lesson waits: that one is free to finish)
-    if (!html) html += energyHomeCard();
+    if (!html && !(quiet && started)) html += energyHomeCard();
     // one ask at a time: resume, then the streak rescue, then the reminder, then the install card
-    if (!html) {
+    if (!html && !(quiet && started)) {
       var rs = reminderCardState();
       if (rs) {
         html += '<div class="card reminder-card"><div class="rc-head"><span class="rc-ic">' + ICON.bell + '</span><div>' +
@@ -2566,8 +2582,8 @@
     var html = inAppBar() + homeCards(), nsk = r.last ? null : skinsAtLevel(r.n + 1)[0];
     // 0.29: the level strip waits for the first finished lesson. On 3.11 "שלב 1 מתוך 11" and "עוד 100 נקודות ליום חופש"
     // were the first things a new person read; without the strip the first thing on the screen is the path
-    var fresh = !doneCount();
-    if (!fresh) html += '<button class="rank-strip' + (nsk ? ' has-skin' : '') + '" data-act="explain" data-what="points">' +
+    var fresh = !doneCount(), quiet = calm();
+    if (!fresh && !quiet) html += '<button class="rank-strip' + (nsk ? ' has-skin' : '') + '" data-act="explain" data-what="points">' +
       '<span class="rank-badge">' + ICON.coins + '</span>' +
       '<span class="rank-txt"><b>' + esc(levelLabel(r)) + '</b><span>' + nextLevelLine(r) + '</span></span>' +
       '<span class="bar gold"><i style="width:' + fillPct(r.pct) + '%"></i></span>' +
@@ -2605,7 +2621,7 @@
         var jm = mapAnim(l, state);
         html += '<div class="node-wrap ' + state + (state === 'current' && fresh ? ' first' : '') + (jm ? ' ' + jm.cls : '') + '" style="--dx:' + dx + 'px' + (jm ? ';--k:' + jm.k : '') + '">' +
           (state === 'current' ? '<div class="start-tip' + (tip.indexOf('etimer') >= 0 ? ' wait' : '') + '">' + tip + '</div>' : '') +
-          '<button class="node ' + state + '" data-act="preview" data-id="' + esc(l.id) + '" aria-label="' + esc(l.title) + '">' + icon + '</button>' +
+          '<button class="node ' + state + '" data-act="' + (quiet && state === 'current' && tip === 'להמשיך' ? 'start' : 'preview') + '" data-id="' + esc(l.id) + '" aria-label="' + esc(l.title) + '">' + icon + '</button>' +
           '<div class="node-label">' + esc(l.title) + '</div></div>';
         if (slot && !slot.before && slot.id === l.id) html += simNode(i + 0.5);
       });
