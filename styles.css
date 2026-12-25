@@ -1950,7 +1950,7 @@ details.faq p { padding: 0 14px 12px; color: var(--ink-2); font-size: 15px; line
 /* a step slides in once, when it changes (app.js stepEnter); before, the card and the question replayed a slide on every tap */
 .player .explain-card, .player .q-prompt, .player[class*="qt"] .scenario { animation: none; }
 .player .stage { touch-action: pan-y; }
-/* 0.71.3: a sideways swipe goes back (app.js backStart); the browser keeps only the up and down scroll */
+/* 0.71.4: a sideways swipe goes back (app.js backStart); the browser keeps only the up and down scroll */
 main.screen, .notes, #sheet .sheet { touch-action: pan-y; }
 html.backing { overflow-x: hidden; }
 html.backing #app { overflow-x: hidden; overflow-x: clip; }
