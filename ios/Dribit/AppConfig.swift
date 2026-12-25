@@ -36,6 +36,24 @@ enum AppConfig {
         return path == prefix || path.hasPrefix(prefix + "/")
     }
 
+    /// 1.0.2: an invitation link (dribit.app/g/ or /i/, and the older dribit.app/app/?ref=share) as the address of the
+    /// app's own page with the same codes. nil for any other link, or one without a proper code: the app then just opens.
+    static func invitation(_ link: URL?) -> URL? {
+        guard let link = link, link.host?.lowercased() == "dribit.app",
+              let given = URLComponents(url: link, resolvingAgainstBaseURL: false)?.queryItems,
+              var page = URLComponents(url: startURL, resolvingAgainstBaseURL: false) else { return nil }
+        let codes: [URLQueryItem] = ["g", "r"].compactMap { name in
+            guard let code = given.first(where: { $0.name == name })?.value?.uppercased(),
+                  code.range(of: "^[A-Z0-9]{4,8}$", options: .regularExpression) != nil else { return nil }
+            return URLQueryItem(name: name, value: code)
+        }
+        guard !codes.isEmpty else { return nil }
+        // "tap" makes every tap a new address: the web app takes the same address twice in a row for a reload and skips it
+        page.queryItems = (page.queryItems ?? []) + [URLQueryItem(name: "ref", value: "share")] + codes
+            + [URLQueryItem(name: "tap", value: String(Int(Date().timeIntervalSince1970)))]
+        return page.url
+    }
+
     #if DEBUG
     /// Test builds only: `-dribitURL <address>` and `-dribitJS <script>` on the launch line let the build workflow open a
     /// given screen in the simulator and take a picture of it.
