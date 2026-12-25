@@ -464,6 +464,7 @@
   function save() {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch (e) { /* ignore */ }
     carrySoon();
+    phoneSoon();
   }
   var FRESH_LOAD = false;
   var S = load();
@@ -7027,14 +7028,14 @@
   function remToHome() {
     if (['lesson', 'done', 'sim', 'home'].indexOf(view) < 0 && !(sheetOpen && sheetHasText())) setView('home');
   }
-  function reminderLand() {
+  function reminderLand(from) {
     var cur = currentLesson();
     // 0.74.1: with no finished lesson only the 'resume' reminder brings people here, back to the lesson they left
     if (!cur || !S.onboarded || (!doneCount() && !(S.inProgress && S.inProgress.lessonId === cur.id))) return;
     if (paGoalDue()) { openAsked = true; remToHome(); return; } // 0.50: the goal card at the top of home comes first, with nothing over it
     openAsked = true;
     remToHome();
-    setTimeout(function () { if (view === 'home' && !sheetOpen && !tour) previewSheet(cur.id, 'reminder'); }, 500);
+    setTimeout(function () { if (view === 'home' && !sheetOpen && !tour) previewSheet(cur.id, from || 'reminder'); }, 500);
   }
   function nativeReminderPlan() {
     if (!IS_NATIVE) { webReminderPlan(); return; } // 0.56: the web's lines are planned at the same moments
@@ -7085,7 +7086,102 @@
   function nativeReminderTapped() {
     nativeCall('launch.info').then(function (r) {
       if (r && r.notification) { var tp = remTapProps(r.notification.id); tp.app_open = true; tp.kind = r.notification.kind || 'daily'; track('push_clicked', tp); reminderLand(); }
+      else if (r && r.place) phonePlace(r.place);
     }).catch(function () { /* ignore */ });
+  }
+  // ---------- 0.75: the iPhone's own places (app 1.0.2): the streak widget and the menu of a long press on the icon ----------
+  // The page works out what they show and hands it to the phone, so every word in them changes here, without an app update.
+  // The widget gets two weeks ahead, because it goes on showing the right thing on days the app is not opened.
+  // Not mentioned anywhere in the app until 11.1 (plan 3.1).
+  var PHONE_DAYS = 14, phoneTimer = null, phoneSent = {};
+  // the streak i days from now if no lesson comes before that day, and whether days off are what keeps it
+  function streakAhead(i) {
+    var n = currentStreak(), missed = S.lastDay === dayKey() ? i - 1 : i;
+    if (!n || !isDayKey(S.lastDay)) return { n: 0, missed: 0 };
+    if (missed <= 0) return { n: n, missed: 0, left: S.daysOff || 0 };
+    var covered = DO.enabled && n >= DO.minStreak && S.daysOff >= missed && dayKey(addDays(parseDay(S.lastDay), 1)) >= (S.offSince || '');
+    return covered ? { n: n, missed: missed, left: S.daysOff - missed } : { n: 0, missed: 0 };
+  }
+  function widgetData() {
+    var today = new Date(), learned = S.lastDay === dayKey(), nx = currentLesson(), days = [];
+    for (var i = 0; i < PHONE_DAYS; i++) {
+      var day = addDays(today, i), st = streakAhead(i), done = i === 0 && learned, safe = DO.enabled && st.n >= DO.minStreak && st.left > 0, week = '';
+      for (var w = 0; w < 7; w++) {
+        var d = addDays(day, w - day.getDay()), k = dayKey(d), ahead = daysBetween(dayKey(today), k);
+        week += S.days[k] > 0 ? '1' : S.offUsed.indexOf(k) >= 0 || (st.missed && ahead < i && ahead >= i - st.missed) ? 'o' : '-';
+      }
+      days.push({ d: dayKey(day), n: st.n, done: done, week: week,
+        label: st.n === 1 ? 'יום ברצף' : 'ימים ברצף',
+        line: done ? 'השיעור של היום נעשה' : st.n ? 'שיעור אחד, והרצף ממשיך' : 'שיעור אחד, ומתחיל רצף',
+        eve: done ? '' : !st.n ? '' : safe ? 'יום חופש שומר על הרצף הלילה' : 'הרצף נגמר בחצות',
+        hot: !done && st.n > 0 && !safe,
+        short: done ? 'היום נעשה' : st.n ? 'חסר שיעור' : 'מתחילים היום' });
+    }
+    return { v: 1, eveHour: 19, start: 'מתחילים רצף היום', nextLabel: 'השיעור הבא', next: nx ? nx.title : '', days: days };
+  }
+  function shortcutData() {
+    var nx = currentLesson(), left = toolInfo('left_at_discharge'), out = [];
+    if (!S.onboarded || !doneCount()) return out;
+    if (nx) out.push({ id: 'next', title: 'השיעור הבא', sub: nx.title, icon: 'play.fill' });
+    if (left && left.open) out.push({ id: 'left', title: leftSoldier() ? 'כמה יישאר לי בשחרור?' : 'כמה יישאר לי בצד?', sub: '', icon: 'shekelsign.circle.fill' });
+    return out;
+  }
+  // only what changed goes to the phone; an app from before 1.0.2 does not know these calls and is not asked again
+  function phonePut(cmd, args, then) {
+    var j = JSON.stringify(args);
+    if (phoneSent[cmd] === false || phoneSent[cmd] === j) return;
+    phoneSent[cmd] = j;
+    nativeCall(cmd, args).then(function (r) { if (then) then(r); }, function (e) { phoneSent[cmd] = /unknown command/.test(String(e && e.message || e)) ? false : null; });
+  }
+  function phoneSync() {
+    clearTimeout(phoneTimer); phoneTimer = null;
+    if (!IS_NATIVE || !DATA) return;
+    try {
+      phonePut('widget.set', { data: JSON.stringify(widgetData()) }, widgetsNoted);
+      phonePut('shortcuts.set', { items: shortcutData() });
+    } catch (e) { /* the widget never stops the app */ }
+  }
+  function phoneSoon() {
+    if (!IS_NATIVE || phoneTimer) return;
+    phoneTimer = setTimeout(phoneSync, 400);
+  }
+  // the phone answers with the widgets that are on its screens (small, medium, lock). Jonathan, 25.12: "שנדע מי הוסיף את
+  // זה": widget_added / widget_removed, and on the person: has_widget, widgets, widget_first_added
+  function widgetsNoted(r) {
+    if (!r || !r.widgets) return;
+    var now = r.widgets.slice().sort(), KEY = 'dribit.widgets', was;
+    try {
+      was = (localStorage.getItem(KEY) || '').split(',').filter(Boolean);
+      if (now.join() === was.join()) return;
+      localStorage.setItem(KEY, now.join());
+    } catch (e) { return; }
+    var added = now.filter(function (k) { return was.indexOf(k) < 0; }), gone = was.filter(function (k) { return now.indexOf(k) < 0; });
+    var send = function (event, kinds) {
+      if (!kinds.length) return;
+      var p = { kinds: kinds.join(), widgets: now.join() || 'none', streak: currentStreak(), lessons_done: doneCount(), days_since_first: daysBetween(S.firstDay, dayKey()),
+        $set: { has_widget: now.length > 0, widgets: now.join() || 'none' } };
+      if (event === 'widget_added') p.$set_once = { widget_first_added: dayKey() };
+      track(event, p);
+    };
+    send('widget_removed', gone);
+    send('widget_added', added);
+  }
+  // a tap on the widget or on a line of the icon's menu
+  function phonePlace(p) {
+    var left = p.what === 'left', from = p.from === 'shortcut' ? 'shortcut' : 'widget';
+    track(from + '_opened', { what: left ? 'left_at_discharge' : 'next_lesson', streak: currentStreak(), done_today: S.lastDay === dayKey(), lessons_done: doneCount() });
+    if (!left) {
+      // whoever tapped "the next lesson" gets it, also when a popup or another sheet is over home (typed text is kept)
+      if (view === 'home' && sheetOpen && !sheetHasText() && currentLesson() && doneCount()) { openAsked = true; closeSheet(); }
+      reminderLand(from); return;
+    }
+    var t = toolInfo('left_at_discharge');
+    if (!t || !t.open || !S.onboarded || (sheetOpen && sheetHasText())) return;
+    openAsked = true;
+    if (view === 'lesson' && session) leaveSession('shortcut');
+    if (view === 'sim') simLeave('shortcut');
+    if (view !== 'tools') setView('tools');
+    setTimeout(function () { if (view === 'tools') openTool('left_at_discharge', 'shortcut'); }, 300);
   }
   // 0.45.4 with iPhone app 1.0.1 (Jonathan 2.12: "איך אפשר לדעת אם האנשים האלה איכותיים... ספציפית מהאפל אדס"): once per
   // device, ask Apple (AdServices, through the app) whether this install came from an Apple Ads ad, and keep the answer
@@ -10602,8 +10698,8 @@
     setInterval(enTick, 1000); // 0.14: battery countdowns
     window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferredInstall = e; });
     if (IS_NATIVE) {
-      window.addEventListener('dribitnative', function (e) { if (e.detail && e.detail.type === 'notification_open') nativeReminderTapped(); });
-      document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') nativeReminderSync(); });
+      window.addEventListener('dribitnative', function (e) { if (e.detail && (e.detail.type === 'notification_open' || e.detail.type === 'place_open')) nativeReminderTapped(); });
+      document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { nativeReminderSync(); if (phoneSent['widget.set']) phoneSent['widget.set'] = null; phoneSoon(); } else phoneSync(); }); // coming back asks again: a widget may have been added meanwhile
     }
     window.addEventListener('appinstalled', function () { track('app_installed', { method: 'appinstalled' }); S.installHidden = true; S.installSeen = true; save(); if (view === 'home') render(); });
     // iOS starts audio only from a touch
@@ -10731,6 +10827,7 @@
     retPending = null;
     registerSW();
     syncPush();
+    phoneSoon();
     socQuiet(false);
     flush();
   }
