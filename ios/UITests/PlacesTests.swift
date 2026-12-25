@@ -23,7 +23,13 @@ final class PlacesTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-dribitJS", "window.__seed='widget'; if (!localStorage.getItem('seeded')) { localStorage.setItem('seeded', '1'); \(seed) }"]
         app.launch()
-        sleep(25) // the first load, the made-up progress, and the load after it
+        // a question of the phone may still be on screen from the step before (the reminder); it also holds back the home button
+        let question = board.alerts.buttons.firstMatch
+        if question.waitForExistence(timeout: 5) { question.tap() }
+        // the first load, the made-up progress, and the load after it: the build machine can take a minute for these
+        let streak = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "הרצף של 4 ימים")).firstMatch
+        if !streak.waitForExistence(timeout: 90) { shoot("p0-no-streak") }
+        sleep(3)
         return app
     }
 
