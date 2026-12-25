@@ -2626,3 +2626,45 @@ details.sec-fold[open] summary svg { transform: rotate(90deg); }
 @media (prefers-reduced-motion: reduce) {
   .fx-rich.just .match .tile-btn.matched, .tile-btn.pop, .fx-rich.just.near .verdict h3 { animation: none; }
 }
+
+/* ---------- 0.74: the offers as something you earn (config.partner.vip) ----------
+   Always dark green and gold, in light and dark mode and in every color: the tokens are set again on the box, so the offer
+   cards inside (.otable, .offer) take them without rules of their own. */
+.vip-box, .sheet.vip-sheet {
+  --surface: #17332C; --surface-2: #1F3E36; --ink: #F8F4E6; --ink-2: #C9D6CF; --ink-3: #A3B7AE; --line: rgba(255, 255, 255, .16);
+  --brand: #F2C75C; --brand-deep: #B7820F; --brand-soft: #2A3A24; --on-brand: #2A1E00; --brand-img: none;
+  --gold: #F2B630; --gold-deep: #B7820F; --gold-soft: rgba(242, 182, 48, .18); --gold-ink: #FFD873;
+  --ok-bg: #1D4232; --ok-ink: #6FDCA0; --o-well: rgba(255, 255, 255, .08); --o-bg: #17332C;
+  color: var(--ink); background: radial-gradient(circle at 50% 0, #1C4A3E 0, #0C211C 75%);
+}
+.vip-box { display: flex; flex-direction: column; gap: 14px; padding: 18px 16px; border: 1.5px solid #C9A24A; border-radius: var(--r-lg); }
+.card.acct-card.vip-box h2 { color: #F7DF9E; }
+.vip-box .vb-title { font-family: var(--font-display); font-weight: 600; font-size: 20px; line-height: 1.25; color: #F7DF9E; text-wrap: balance; }
+.vip-box .vb-hint { margin: 0; font-size: 15px; line-height: 1.45; color: var(--ink-2); }
+.vip-card {
+  display: flex; flex-direction: column; gap: 3px; padding: 16px 18px; border: 1.5px solid #C9A24A; border-radius: 22px; text-align: start;
+  background: linear-gradient(135deg, #17332C, #0C1D19 55%, #2A2A17); box-shadow: 0 12px 28px rgba(0, 0, 0, .35); color: #F8F4E6;
+}
+.vip-card.tilt { transform: rotate(-2deg); margin: 8px 4px; }
+.vc-top { display: flex; justify-content: space-between; align-items: center; font: 600 17px var(--font-display); color: #F7DF9E; }
+.vc-top svg { width: 24px; height: 24px; color: #F2C75C; }
+.vip-card .vc-sum { margin-top: 8px; font: 700 36px/1.15 var(--font-display); color: #fff; }
+.vip-card:not(.locked) .vc-sum { font-size: 29px; }
+.vc-sub { text-wrap: balance; font-size: 15px; font-weight: 600; line-height: 1.4; color: #C9D6CF; }
+.vc-logos { display: flex; gap: 9px; margin-top: 12px; }
+.vip-card .offer-logo { width: 40px; height: 40px; border-radius: 11px; }
+.vip-card.locked .offer-logo { filter: grayscale(1) brightness(.8); }
+.vip-bar { display: flex; flex-direction: column; gap: 7px; }
+.vip-bar .bar { height: 12px; background: rgba(255, 255, 255, .16); }
+.vip-bar .vb-num { font-size: 15px; font-weight: 700; color: #F7DF9E; }
+.vip-pop, .vip-offers { display: flex; flex-direction: column; gap: 14px; }
+.vip-pop h3, .vip-offers h3 { font-size: 25px; line-height: 1.25; color: #F7DF9E; text-wrap: balance; }
+.vip-pop .lead { margin: 0; color: var(--ink-2); }
+.vip-pop.open { text-align: center; }
+.vip-pop .btn.text, .vip-offers .btn.text { margin-top: -6px; color: var(--ink-2); }
+.vip-fine { margin: 0; text-align: center; font-size: 13.5px; color: var(--ink-3); }
+.vip-gets { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--ink-2); }
+.cmp-opt > .vip-box { margin-top: 4px; }
+.gift-chips .gc-ic.vip { color: var(--gold-ink); }
+@media (max-width: 345px) { .vip-card .vc-sum { font-size: 30px; } .vip-card:not(.locked) .vc-sum { font-size: 25px; } }
+@media (max-height: 620px) { .vip-pop:not(.open) .lead { display: none; } .vip-pop { gap: 10px; } .vip-pop .vc-logos { margin-top: 8px; } .vip-pop h3 { font-size: 21px; } }
