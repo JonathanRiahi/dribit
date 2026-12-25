@@ -18,6 +18,8 @@ final class WebViewController: UIViewController {
     private var patience: DispatchWorkItem?
     /// The page of an invitation link that opened the app (AppConfig.invitation), until the site answered with it.
     var invitation: URL?
+    /// The phone closed the app by itself while it was in the background (SceneDelegate); false = the person closed it.
+    var broughtBack = false
 
     override var preferredStatusBarStyle: UIStatusBarStyle {
         chromeColor.isLight ? .darkContent : .lightContent
@@ -53,7 +55,7 @@ final class WebViewController: UIViewController {
         configuration.mediaTypesRequiringUserActionForPlayback = []
         configuration.applicationNameForUserAgent = "Mobile/15E148 DribitApp/\(AppConfig.version)"
         let content = configuration.userContentController
-        content.addUserScript(WKUserScript(source: Bridge.script(), injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        content.addUserScript(WKUserScript(source: Bridge.script(broughtBack: broughtBack), injectionTime: .atDocumentStart, forMainFrameOnly: true))
         content.addScriptMessageHandler(Bridge(owner: self), contentWorld: .page, name: "dribit")
         #if DEBUG
         // test builds never report usage: the build machine is not a person, and must not show up in the numbers
@@ -106,6 +108,7 @@ final class WebViewController: UIViewController {
         }
         network.start(queue: DispatchQueue(label: "dribit.network"))
 
+        note("opened \(broughtBack ? "kept" : "closed")")
         load()
     }
 
@@ -378,14 +381,16 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         self.owner = owner
     }
 
-    /// bridge.js with the app's version filled in.
-    static func script() -> String {
+    /// bridge.js with the app's version filled in, and how this opening of the app came about.
+    static func script(broughtBack: Bool) -> String {
         guard let url = Bundle.main.url(forResource: "bridge", withExtension: "js"),
               let source = try? String(contentsOf: url, encoding: .utf8) else { return "" }
         return source
             .replacingOccurrences(of: "%VERSION%", with: AppConfig.version)
             .replacingOccurrences(of: "%BUILD%", with: AppConfig.build)
             .replacingOccurrences(of: "%OS%", with: UIDevice.current.systemVersion)
+            .replacingOccurrences(of: "%OPENING%", with: UUID().uuidString)
+            .replacingOccurrences(of: "%HOW%", with: broughtBack ? "kept" : "closed")
     }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage,
