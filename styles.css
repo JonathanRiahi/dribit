@@ -2625,3 +2625,17 @@ details.sec-fold[open] summary svg { transform: rotate(90deg); }
 @media (prefers-reduced-motion: reduce) {
   .fx-rich.just .match .tile-btn.matched, .tile-btn.pop, .fx-rich.just.near .verdict h3 { animation: none; }
 }
+
+/* ---------- 0.73: the calm path (config.calmPath, only for someone who came back) ---------- */
+.done-units {
+  display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 16px; padding: 10px 14px; min-height: 48px;
+  border: 0; border-radius: var(--r-md); background: var(--surface-2); color: var(--ink-2); cursor: pointer;
+  font: inherit; font-size: 16px; font-weight: 700; text-align: start;
+}
+.done-units span { flex: 1; }
+.done-units svg { width: 20px; height: 20px; flex: none; color: var(--gold-deep); }
+.done-units svg:last-child { width: 18px; height: 18px; color: var(--ink-3); }
+.unit-banner.slim { padding: 12px 18px; border-radius: var(--r-md); }
+.unit-banner.slim h2 { flex: 1; min-width: 0; font-size: 19px; margin: 0; line-height: 1.3; }
+.unit-banner.slim .meta { flex: none; margin: 0; font-size: 16px; font-weight: 700; }
+.du-unit { margin: 18px 0 8px; }

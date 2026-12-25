@@ -2369,7 +2369,7 @@
       : view === 'profile' ? renderProfile() : view === 'tools' && toolsTab() ? renderTools()
       : view === 'friends' && socTab() ? renderFriends() : view === 'group' && socTab() && socGroup ? renderGroup() : renderPath();
     root.innerHTML = renderTopbar() + '<main class="screen gutter">' + body + '</main>' + renderLegalBar() + renderNav();
-    if (view === 'home') revealCurrent();
+    if (view === 'home') { revealCurrent(); homeDrawn = true; } else calmKeep = null;
     homeAnims();
     if (view === 'home' && offToast && !sheetOpen) showOffToast();
     tourAfterRender();
@@ -2415,6 +2415,7 @@
   }
   // the next lesson is what people came for: bring it into view, unless a resume, repair or reminder card leads
   // the page; then the page starts at that card (the previous screen may have been scrolled down)
+  var homeDrawn = false;
   function revealCurrent() {
     var lead = root.querySelector('.pa-check, .resume-card, .repair-card, .energy-card, .reminder-card');
     if (lead) {
@@ -2429,7 +2430,8 @@
     // the path is never cut in half under the top bar
     if (r.bottom + window.scrollY <= window.innerHeight * 0.85) { if (window.scrollY > 0) window.scrollTo(0, 0); return; }
     if (r.top < 96 || r.bottom > window.innerHeight * 0.72) {
-      try { cur.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { cur.scrollIntoView(); }
+      // 0.73: the first time home is drawn it is already on the lesson; later (back from a lesson) the page glides there
+      try { cur.scrollIntoView({ block: 'center', behavior: calm() && !homeDrawn ? 'auto' : 'smooth' }); } catch (e) { cur.scrollIntoView(); }
     }
   }
 
@@ -2449,15 +2451,15 @@
   }
 
   function renderTopbar() {
-    var st = currentStreak(), k = DO.enabled ? S.daysOff : 0;
+    var st = currentStreak(), k = DO.enabled ? S.daysOff : 0, quiet = calm();
     return '<header class="topbar gutter">' +
       '<div class="brandmark">' + esc(CFG.appName) + '</div>' +
       '<div class="stats">' +
         '<button class="stat flame' + (st ? '' : ' off') + '" data-act="explain" data-what="streak" aria-label="' + (st ? 'רצף: ' + plural(st, 'יום אחד', 'ימים') : 'אין רצף') + (k ? '. ימי חופש לרצף: ' + k : '') + '">' +
-          ICON.flame + st + (k ? '<i class="off-badge" aria-hidden="true">' + ICON.dayoff + k + '</i>' : '') + '</button>' +
-        energyStat() +
+          ICON.flame + st + (k && !quiet ? '<i class="off-badge" aria-hidden="true">' + ICON.dayoff + k + '</i>' : '') + '</button>' +
+        (quiet && enFree() ? '' : energyStat()) +
         '<button class="stat xp" data-act="explain" data-what="points" aria-label="נקודות: ' + S.xp + '. בשביל מה הן?">' + ICON.coin + fmt(S.xp) + '</button>' +
-        '<button class="stat goal" data-act="explain" data-what="goal" aria-label="יעד יומי: ' + todayXp() + ' מתוך ' + S.goalXp + '">' + goalRing(28) + '</button>' +
+        (quiet ? '' : '<button class="stat goal" data-act="explain" data-what="goal" aria-label="יעד יומי: ' + todayXp() + ' מתוך ' + S.goalXp + '">' + goalRing(28) + '</button>') +
       '</div></header>';
   }
 
@@ -2508,7 +2510,8 @@
   function homeCards() {
     var html = '';
     var ip = S.inProgress, l = ip && BY_ID[ip.lessonId];
-    if (l && shown(l)) {
+    var started = !!(l && shown(l)), quiet = calm();
+    if (started && !quiet) {
       var pct = fillPct(resumeAt(ip) / Math.max(1, ip.steps.length));
       html += '<button class="resume-card u' + l.unit.id + '" data-act="start" data-id="' + esc(l.id) + '">' +
         '<span class="r-ic">' + ICON.play + '</span>' +
@@ -2523,9 +2526,9 @@
         '<button class="btn gold" data-act="repair">להציל את הרצף</button></div>';
     }
     // 0.14: an empty battery says when the next lesson opens (not while a started lesson waits: that one is free to finish)
-    if (!html) html += energyHomeCard();
+    if (!html && !(quiet && started)) html += energyHomeCard();
     // one ask at a time: resume, then the streak rescue, then the reminder, then the install card
-    if (!html) {
+    if (!html && !(quiet && started)) {
       var rs = reminderCardState();
       if (rs) {
         html += '<div class="card reminder-card"><div class="rc-head"><span class="rc-ic">' + ICON.bell + '</span><div>' +
@@ -2556,14 +2559,45 @@
   // the "trial version" line in the profile. Not in the App Store app: the store takes finished apps only, so there it is a plain "rate us" line
   var PILOT = !!CFG.pilot && !IS_NATIVE;
 
+  // ---------- 0.73: the calm path ----------
+  // Jonathan 25.12 on his own home screen: "למה אני צריך שהאפליקציה תיפתח לי כל כך למעלה ולא על השיעור שלי? ... מבולגן מדי.
+  // ללקוח אמור להיות כמה שיותר קל". The app opens on the next lesson: no level strip and no resume card (the circle itself
+  // says "להמשיך"), units already finished are one line, a unit's title is one short line, and the top bar keeps the
+  // streak, the battery and the points. Only for someone who came back (plan 3.1 freezes the first day until 11.1): day 0
+  // is drawn exactly as before.
+  function calm() { return !!(CFG.calmPath && CFG.calmPath.enabled) && isDayKey(S.firstDay) && S.firstDay !== dayKey() && doneCount() >= 1; }
+  function unitDone(u) { return u.vis.length > 0 && u.vis.every(function (l) { return isDone(l.id); }); }
+  // the unit whose last lesson was just finished stays open until another screen is opened, so its gold circles are seen
+  var calmKeep = null;
+  function foldedUnits() { return UNITS.filter(function (u) { return unitDone(u) && u.id !== calmKeep; }); }
+  function unitsWord(n) { return n === 1 ? 'יחידה אחת' : n === 2 ? 'שתי יחידות' : n + ' יחידות'; }
+  function doneUnitsRow(list) {
+    return !list.length ? '' : '<button class="done-units" data-act="done-units">' + ICON.check + '<span>סיימת ' + unitsWord(list.length) + '</span>' + ICON.chevron + '</button>';
+  }
+  function doneUnitsSheet() {
+    var list = foldedUnits();
+    if (!list.length) return;
+    track('done_units_opened', { units: list.length, lessons_done: doneCount() });
+    openSheet('<h3>מה שכבר סיימת</h3><p class="lead">לחיצה על שיעור פותחת אותו שוב.</p>' +
+      list.map(function (u) {
+        return '<div class="eyebrow du-unit">יחידה ' + u.n + ' · ' + esc(u.title) + '</div><ul class="lesson-list">' + u.vis.map(function (l) {
+          return '<li><button class="lesson-row done" data-act="preview" data-id="' + esc(l.id) + '"><span class="dot">' + ICON.check + '</span>' +
+            '<span class="t"><b>' + esc(l.title) + '</b></span>' + ICON.chevron + '</button></li>';
+        }).join('') +
+        (SIM && S.sim.done > 0 && u === UNITS[0] ? '<li><button class="lesson-row done" data-act="sim-preview" data-from="done_units"><span class="dot">' + ICON.wallet + '</span>' +
+          '<span class="t"><b>אתגר: ' + esc(SIM.title) + '</b></span>' + ICON.chevron + '</button></li>' : '') + '</ul>';
+      }).join(''), 'tall');
+  }
+
   function renderPath() {
-    var cur = currentLesson();
+    var cur = currentLesson(), quiet = calm();
+    if (quiet && justMap && justMap.done.length && BY_ID[justMap.done[0]]) calmKeep = BY_ID[justMap.done[0]].unit.id;
     var r = levelInfo(S.xp);
     var html = inAppBar() + homeCards(), nsk = r.last ? null : skinsAtLevel(r.n + 1)[0];
     // 0.29: the level strip waits for the first finished lesson. On 3.11 "שלב 1 מתוך 11" and "עוד 100 נקודות ליום חופש"
     // were the first things a new person read; without the strip the first thing on the screen is the path
     var fresh = !doneCount();
-    if (!fresh) html += '<button class="rank-strip' + (nsk ? ' has-skin' : '') + '" data-act="explain" data-what="points">' +
+    if (!fresh && !quiet) html += '<button class="rank-strip' + (nsk ? ' has-skin' : '') + '" data-act="explain" data-what="points">' +
       '<span class="rank-badge">' + ICON.coins + '</span>' +
       '<span class="rank-txt"><b>' + esc(levelLabel(r)) + '</b><span>' + nextLevelLine(r) + '</span></span>' +
       '<span class="bar gold"><i style="width:' + fillPct(r.pct) + '%"></i></span>' +
@@ -2580,18 +2614,24 @@
       // 0.45: on the first day the goal is lessons
       var fg = firstDayGoal(), fl = fg - doneCount();
       if (fl > 0) html += '<p class="nudge">' + ICON.target + '<span>' + (fl === 1 ? 'עוד שיעור אחד' : 'עוד ' + fl + ' שיעורים') + ' ליעד של היום הראשון (' + fg + ' שיעורים).</span></p>';
-    } else if (cur && today > 0 && today < S.goalXp) {
+    } else if (cur && !quiet && today > 0 && today < S.goalXp) {
       html += '<p class="nudge">' + ICON.target + '<span>עוד ' + fmt(S.goalXp - today) + ' נקודות ליעד היומי.</span></p>';
     }
+    var folded = quiet && cur ? foldedUnits() : []; // the whole course done: everything stays in view
+    html += doneUnitsRow(folded);
     UNITS.forEach(function (u) {
+      if (folded.indexOf(u) >= 0) return;
       var done = u.vis.filter(function (l) { return isDone(l.id); }).length;
       var img = unitImg(u);
-      html += '<section class="unit u' + u.id + '">' +
-        '<button class="unit-banner" data-act="unit" data-id="' + u.id + '"><span class="txt"><span class="eyebrow">יחידה ' + u.n + '</span>' +
+      html += '<section class="unit u' + u.id + '">' + (quiet
+        ? '<button class="unit-banner slim" data-act="unit" data-id="' + u.id + '" aria-label="יחידה ' + u.n + ': ' + esc(u.title) + '. ' + done + ' מתוך ' + u.vis.length + ' שיעורים">' +
+          '<h2>' + esc(u.title) + '</h2><span class="meta">' + ltr(done + '/' + u.vis.length) + '</span></button>'
+        : '<button class="unit-banner" data-act="unit" data-id="' + u.id + '"><span class="txt"><span class="eyebrow">יחידה ' + u.n + '</span>' +
         '<h2>' + esc(u.title) + '</h2><span class="meta">' + done + ' מתוך ' + u.vis.length + ' שיעורים</span>' +
         '<span class="ubar"><i style="width:' + (done || (cur && cur.unit === u) ? fillPct(done / u.vis.length) : 0) + '%"></i></span></span>' +
-        '<span class="art' + (img ? ' pic' : '') + '">' + (img ? '<img src="' + esc(img) + '" alt="">' : u.n) + '</span></button>' +
-        skipChip(u) + '<div class="path">';
+        '<span class="art' + (img ? ' pic' : '') + '">' + (img ? '<img src="' + esc(img) + '" alt="">' : u.n) + '</span></button>') +
+        // the skip test of the unit being learned waits on the unit's sheet and on the locked lessons' cards
+        (quiet && cur && cur.unit === u ? '' : skipChip(u)) + '<div class="path">';
       u.vis.forEach(function (l, i) {
         var state = isDone(l.id) ? 'done' : (cur && cur.id === l.id ? 'current' : allOpen() || JUMP === l.id ? 'open' : 'locked');
         var dx = Math.round(Math.sin(i * 1.1) * 70);
@@ -2605,8 +2645,8 @@
           '<div class="node-label">' + esc(l.title) + '</div></div>';
         if (slot && !slot.before && slot.id === l.id) html += simNode(i + 0.5);
       });
-      var unitDone = done === u.vis.length;
-      html += '<div class="unit-end' + (unitDone ? ' won' : '') + '">' + ICON.trophy + '<span>' + (unitDone ? 'סיימת את היחידה' : 'סוף יחידה ' + u.n) + '</span></div>';
+      var won = done === u.vis.length;
+      html += '<div class="unit-end' + (won ? ' won' : '') + '">' + ICON.trophy + '<span>' + (won ? 'סיימת את היחידה' : 'סוף יחידה ' + u.n) + '</span></div>';
       html += '</div></section>';
     });
     html += '<p class="course-end">' + (cur ? 'עוד ' + (LESSONS.length - doneCount()) + ' שיעורים עד סוף הקורס' : 'סיימת את כל הקורס. כל הכבוד!') + '</p>';
@@ -9441,6 +9481,7 @@
       case 'preview': sfx.tap(); previewSheet(id, el.getAttribute('data-from') || (el.closest('#sheet') ? 'sheet' : view)); break;
       case 'teaser': sfx.tap(); teaserSheet(id); break;
       case 'unit': unitSheet(id); break;
+      case 'done-units': sfx.tap(); doneUnitsSheet(); break;
       case 'explain': explainSheet(el.getAttribute('data-what')); break;
       case 'src': {
         var sx = srcOf({ src: el.getAttribute('data-src') });
