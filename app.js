@@ -6976,12 +6976,26 @@
     if (!IS_NATIVE || phoneTimer) return;
     phoneTimer = setTimeout(phoneSync, 400);
   }
-  // the phone answers with the widgets that are on its screens (small, medium, lock): reported when that changes
+  // the phone answers with the widgets that are on its screens (small, medium, lock). Jonathan, 25.12: "שנדע מי הוסיף את
+  // זה": widget_added / widget_removed, and on the person: has_widget, widgets, widget_first_added
   function widgetsNoted(r) {
     if (!r || !r.widgets) return;
-    var now = r.widgets.slice().sort().join(','), KEY = 'dribit.widgets', was = '';
-    try { was = localStorage.getItem(KEY) || ''; if (now === was) return; localStorage.setItem(KEY, now); } catch (e) { return; }
-    track('widgets_changed', { widgets: now || 'none', before: was || 'none', streak: currentStreak(), lessons_done: doneCount(), $set: { widgets: now || 'none' } });
+    var now = r.widgets.slice().sort(), KEY = 'dribit.widgets', was;
+    try {
+      was = (localStorage.getItem(KEY) || '').split(',').filter(Boolean);
+      if (now.join() === was.join()) return;
+      localStorage.setItem(KEY, now.join());
+    } catch (e) { return; }
+    var added = now.filter(function (k) { return was.indexOf(k) < 0; }), gone = was.filter(function (k) { return now.indexOf(k) < 0; });
+    var send = function (event, kinds) {
+      if (!kinds.length) return;
+      var p = { kinds: kinds.join(), widgets: now.join() || 'none', streak: currentStreak(), lessons_done: doneCount(), days_since_first: daysBetween(S.firstDay, dayKey()),
+        $set: { has_widget: now.length > 0, widgets: now.join() || 'none' } };
+      if (event === 'widget_added') p.$set_once = { widget_first_added: dayKey() };
+      track(event, p);
+    };
+    send('widget_removed', gone);
+    send('widget_added', added);
   }
   // a tap on the widget or on a line of the icon's menu
   function phonePlace(p) {
@@ -10503,7 +10517,7 @@
     window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferredInstall = e; });
     if (IS_NATIVE) {
       window.addEventListener('dribitnative', function (e) { if (e.detail && (e.detail.type === 'notification_open' || e.detail.type === 'place_open')) nativeReminderTapped(); });
-      document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { nativeReminderSync(); phoneSoon(); } else phoneSync(); });
+      document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { nativeReminderSync(); if (phoneSent['widget.set']) phoneSent['widget.set'] = null; phoneSoon(); } else phoneSync(); }); // coming back asks again: a widget may have been added meanwhile
     }
     window.addEventListener('appinstalled', function () { track('app_installed', { method: 'appinstalled' }); S.installHidden = true; S.installSeen = true; save(); if (view === 'home') render(); });
     // iOS starts audio only from a touch
