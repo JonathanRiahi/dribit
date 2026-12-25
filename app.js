@@ -2358,10 +2358,8 @@
     try { trackScreen(); } catch (e) { /* ignore */ }
     try { offersWatch(); } catch (e) { /* ignore */ }
   }
-  var calmOn = false; // the calm path is what the last drawing showed
   function renderInner() {
     if (tour && TOUR_IDS.indexOf(view) < 0) tourEnd('left');
-    if (view !== 'home') calmOn = false;
     if (S.onboarded && view === 'lesson' && session) { root.innerHTML = renderPlayer(); afterPlayerRender(); return; }
     if (S.onboarded && view === 'done' && session) { root.innerHTML = renderDone(); return; }
     if (view === 'sim' && sim) { root.innerHTML = renderSim(); afterSimRender(); return; }
@@ -2375,9 +2373,7 @@
       : view === 'profile' ? renderProfile() : view === 'tools' && toolsTab() ? renderTools()
       : view === 'friends' && socTab() ? renderFriends() : view === 'group' && socTab() && socGroup ? renderGroup() : renderPath();
     root.innerHTML = renderTopbar() + '<main class="screen gutter">' + body + '</main>' + renderLegalBar() + renderNav();
-    // 0.73: the calm path opens at its top, where the lesson is; a redraw while it is on the screen moves nothing
-    if (view === 'home') { if (!calm()) revealCurrent(); else if (!calmOn) window.scrollTo(0, 0); }
-    calmOn = view === 'home' && calm();
+    if (view === 'home') { revealCurrent(); homeDrawn = true; }
     homeAnims();
     if (view === 'home' && offToast && !sheetOpen) showOffToast();
     tourAfterRender();
@@ -2423,6 +2419,13 @@
   }
   // the next lesson is what people came for: bring it into view, unless a resume, repair or reminder card leads
   // the page; then the page starts at that card (the previous screen may have been scrolled down)
+  // 0.73: Jonathan 25.12 on his own home screen: "למה אני צריך שהאפליקציה תיפתח לי כל כך למעלה ולא על השיעור שלי? ... שלב 4
+  // מתוך 11 ... מבולגן". The "להמשיך מאיפה שהפסקת" card also held the page at its top, so whoever left a lesson in the middle
+  // landed above everything they had finished. For someone who came back the page opens on the next lesson, without that card
+  // and without the level strip. Everything else on the path looks as it did (he turned down a new design, same day).
+  // The first day is not touched (plan 3.1, until 11.1).
+  function calm() { return !!(CFG.calmPath && CFG.calmPath.enabled) && isDayKey(S.firstDay) && S.firstDay !== dayKey() && doneCount() >= 1; }
+  var homeDrawn = false;
   function revealCurrent() {
     var lead = root.querySelector('.pa-check, .resume-card, .repair-card, .energy-card, .reminder-card');
     if (lead) {
@@ -2437,6 +2440,14 @@
     // the path is never cut in half under the top bar
     if (r.bottom + window.scrollY <= window.innerHeight * 0.85) { if (window.scrollY > 0) window.scrollTo(0, 0); return; }
     if (r.top < 96 || r.bottom > window.innerHeight * 0.72) {
+      if (calm()) {
+        // the first time it is already there; later (back from a lesson) the page glides, as before. A lesson near the start of
+        // its unit shows the whole unit title above it, not a title cut by the top bar
+        var bar = root.querySelector('.topbar'), top = (bar ? bar.offsetHeight : 60) + 16, sec = cur.closest('.unit').getBoundingClientRect();
+        var dy = r.bottom - sec.top + top <= window.innerHeight * 0.8 ? sec.top - top : (r.top + r.bottom - window.innerHeight) / 2;
+        window.scrollTo({ top: Math.max(0, window.scrollY + dy), behavior: homeDrawn ? 'smooth' : 'auto' });
+        return;
+      }
       try { cur.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { cur.scrollIntoView(); }
     }
   }
@@ -2457,15 +2468,15 @@
   }
 
   function renderTopbar() {
-    var st = currentStreak(), k = DO.enabled ? S.daysOff : 0, quiet = calm();
+    var st = currentStreak(), k = DO.enabled ? S.daysOff : 0;
     return '<header class="topbar gutter">' +
       '<div class="brandmark">' + esc(CFG.appName) + '</div>' +
       '<div class="stats">' +
         '<button class="stat flame' + (st ? '' : ' off') + '" data-act="explain" data-what="streak" aria-label="' + (st ? 'רצף: ' + plural(st, 'יום אחד', 'ימים') : 'אין רצף') + (k ? '. ימי חופש לרצף: ' + k : '') + '">' +
-          ICON.flame + st + (k && !quiet ? '<i class="off-badge" aria-hidden="true">' + ICON.dayoff + k + '</i>' : '') + '</button>' +
-        (quiet && enFree() ? '' : energyStat()) +
+          ICON.flame + st + (k ? '<i class="off-badge" aria-hidden="true">' + ICON.dayoff + k + '</i>' : '') + '</button>' +
+        energyStat() +
         '<button class="stat xp" data-act="explain" data-what="points" aria-label="נקודות: ' + S.xp + '. בשביל מה הן?">' + ICON.coin + fmt(S.xp) + '</button>' +
-        (quiet ? '' : '<button class="stat goal" data-act="explain" data-what="goal" aria-label="יעד יומי: ' + todayXp() + ' מתוך ' + S.goalXp + '">' + goalRing(28) + '</button>') +
+        '<button class="stat goal" data-act="explain" data-what="goal" aria-label="יעד יומי: ' + todayXp() + ' מתוך ' + S.goalXp + '">' + goalRing(28) + '</button>' +
       '</div></header>';
   }
 
@@ -2532,9 +2543,9 @@
         '<button class="btn gold" data-act="repair">להציל את הרצף</button></div>';
     }
     // 0.14: an empty battery says when the next lesson opens (not while a started lesson waits: that one is free to finish)
-    if (!html && !quiet) html += energyHomeCard(); // on the calm path the lesson's card says it
+    if (!html && !(quiet && started)) html += energyHomeCard();
     // one ask at a time: resume, then the streak rescue, then the reminder, then the install card
-    if (!html) {
+    if (!html && !(quiet && started)) {
       var rs = reminderCardState();
       if (rs) {
         html += '<div class="card reminder-card"><div class="rc-head"><span class="rc-ic">' + ICON.bell + '</span><div>' +
@@ -2550,8 +2561,6 @@
     var dc = checkCard('home');
     if (dc) html = asks ? html.replace(/(<div class="card (?:reminder|install)-card)/, dc + '$1') : html + dc;
     // 0.50: yesterday's goal comes first: it is what the person came back for; 0.67: then the money number (once there is one)
-    // 0.73: on the calm path only the goal check and the streak rescue come before the lesson; the rest waits under it
-    if (quiet) return { top: paCheckCard() + (rep ? html : ''), below: (rep ? '' : html) + (MM.home ? moneyCard('home') : '') };
     return paCheckCard() + (MM.home ? moneyCard('home') : '') + html;
   }
   // the invite and feedback bars live on the profile, not on home (Jonathan, 18.10)
@@ -2567,77 +2576,14 @@
   // the "trial version" line in the profile. Not in the App Store app: the store takes finished apps only, so there it is a plain "rate us" line
   var PILOT = !!CFG.pilot && !IS_NATIVE;
 
-  // ---------- 0.73: the calm path ----------
-  // Jonathan 25.12 on his own home screen: "למה אני צריך שהאפליקציה תיפתח לי כל כך למעלה ולא על השיעור שלי? ... מבולגן מדי.
-  // ללקוח אמור להיות כמה שיותר קל", and on the first try: "אני עדיין לא כל כך מרוצה... תשתמש בקלוד דיזיין... ותשפר את ה-UI UX".
-  // Direction A of the canvas: the next lesson is one big card with its own picture and one button that starts it, then the
-  // three lessons after it, then all the units as a plain list (a unit opens its sheet, with its lessons and the skip test).
-  // Only for someone who came back (plan 3.1 freezes the first day until 11.1): day 0 is drawn exactly as before.
-  function calm() { return !!(CFG.calmPath && CFG.calmPath.enabled) && isDayKey(S.firstDay) && S.firstDay !== dayKey() && doneCount() >= 1; }
-  // "מענק השחרור: כסף חופשי, צריך תוכנית" is a name and a line under it
-  function titleParts(l) {
-    var i = l.title.indexOf(': ');
-    return i > 0 ? { name: l.title.slice(0, i), sub: l.title.slice(i + 2) } : { name: l.title, sub: '' };
-  }
-  function lessonPic(l) {
-    var s = (l.vScreens || []).concat(l.screens || []).filter(function (x) { return picHtml(x); })[0];
-    return s ? picHtml(s) : '<div class="pic" aria-hidden="true">' + ICON.book + '</div>';
-  }
-  function heroCard(cur) {
-    var ip = S.inProgress && S.inProgress.lessonId === cur.id ? S.inProgress : null, t = titleParts(cur), empty = !ip && !enCanStart();
-    var left = ip ? Math.max(1, ip.steps.length - resumeAt(ip)) : 0, risk = currentStreak() > 0 && todayXp() === 0;
-    var line = ip ? (left === 1 ? 'נשאר מסך אחד' : 'נשארו עוד ' + left + ' מסכים') : 'כ-' + lessonMinutes(cur) + ' דקות';
-    if (risk) line = ICON.flame + '<span>' + line + (ip ? ', והרצף נשמר' : ' והרצף נשמר') + '</span>';
-    var html = '<section class="hero-lesson u' + cur.unit.id + (justMap ? ' in' : '') + '">' + lessonPic(cur) +
-      '<div class="hl-txt"><h1>' + esc(t.name) + '</h1>' + (t.sub ? '<p>' + esc(t.sub) + '</p>' : '') + '</div>' +
-      (ip ? '<span class="bar"><i style="width:' + fillPct(resumeAt(ip) / Math.max(1, ip.steps.length)) + '%"></i></span>' : '');
-    if (empty) {
-      energyHomeCard(); // only for its event: the empty battery was on the home screen
-      return html + '<p class="hl-line">' + batteryIcon(0, enMax()) + '<span>הסוללה ריקה. השיעור נפתח בעוד ' + enTimer('next') + '</span></p></section><div class="hl-while">' + enMeanwhile('home') + '</div>';
-    }
-    return html + '<button class="btn hl-go" data-act="start" data-from="home_card" data-id="' + esc(cur.id) + '">' + ICON.play + (ip ? 'להמשיך' : 'להתחיל') + '</button>' +
-      '<p class="hl-line">' + line + '</p></section>';
-  }
-  function nextRow(act, attrs, pic, name, sub, chip) {
-    return '<li><button class="next-row" data-act="' + act + '" ' + attrs + '>' + pic + '<span class="t"><b>' + (chip || '') + esc(name) + '</b>' + (sub ? '<span>' + esc(sub) + '</span>' : '') + '</span></button></li>';
-  }
-  function nextLessons(cur) {
-    var rows = [];
-    if (SIM && !S.sim.done) {
-      simOffered('home_next');
-      rows.push(nextRow('sim-preview', 'data-from="home_next"', '<div class="pic sim" aria-hidden="true">' + ICON.wallet + '</div>', SIM.title, 'אתגר של 2 דקות', '<i class="chip-new">חדש</i>'));
-    }
-    LESSONS.slice(LESSONS.indexOf(cur) + 1).filter(function (l) { return !isDone(l.id); }).slice(0, 3 - rows.length).forEach(function (l) {
-      var t = titleParts(l);
-      rows.push(nextRow('preview', 'data-id="' + esc(l.id) + '"', lessonPic(l), t.name, t.sub));
-    });
-    return rows.length ? '<section class="up-next"><h2>אחר כך</h2><ul>' + rows.join('') + '</ul></section>' : '';
-  }
-  function unitList(cur) {
-    return '<section class="unit-list"><h2>כל המסלול</h2><ul>' + UNITS.map(function (u) {
-      var done = u.vis.filter(function (l) { return isDone(l.id); }).length, all = u.vis.length, now = cur && cur.unit === u;
-      return '<li><button class="unit-row u' + u.id + '" data-act="unit" data-id="' + u.id + '">' + lessonPic(u.vis[0]) + '<span class="t"><b>' + esc(u.title) + '</b><span>' +
-        (done && done < all ? done + ' מתוך ' + all + ' שיעורים' : plural(all, 'שיעור אחד', 'שיעורים')) + '</span></span>' +
-        (done === all ? '<i class="ur-done" role="img" aria-label="הסתיימה">' + ICON.check + '</i>' : now ? '<i class="ur-now">כאן</i>' : '') + '</button></li>';
-    }).join('') + '</ul></section>';
-  }
-  function renderCalm(cur) {
-    var c = homeCards();
-    return inAppBar() + c.top + (cur ? heroCard(cur) : '<section class="hero-lesson end">' + picHtml({ pic: 'trophy' }) +
-      '<div class="hl-txt"><h1>סיימת את כל הקורס</h1><p>תרגול קצר שומר את הכול בראש</p></div><button class="btn hl-go" data-act="practice" data-from="home_card">' + ICON.dumbbell + 'לתרגל</button></section>') +
-      c.below + (cur ? nextLessons(cur) : '') + unitList(cur) +
-      (CFG.about ? '<p class="fine center about-link"><button class="legal-line" data-act="about" data-from="home_bottom">' + ICON.user + esc(CFG.about.link) + '</button></p>' : '');
-  }
-
   function renderPath() {
     var cur = currentLesson();
-    if (calm()) return renderCalm(cur);
     var r = levelInfo(S.xp);
     var html = inAppBar() + homeCards(), nsk = r.last ? null : skinsAtLevel(r.n + 1)[0];
     // 0.29: the level strip waits for the first finished lesson. On 3.11 "שלב 1 מתוך 11" and "עוד 100 נקודות ליום חופש"
     // were the first things a new person read; without the strip the first thing on the screen is the path
-    var fresh = !doneCount();
-    if (!fresh) html += '<button class="rank-strip' + (nsk ? ' has-skin' : '') + '" data-act="explain" data-what="points">' +
+    var fresh = !doneCount(), quiet = calm();
+    if (!fresh && !quiet) html += '<button class="rank-strip' + (nsk ? ' has-skin' : '') + '" data-act="explain" data-what="points">' +
       '<span class="rank-badge">' + ICON.coins + '</span>' +
       '<span class="rank-txt"><b>' + esc(levelLabel(r)) + '</b><span>' + nextLevelLine(r) + '</span></span>' +
       '<span class="bar gold"><i style="width:' + fillPct(r.pct) + '%"></i></span>' +
@@ -2675,7 +2621,7 @@
         var jm = mapAnim(l, state);
         html += '<div class="node-wrap ' + state + (state === 'current' && fresh ? ' first' : '') + (jm ? ' ' + jm.cls : '') + '" style="--dx:' + dx + 'px' + (jm ? ';--k:' + jm.k : '') + '">' +
           (state === 'current' ? '<div class="start-tip' + (tip.indexOf('etimer') >= 0 ? ' wait' : '') + '">' + tip + '</div>' : '') +
-          '<button class="node ' + state + '" data-act="preview" data-id="' + esc(l.id) + '" aria-label="' + esc(l.title) + '">' + icon + '</button>' +
+          '<button class="node ' + state + '" data-act="' + (quiet && state === 'current' && tip === 'להמשיך' ? 'start' : 'preview') + '" data-id="' + esc(l.id) + '" aria-label="' + esc(l.title) + '">' + icon + '</button>' +
           '<div class="node-label">' + esc(l.title) + '</div></div>';
         if (slot && !slot.before && slot.id === l.id) html += simNode(i + 0.5);
       });
@@ -2817,8 +2763,7 @@
       return '<li><button class="lesson-row ' + st + '" data-act="preview" data-id="' + esc(l.id) + '">' +
         '<span class="dot">' + (st === 'done' ? ICON.check : st === 'current' ? ICON.star : st === 'open' ? ICON.play : ICON.lock) + '</span>' +
         '<span class="t"><b>' + esc(l.title) + '</b><span>' + esc(l.what) + '</span></span>' + ICON.chevron + '</button></li>';
-    }).join('') + (calm() && SIM && S.sim.done > 0 && u === UNITS[0] ? '<li><button class="lesson-row done" data-act="sim-preview" data-from="unit_sheet">' +
-      '<span class="dot">' + ICON.wallet + '</span><span class="t"><b>אתגר: ' + esc(SIM.title) + '</b><span>לשחק שוב</span></span>' + ICON.chevron + '</button></li>' : '');
+    }).join('');
     var sk = skipReady(u) ? '<button class="btn ghost skip-btn" data-act="skip-unit" data-id="' + esc(u.id) + '" data-from="unit_sheet">' + ICON.ff + 'כבר יודעים את היחידה? מבחן קפיצה</button>' : '';
     openSheet('<div class="eyebrow">יחידה ' + u.n + '</div><h3>' + esc(u.title) + '</h3><ul class="lesson-list">' + rows + '</ul>' + sk + compareCard(u), 'tall');
   }
@@ -5868,14 +5813,12 @@
     if (!S.sim.done && cur && doneCount()) return { id: cur.id, before: true };
     return { id: UNITS[0].vis[0].id, before: false };
   }
-  function simOffered(where) {
-    if (S.sim.offered) return;
-    S.sim.offered = true; save();
-    track('simulation_offered', { sim_id: SIM.id, where: where, lessons_done: doneCount() });
-  }
   function simNode(i) {
     var played = S.sim.done > 0;
-    simOffered('path');
+    if (!S.sim.offered) {
+      S.sim.offered = true; save();
+      track('simulation_offered', { sim_id: SIM.id, where: 'path', lessons_done: doneCount() });
+    }
     return '<div class="node-wrap sim-node' + (played ? ' played' : '') + '" style="--dx:' + Math.round(Math.sin(i * 1.1) * 70) + 'px">' +
       '<button class="node sim' + (played ? ' played' : '') + '" data-act="sim-preview" data-from="path" aria-label="אתגר: ' + esc(SIM.title) + '">' + ICON.wallet + '</button>' +
       '<div class="node-label">' + (played ? '' : '<i class="chip-new">חדש</i>') + 'אתגר: ' + esc(SIM.title) + '</div></div>';
@@ -7013,9 +6956,6 @@
   // first entered). A step whose element is not on the screen is skipped. A screen counts as seen when its tour starts.
   function tourSteps(id) {
     var x2 = sbTiers()[0];
-    if (id === 'home' && calm()) return [
-      { sel: '.hero-lesson .hl-go', area: '.hero-lesson', title: 'השיעור הבא שלך', text: 'כאן תמיד מחכה השיעור הבא בתור. לחיצה אחת ומתחילים.' }
-    ];
     if (id === 'home') return [
       { sel: '.node-wrap.current .node', area: '.node-wrap.current', shape: 'circle', title: 'השיעור הבא שלך',
         text: startTourSeen() ? 'העיגול המסומן הוא השיעור הבא בתור. השיעורים נפתחים אחד אחרי השני.'
@@ -9686,7 +9626,7 @@
       case 'soc-nick': socFormSheet('nick'); break;
       case 'soc-nick-go': socSteps(function () { closeSheet(); render(); toast(ICON.check + '<b>הכינוי נשמר</b>', 'info', 1800); }); break;
       case 'skin-friends': closeSheet(true); setView('friends'); socOpenFriends(); break;
-      case 'start': notesId = null; if (GO && id === JUMP && !isDone(id)) startFrom = 'deep_link'; else if (el.getAttribute('data-from')) startFrom = el.getAttribute('data-from'); startLesson(id); startFrom = null; break;
+      case 'start': notesId = null; if (GO && id === JUMP && !isDone(id)) startFrom = 'deep_link'; startLesson(id); startFrom = null; break;
       case 'restart': notesId = null; startLesson(id, true); break;
       case 'notes': notesId = id; setView('notes'); break;
       case 'notes-close': notesId = null; setView('home'); break;
