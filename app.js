@@ -7265,6 +7265,7 @@
       lines.push('מצטרפים לקבוצה "' + gr.name + '" ב' + name + '? \uD83C\uDFC6');
       lines.push('נראה מי צובר הכי הרבה נקודות השבוע. ' + what + '.');
       lines.push('קוד הקבוצה: ' + group);
+      lines.push('האפליקציה כבר אצלך? נכנסים ל"חברים" ומדביקים שם את הקוד.'); // 0.71.2: a link cannot open the iPhone app by itself
       if (gift) lines.push(gift);
       return lines.join('\n');
     }
@@ -7430,8 +7431,9 @@
   var socBusy = null, socErr = null;
   // registers on the first call after lesson 1 (with the friend's code from ?r=, if any), then sends the numbers.
   // At most once a minute unless forced (a finished lesson, opening the friends tab or a group).
-  function socSync(force) {
-    if (!socOn() || !doneCount()) return Promise.resolve(null);
+  // early (0.71.2) = also before lesson 1: someone who joins a group from its link registers right then.
+  function socSync(force, early) {
+    if (!socOn() || !(doneCount() || early)) return Promise.resolve(null);
     if (socBusy) return socBusy;
     if (!force && S.social.token && Date.now() - S.social.at < 60000) return Promise.resolve(null);
     var body = socScores(), first = !S.social.token;
@@ -7651,9 +7653,9 @@
         '<label class="field"><span>שם הקבוצה</span><input id="soc-name" maxlength="24" enterkeyhint="done" placeholder="למשל: גולני 51 או החבר׳ה מהשכונה"></label>' + (needNick ? socNickField() : '') +
         '<p class="fine warn soc-err" hidden></p><button class="btn" data-act="group-create-go">ליצור קבוצה</button>';
     } else if (kind === 'join') {
-      inner = (preview ? '<div class="eyebrow">הוזמנת לקבוצה</div><h3>' + esc(preview.name) + '</h3><p class="lead">' + plural(preview.size, 'חבר אחד', 'חברים') + ' כבר בפנים. כל שבוע: מי צובר יותר נקודות.</p>'
+      inner = (preview ? '<div class="eyebrow">הוזמנת לקבוצה</div><h3>' + esc(preview.name) + '</h3><p class="lead">' + plural(preview.size, 'חבר אחד', 'חברים') + ' כבר בפנים. כל שבוע: מי צובר יותר נקודות.' + (socTab() ? '' : ' מתחילים לצבור בשיעור הראשון.') + '</p>'
           : '<h3>להצטרף לקבוצה</h3><p class="lead">מקבלים את הקוד ממי שפתח את הקבוצה. 6 אותיות ומספרים.</p>' +
-            '<label class="field"><span>קוד הקבוצה</span><input id="soc-code" class="code" maxlength="8" dir="ltr" autocapitalize="characters" autocomplete="off" enterkeyhint="done" placeholder="ABC123" value="' + esc(code || '') + '"></label>') +
+            '<label class="field"><span>קוד הקבוצה</span><input id="soc-code" class="code" maxlength="400" dir="ltr" autocapitalize="characters" autocomplete="off" enterkeyhint="done" placeholder="ABC123" value="' + esc(code || '') + '"></label>') +
         (needNick ? socNickField() : '') + '<p class="fine warn soc-err" hidden></p>' +
         '<button class="btn" data-act="group-join-go" data-id="' + esc(preview ? preview.code : '') + '">להצטרף' + (preview ? ' לקבוצה' : '') + '</button>';
     } else {
@@ -7678,7 +7680,7 @@
   function socSteps(step) {
     var nick = document.getElementById('soc-nick') ? socVal('soc-nick') : null;
     socFormBusy(true);
-    var ready = S.social.token ? Promise.resolve() : socSync(true);
+    var ready = S.social.token ? Promise.resolve() : socSync(true, true);
     return ready.then(function () {
       if (!S.social.token) { var e = new Error('offline'); e.code = 'offline'; throw e; }
       if (nick != null && nick !== S.social.nick) {
@@ -7706,9 +7708,15 @@
       });
     });
   }
+  // what was typed or pasted: the code itself, the whole link, or the whole WhatsApp message (0.71.2)
+  function socCodeIn(t) {
+    t = String(t || '');
+    var m = /[?&]g=([A-Za-z0-9]{4,8})(?![A-Za-z0-9])/.exec(t) || /קוד הקבוצה:\s*([A-Za-z0-9]{4,8})(?![A-Za-z0-9])/.exec(t);
+    return (m ? m[1] : t).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  }
   function socJoin(code, from) {
-    code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (code.length < 4) { socFormErr('no_group'); return; }
+    code = socCodeIn(code);
+    if (code.length < 4 || code.length > 8) { socFormErr('no_group'); return; }
     socSteps(function () {
       return socCall('/v1/groups/' + code + '/join', {}).then(function (j) {
         socBoards[code] = j.group;
@@ -7716,8 +7724,9 @@
         save();
         track('group_joined', { from: from, size: j.group.size, new_member: !!j.joined });
         closeSheet(true);
-        toast(ICON.check + '<b>הצטרפת ל' + esc(j.group.name) + '</b><span>מי יצבור הכי הרבה נקודות השבוע?</span>', 'info', 3200);
-        return socSync(true).catch(function () { /* ignore */ }).then(function () { socGroup = code; setView('group'); });
+        var tab = socTab(); // before lesson 1 there is no friends tab yet: home, with the first lesson lit
+        toast(ICON.check + '<b>הצטרפת ל' + esc(j.group.name) + '!</b><span>' + (tab ? 'מי יצבור הכי הרבה נקודות השבוע?' : 'מסיימים שיעור ראשון, והנקודות נכנסות לטבלה.') + '</span>', 'info', tab ? 3200 : 4200);
+        return socSync(true, true).catch(function () { /* ignore */ }).then(function () { socGroup = code; setView(tab ? 'group' : 'home'); });
       });
     });
   }
@@ -7725,13 +7734,58 @@
   function socInviteSheet(code, preview, from) {
     var show = function (b) {
       if (b.member) { S.social.group = null; save(); socOpenGroup(code, 'link'); return; }
-      track('group_invite_seen', { size: b.size, from: from || 'link' });
+      track('group_invite_seen', { size: b.size, from: from || 'link', to: 'join', lessons_done: doneCount() });
       socFormSheet('join', code, b);
     };
     if (preview) { show(preview); return; }
     socCall('/v1/groups/' + code).then(function (j) { show(j.group); }, function (e) {
       if (e.code === 'no_group') { S.social.group = null; save(); toast('<b>הקבוצה לא נמצאה</b><span>אולי היא נסגרה. אפשר לבקש קוד חדש.</span>', 'info', 3400); }
+      else toast('<b>לא הצלחנו לפתוח את הקבוצה</b><span>' + esc(socErrText(e.code)) + '</span>', 'info', 3400);
     });
+  }
+  // 0.71.2 (Jonathan, 24.12: "הקישור לא עובד"): a tap on a group link opened the ordinary app with not a word about the
+  // group. The code waited for the end of lesson 1, and another popup could still come before it. Now the group comes first:
+  //   already in it            the group's table
+  //   an iPhone's browser      the code and the way to the app (the App Store app keeps its own progress, and Apple passes
+  //                            nothing from this page to it), or joining right here in the browser
+  //   everyone else            the name, a nickname and "להצטרף", also before the first lesson
+  function socLand(code) {
+    if (S.social.groups.some(function (x) { return x.code === code; })) {
+      if (!socTab()) return false;
+      socOpenGroup(code, 'link');
+      return true;
+    }
+    if (IS_IOS && !isStandalone() && !IN_FRAME && !hasProgress() && storeUrl()) socStoreSheet(code);
+    else socInviteSheet(code, null, 'link');
+    return true;
+  }
+  function storeUrl() { return /^\d+$/.test(RV.appStoreId || '') ? 'https://apps.apple.com/il/app/id' + RV.appStoreId : ''; }
+  function socStoreSheet(code) {
+    var show = function (b) {
+      track('group_invite_seen', { size: b ? b.size : null, from: 'link', to: 'app_store', lessons_done: doneCount() });
+      openSheet('<div class="eyebrow">הוזמנת לקבוצה</div><h3>' + (b ? esc(b.name) : 'קבוצה בדריבית') + '</h3>' +
+        '<p class="lead">' + (b ? plural(b.size, 'חבר אחד', 'חברים') + ' כבר בפנים. ' : '') + 'כל שבוע: מי צובר יותר נקודות. זה הקוד שלך לכניסה:</p>' +
+        '<div class="code-big" dir="ltr">' + esc(code) + '</div>' +
+        '<ol class="soc-steps"><li>לוחצים על הכפתור. הקוד מועתק, ודריבית נפתחת באפ סטור.</li>' +
+        '<li>פותחים את האפליקציה. פעם ראשונה? קודם מסיימים שיעור אחד.</li>' +
+        '<li>בלשונית <b>חברים</b> לוחצים <b>להצטרף עם קוד</b> ומדביקים.</li></ol>' +
+        '<button class="btn gold" data-act="group-store" data-id="' + esc(code) + '">להעתיק את הקוד ולעבור לאפליקציה</button>' +
+        '<button class="btn text" data-act="group-here" data-id="' + esc(code) + '">להצטרף כאן, בדפדפן</button>', 'tall soc-store');
+    };
+    socCall('/v1/groups/' + code).then(function (j) { show(j.group); }, function (e) {
+      if (e.code === 'no_group') socInviteSheet(code, null, 'link'); else show(null); // no connection: the code alone is enough
+    });
+  }
+  function socToStore(code) {
+    var gone = false, go = function (ok) {
+      if (gone) return;
+      gone = true;
+      track('group_store_tapped', { copied: ok });
+      flush(); markStepOut();
+      location.href = storeUrl();
+    };
+    copyText(code, go);
+    setTimeout(function () { go(false); }, 800); // the copy never answered: the code is still on the screen and in the message
   }
   // 0.31.2: a personal thank-you to someone who sent feedback (config.thanks, by their uid), once, at the next open
   function thanksDue() {
@@ -9429,6 +9483,8 @@
       case 'group-create': socFormSheet('create'); track('group_create_opened', {}); break;
       case 'group-join': socFormSheet('join'); track('group_join_opened', {}); break;
       case 'group-create-go': socCreate(); break;
+      case 'group-store': socToStore(id); break;
+      case 'group-here': socInviteSheet(id, null, 'store_sheet'); break;
       case 'group-join-go': socJoin(id || socVal('soc-code'), id ? 'link' : 'code'); break;
       case 'group-invite-open': socInviteSheet(id, null, 'friends_card'); break;
       case 'group-share': invite('group', null, id); break;
@@ -10263,8 +10319,10 @@
     else if (exitCode) importProgress(exitCode, 'in_app_browser');
     carrySoon();
     autoEscape();
+    // 0.71.2: a group link: the group comes before everything else in this open
+    if (OPEN.g && socOn() && view === 'home' && !sheetOpen && !carryCode && !exitCode && socLand(OPEN.g)) openAsked = true;
     // the lesson card of a ?go= link comes first: no popup over it in this open
-    if (JUMP && view === 'home' && !sheetOpen && !carryCode && !exitCode) { openAsked = true; previewSheet(JUMP, 'deep_link'); }
+    else if (JUMP && view === 'home' && !sheetOpen && !carryCode && !exitCode) { openAsked = true; previewSheet(JUMP, 'deep_link'); }
     // 0.58: a new person from a friend's calculator card ("ולך?") gets the calculator first, once, as the card promised
     else if (leftShareRef(OPEN_REF) && leftShareOn() && view === 'home' && !sheetOpen && !carryCode && !exitCode && !hasProgress() && !(S.tools.left && S.tools.left.done) &&
       toolInfo('left_at_discharge') && toolInfo('left_at_discharge').open) { openAsked = true; openTool('left_at_discharge', 'share_link'); }
