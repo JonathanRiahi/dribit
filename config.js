@@ -393,10 +393,11 @@ window.DRIBIT_CONFIG = {
   waitlist: { sheetUrl: 'https://script.google.com/macros/s/AKfycbxnlP9KdS0RdpZVQqwqxERZ1DonMLRbrZ7v9CFxSkWa59t--v_J87HdwEZIlFMvlRRfsA/exec', showCountFrom: 50 },
 
   // הזמנת חברים: פס בפרופיל (מתחת ל"השבוע שלי") וכפתור במסך הסיום, אחרי afterLessons שיעורים. url = הקישור שנשלח (ריק = כתובת האפליקציה).
-  // image = לצרף תמונת רצף כשהטלפון יודע לשתף קבצים. הקישור מקבל ref=share: כך רואים במדידה מי הגיע מהזמנה,
-  // ומי שפותח ממנו בפעם הראשונה מקבל את המתנה של daysOff.friendGift. אין בקישור שום מזהה של השולח.
-  // 0.32 (17.11): הקישור הוא dribit.app/app/, כדי שחבר שפותח אותו יראה dribit.app בשורת הכתובת ולא github.io.
-  invite: { enabled: true, url: 'https://dribit.app/app/', image: true, afterLessons: 2 },
+  // כשיש שרת חברים (social) הקישור נושא את הקוד האישי (r=), ובהזמנה לקבוצה גם את קוד הקבוצה (g=).
+  // 0.71.5 (25.12): הקישור מוביל לדף הזמנה, dribit.app/i/ (חבר) או dribit.app/g/ (קבוצה), בתיקיות landing/i ו-landing/g.
+  // התמונה שוואטסאפ מציג עם ההודעה באה מהדף (landing/media/invite-*.jpg). באייפון הדף מוביל לאפליקציה, ובשאר ממשיכים לגרסת הדפדפן.
+  // iosLinks: true רק אחרי שגרסה 1.0.2 של האייפון זמינה באפ סטור: ממנה הקישור נפתח ישר באפליקציה, והדף מסביר את זה במקום הקוד.
+  invite: { enabled: true, url: 'https://dribit.app/', iosLinks: false, afterLessons: 2 },
 
   // 0.31 חברים וקבוצות (יהונתן, 13.11): לשונית "חברים" עם חבר מביא חבר, וקבוצות עם קוד וטבלה שבועית.
   // צריך את השרת הקטן שבתיקייה server/ (Cloudflare, בחינם). api = הכתובת שהפעולה "Server deploy" מדפיסה,
