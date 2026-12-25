@@ -16,6 +16,8 @@ final class WebViewController: UIViewController {
     private let network = NWPathMonitor()
     private var online = true
     private var patience: DispatchWorkItem?
+    /// The page of an invitation link that opened the app (AppConfig.invitation), until the site answered with it.
+    var invitation: URL?
 
     override var preferredStatusBarStyle: UIStatusBarStyle {
         chromeColor.isLight ? .darkContent : .lightContent
@@ -106,6 +108,15 @@ final class WebViewController: UIViewController {
         load()
     }
 
+    /// The person tapped an invitation link while the app was open: its page takes over. What they were doing is kept
+    /// by the web app itself when its page goes away.
+    func openInvitation(_ page: URL) {
+        invitation = page
+        guard isViewLoaded else { return } // viewDidLoad loads it
+        if presentedViewController != nil { dismiss(animated: false) }
+        load()
+    }
+
     deinit {
         network.cancel()
     }
@@ -113,9 +124,10 @@ final class WebViewController: UIViewController {
     // MARK: Loading
 
     private func load() {
-        var request = URLRequest(url: AppConfig.startURL)
+        let address = invitation ?? AppConfig.startURL
+        var request = URLRequest(url: address)
         request.timeoutInterval = 20
-        note("load \(AppConfig.startURL.absoluteString)")
+        note("load \(address.absoluteString)")
         webView.load(request)
         // the real wait starts when the site is asked (see "asked the site" below); this one is for a load that never starts
         waitForPage(25)
@@ -286,6 +298,8 @@ extension WebViewController: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         note("the site answered")
+        // this visit is on its way: a later load (after a lost connection) starts from the ordinary first page
+        if let page = invitation, webView.url?.query == page.query { invitation = nil }
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {

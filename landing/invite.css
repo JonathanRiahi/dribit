@@ -1,0 +1,31 @@
+/* The invitation pages, dribit.app/i/ (a friend) and dribit.app/g/ (a group). The look of the landing page. */
+:root {
+  --night: #062E25; --night-2: #0A3C30; --cream: #F6F1E4; --cream-2: rgba(246,241,228,.82); --cream-3: rgba(246,241,228,.6);
+  --gold: #F2B630; --gold-deep: #C98D12; --gold-ink: #3B2A03;
+  --display: 'Rubik', 'Arial Hebrew', system-ui, sans-serif; --text: 'Assistant', 'Arial Hebrew', system-ui, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; background: var(--night); }
+/* nothing shows until invite.js knows this visitor stays here (everyone but an iPhone goes on to the web app) */
+html:not(.stay) body { visibility: hidden; }
+body {
+  margin: 0; min-height: 100vh; min-height: 100svh; color: var(--cream); font: 17px/1.45 var(--text);
+  background: var(--night) radial-gradient(120% 60% at 50% 20%, #0E5443 0%, rgba(6,46,37,0) 70%) no-repeat;
+}
+main { width: 100%; max-width: 440px; margin: 0 auto; padding: max(18px, env(safe-area-inset-top)) 20px max(22px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 16px; }
+.brand { display: flex; align-items: center; justify-content: center; gap: 8px; font: 800 18px var(--display); color: var(--gold); }
+.brand img { width: 28px; height: 28px; border-radius: 7px; }
+.pic { display: block; width: 100%; height: auto; aspect-ratio: 1200 / 630; border-radius: 20px; box-shadow: 0 14px 34px rgba(0,0,0,.35); }
+h1 { margin: 0; text-align: center; font: 900 30px/1.12 var(--display); letter-spacing: -.01em; overflow-wrap: anywhere; }
+.lead { margin: -6px 0 0; text-align: center; color: var(--cream-2); }
+.code { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 12px 18px; border: 2px dashed rgba(242,182,48,.55); border-radius: 16px; background: var(--night-2); color: var(--cream); font: 700 16px var(--text); cursor: pointer; }
+.code b { font: 800 27px var(--display); letter-spacing: .12em; color: var(--gold); }
+.cta { display: flex; align-items: center; justify-content: center; min-height: 58px; padding: 8px 16px; border-radius: 16px; background: var(--gold); color: var(--gold-ink); font: 800 20px var(--display); text-decoration: none; text-align: center; box-shadow: 0 4px 0 var(--gold-deep); }
+.cta:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--gold-deep); }
+ol { margin: 0; padding: 0; list-style: none; counter-reset: s; display: flex; flex-direction: column; gap: 10px; }
+li { counter-increment: s; position: relative; padding-inline-start: 40px; min-height: 28px; color: var(--cream-2); }
+li b { color: var(--cream); }
+li::before { content: counter(s); position: absolute; inset-inline-start: 0; top: -1px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: rgba(242,182,48,.18); color: var(--gold); font: 800 15px var(--display); }
+.web { align-self: center; padding: 8px; color: var(--cream-3); font-size: 15px; text-underline-offset: 3px; }
+[hidden] { display: none !important; }
