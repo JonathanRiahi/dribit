@@ -7337,9 +7337,11 @@
     if (sharing && Date.now() - sharingAt < 4000) return;
     if (socOn() && !S.social.ref) socQuiet(true); // no code yet (offline at lesson 1): this share goes without it, the next one has it
     var l = lessonId && BY_ID[lessonId], url = inviteUrl(group), text = inviteText(from, l, group);
-    var file = null, data = { title: CFG.appName, text: text, url: url };
+    // 0.71.3 (Jonathan's screenshot, 25.12): the iPhone's share sheet offered only the picture ("dribit, PNG"), and the
+    // message with the link was left out. On an iPhone the invitation is one text with the link inside it, no picture.
+    var file = null, data = IS_IOS ? { text: text + '\n' + url } : { title: CFG.appName, text: text, url: url };
     try {
-      if (navigator.share && navigator.canShare) {
+      if (!IS_IOS && navigator.share && navigator.canShare) {
         file = inviteImage();
         // with a picture, the link travels inside the text (some apps drop the url field when files are attached)
         if (file && navigator.canShare({ files: [file] })) data = { title: CFG.appName, text: text + '\n' + url, files: [file] }; else file = null;
