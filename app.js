@@ -7170,7 +7170,11 @@
   function phonePlace(p) {
     var left = p.what === 'left', from = p.from === 'shortcut' ? 'shortcut' : 'widget';
     track(from + '_opened', { what: left ? 'left_at_discharge' : 'next_lesson', streak: currentStreak(), done_today: S.lastDay === dayKey(), lessons_done: doneCount() });
-    if (!left) { reminderLand(from); return; }
+    if (!left) {
+      // whoever tapped "the next lesson" gets it, also when a popup or another sheet is over home (typed text is kept)
+      if (view === 'home' && sheetOpen && !sheetHasText() && currentLesson() && doneCount()) { openAsked = true; closeSheet(); }
+      reminderLand(from); return;
+    }
     var t = toolInfo('left_at_discharge');
     if (!t || !t.open || !S.onboarded || (sheetOpen && sheetHasText())) return;
     openAsked = true;
