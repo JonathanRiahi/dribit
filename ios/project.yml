@@ -28,6 +28,7 @@ targets:
     platform: iOS
     sources:
       - path: Dribit
+        excludes: [Info.plist] # named through APP_INFOPLIST, so XcodeGen would take it for a file to copy
       - path: Shared
     settings:
       base:
