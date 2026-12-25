@@ -1,0 +1,24 @@
+# One-off read for the experiments sheet (25.12.2026). Counts only. Lives on this branch, not for main.
+name: Experiments once
+on:
+  push:
+    branches: ['claude/project-thread-tlpqv3']
+    paths: ['tools/experiments-once.js', '.github/workflows/experiments-once.yml']
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node tools/experiments-once.js
+        env:
+          POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
+          POSTHOG_PROJECT_ID: ${{ secrets.POSTHOG_PROJECT_ID }}
+          TEAM_IDS: ${{ secrets.TEAM_IDS }}
+          DAYS: ${{ inputs.days }}
