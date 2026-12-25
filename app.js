@@ -2322,6 +2322,8 @@
     if ((v === 'lesson' || v === 'done') && !session) v = 'home';
     if (v === 'sim' && !sim) v = 'home';
     if (v === view) return; // only a sheet was closed
+    // 0.71.4: the phone's own back from a group goes to the friends screen, like the arrow there, and not all the way home
+    if (view === 'group' && v === 'home' && socTab()) { v = 'friends'; histPush({ view: v }); }
     if (view === 'lesson' && session) leaveSession('back');
     if (view === 'sim') simLeave('back');
     if (view === 'done') session = null;
@@ -7442,9 +7444,11 @@
     if (sharing && Date.now() - sharingAt < 4000) return;
     if (socOn() && !S.social.ref) socQuiet(true); // no code yet (offline at lesson 1): this share goes without it, the next one has it
     var l = lessonId && BY_ID[lessonId], url = inviteUrl(group), text = inviteText(from, l, group);
-    var file = null, data = { title: CFG.appName, text: text, url: url };
+    // 0.71.4 (Jonathan's screenshot, 25.12): the iPhone's share sheet offered only the picture ("dribit, PNG"), and the
+    // message with the link was left out. On an iPhone the invitation is one text with the link inside it, no picture.
+    var file = null, data = IS_IOS ? { text: text + '\n' + url } : { title: CFG.appName, text: text, url: url };
     try {
-      if (navigator.share && navigator.canShare) {
+      if (!IS_IOS && navigator.share && navigator.canShare) {
         file = inviteImage();
         // with a picture, the link travels inside the text (some apps drop the url field when files are attached)
         if (file && navigator.canShare({ files: [file] })) data = { title: CFG.appName, text: text + '\n' + url, files: [file] }; else file = null;
@@ -10102,6 +10106,79 @@
     setTimeout(go, 170);
   }
 
+  // ---------- 0.71.4: swipe sideways to go back ----------
+  // Jonathan (25.12): "אם אני בתוך מסך כלשהו, ואני מחליק הצידה, אז זה עושה לי אחורה". Any screen above home follows the
+  // finger and goes back to the one before it, and an open sheet closes; either side works, like the lesson's swipe. Not in
+  // a lesson, a simulation or the done screen (a swipe there goes on, or would throw the screen away), and not from
+  // something that uses a sideways drag itself. In a browser the outer edge is the phone's own back gesture (onPop).
+  var bk = null;
+  function backTo() { return view === 'group' ? 'friends' : view === 'lesson' || view === 'done' || view === 'sim' || view === 'home' ? null : 'home'; }
+  function dragsSideways(t, end) {
+    for (var el = t; el && el.nodeType === 1 && el !== end; el = el.parentNode) {
+      if (el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(el).overflowX)) return true;
+    }
+    return false;
+  }
+  // while the screen moves, the part outside the phone's edge must not make the page wider (the bars would shift along)
+  function backClip(on) { document.documentElement.classList.toggle('backing', on); }
+  function backStart(e) {
+    bk = null;
+    if (!e.touches || e.touches.length !== 1 || tour || !inApp()) return;
+    var t = e.target, x = e.touches[0].clientX;
+    if (!t.closest || t.closest('input, textarea, select')) return;
+    if (!IS_NATIVE && (x < 24 || x > window.innerWidth - 24)) return;
+    var el = sheetOpen ? document.querySelector('#sheet .sheet') : backTo() ? root.querySelector('main.screen, .notes') : null;
+    if (!el || (sheetOpen && !t.closest('#sheet')) || dragsSideways(t, el)) return;
+    bk = { x: x, y: e.touches[0].clientY, t: Date.now(), dx: 0, axis: null, el: el, sheet: sheetOpen, view: view };
+  }
+  function backMove(e) {
+    if (!bk || !e.touches) return;
+    if (e.touches.length !== 1) { backReset(); return; }
+    var dx = e.touches[0].clientX - bk.x, dy = e.touches[0].clientY - bk.y;
+    if (!bk.axis) {
+      if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return;
+      if (Math.abs(dx) <= Math.abs(dy) * 1.5) { bk = null; return; } // an ordinary scroll
+      bk.axis = 'x';
+      bk.el.style.animation = 'none'; bk.el.style.transition = 'none';
+      backClip(true);
+    }
+    if (e.cancelable) e.preventDefault();
+    bk.dx = dx;
+    if (!reducedMotion()) { bk.el.style.transform = 'translateX(' + dx + 'px)'; bk.el.style.opacity = String(Math.max(0.4, 1 - Math.abs(dx) / 600)); }
+  }
+  // not far enough, a second finger, or the phone took the gesture: the screen slides back into place
+  function backReset() {
+    var g = bk; bk = null;
+    if (!g || !g.axis) return;
+    g.el.style.transition = 'transform .2s ease, opacity .2s ease';
+    g.el.style.transform = ''; g.el.style.opacity = '';
+    setTimeout(function () { g.el.style.transition = ''; if (!bk) backClip(false); }, 220);
+  }
+  function backEnd() {
+    var g = bk;
+    if (!g || !g.axis) { bk = null; return; }
+    var far = Math.abs(g.dx), v = far / Math.max(1, Date.now() - g.t);
+    if (!(far > 90 || (far > 45 && v > 0.45)) || view !== g.view || sheetOpen !== g.sheet) { backReset(); return; }
+    bk = null;
+    var go = function () {
+      backClip(false);
+      if (view !== g.view || sheetOpen !== g.sheet || !g.el.isConnected) return;
+      lastAct = 'swipe-back'; lastActAt = Date.now();
+      track('swipe_back', { from: g.sheet ? 'sheet' : g.view });
+      if (g.sheet) { closeSheet(); return; }
+      var to = backTo();
+      if (!to) return;
+      if (g.view === 'notes') notesId = null;
+      setView(to);
+      if (to === 'friends') socOpenFriends();
+    };
+    if (reducedMotion()) { go(); return; }
+    g.el.style.transition = 'transform .15s ease-in, opacity .15s ease-in';
+    g.el.style.transform = 'translateX(' + (g.dx > 0 ? 1 : -1) * window.innerWidth + 'px)';
+    g.el.style.opacity = '0';
+    setTimeout(go, 150);
+  }
+
   var hiddenAt = 0, swCheckedAt = 0;
   function markHidden() {
     if (hiddenAt) return;
@@ -10292,6 +10369,10 @@
     document.addEventListener('touchmove', sheetTouchMove, { passive: false });
     document.addEventListener('touchend', swipeEnd, { passive: true });
     document.addEventListener('touchcancel', swipeEnd, { passive: true });
+    document.addEventListener('touchstart', backStart, { passive: true });
+    document.addEventListener('touchmove', backMove, { passive: false });
+    document.addEventListener('touchend', backEnd, { passive: true });
+    document.addEventListener('touchcancel', backReset, { passive: true });
     document.addEventListener('visibilitychange', onVisibility);
     document.addEventListener('pointerdown', function () { lastTouchAt = Date.now(); if (onStartScreen()) startTaps++; }, { capture: true, passive: true });
     // no pinch zoom (Jonathan, 18.10): iPhone ignores user-scalable=no in the viewport, so the gesture is stopped here
