@@ -135,6 +135,7 @@ final class WebViewController: UIViewController {
         """
         Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self, weak sign] timer in
             guard let self = self, let sign = sign else { timer.invalidate(); return }
+            sign.accessibilityValue = Opening.signs
             self.webView.evaluateJavaScript(script) { value, _ in sign.accessibilityLabel = (value as? String) ?? "loading" }
         }
     }

@@ -9,7 +9,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         let window = UIWindow(windowScene: windowScene)
         window.backgroundColor = AppConfig.brand
         let screen = WebViewController()
-        screen.broughtBack = session.stateRestorationActivity != nil
+        screen.broughtBack = Opening.look(at: session)
         // the app was closed and an invitation link opened it
         screen.invitation = AppConfig.invitation(link(connectionOptions.userActivities, connectionOptions.urlContexts))
         // the app was closed and the widget or the icon's menu opened it: kept until the page asks
@@ -58,10 +58,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         (window?.rootViewController as? WebViewController)?.openInvitation(page)
     }
 
-    /// Asked for each time the app goes to the background. iOS keeps it while it is the one closing the app to free
-    /// memory, and deletes it when the person closes the app's window. So finding it on the next open means the person
-    /// never closed the app, and the page goes back to where they were; without it the page starts on home. What the
-    /// screen was is kept by the page itself.
+    /// Asked for each time the app goes to the background (see Opening).
     func stateRestorationActivity(for scene: UIScene) -> NSUserActivity? {
         let activity = NSUserActivity(activityType: "com.dribit.app.open")
         activity.isEligibleForSearch = false

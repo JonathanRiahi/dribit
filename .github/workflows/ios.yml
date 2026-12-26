@@ -269,7 +269,7 @@ jobs:
           kill "$SERVER" || true
           cp "$RUNNER_TEMP"/places/*.png ../shots/ 2>/dev/null || true
           cp "$RUNNER_TEMP"/places/*.txt ../logs/ 2>/dev/null || true
-          grep -E "error:|Test Case|\*\* TEST" ../logs/places.log | tail -n 30
+          grep -E "error:|Test Case|\*\* TEST|^OPENED" ../logs/places.log | tail -n 30
           [ "$OK" = 1 ] || { echo "::warning::The home screen check did not finish, see logs/places.log"; exit 1; }
 
       - uses: actions/upload-artifact@v4

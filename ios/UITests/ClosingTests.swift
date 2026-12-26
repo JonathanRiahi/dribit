@@ -66,7 +66,9 @@ final class ClosingTests: XCTestCase {
         while Date() < end, ["loading", "no sign"].contains(ScreenSign.read(app)) { sleep(1) }
         sleep(4)
         shoot(file)
-        return ScreenSign.read(app)
+        let screen = ScreenSign.read(app)
+        print("OPENED \(file): \(screen), \(app.descendants(matching: .any)["screen-sign"].firstMatch.value ?? "nothing")")
+        return screen
     }
 
     func test1LeftAndBack() throws {
