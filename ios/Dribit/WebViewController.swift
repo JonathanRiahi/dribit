@@ -18,6 +18,8 @@ final class WebViewController: UIViewController {
     private var patience: DispatchWorkItem?
     /// The page of an invitation link that opened the app (AppConfig.invitation), until the site answered with it.
     var invitation: URL?
+    /// The phone closed the app by itself while it was in the background (SceneDelegate); false = the person closed it.
+    var broughtBack = false
 
     override var preferredStatusBarStyle: UIStatusBarStyle {
         chromeColor.isLight ? .darkContent : .lightContent
@@ -53,7 +55,7 @@ final class WebViewController: UIViewController {
         configuration.mediaTypesRequiringUserActionForPlayback = []
         configuration.applicationNameForUserAgent = "Mobile/15E148 DribitApp/\(AppConfig.version)"
         let content = configuration.userContentController
-        content.addUserScript(WKUserScript(source: Bridge.script(), injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        content.addUserScript(WKUserScript(source: Bridge.script(broughtBack: broughtBack), injectionTime: .atDocumentStart, forMainFrameOnly: true))
         content.addScriptMessageHandler(Bridge(owner: self), contentWorld: .page, name: "dribit")
         #if DEBUG
         // test builds never report usage: the build machine is not a person, and must not show up in the numbers
@@ -106,8 +108,38 @@ final class WebViewController: UIViewController {
         }
         network.start(queue: DispatchQueue(label: "dribit.network"))
 
+        note("opened \(broughtBack ? "kept" : "closed")")
+        #if DEBUG
+        addScreenSign()
+        #endif
         load()
     }
+
+    #if DEBUG
+    /// Test builds only: the tests that drive the simulator do not see the words of the page, so the name of the page's
+    /// screen is written, for them alone, on an invisible sign: "home", "profile sheet" (a sheet is open), "lesson".
+    private func addScreenSign() {
+        let sign = UILabel(frame: CGRect(x: 0, y: 0, width: 8, height: 8))
+        sign.textColor = .clear
+        sign.isUserInteractionEnabled = false
+        sign.isAccessibilityElement = true
+        sign.accessibilityIdentifier = "screen-sign"
+        sign.accessibilityLabel = "loading"
+        view.addSubview(sign)
+        let script = """
+        (function () {
+          var tab = document.querySelector('nav [aria-current=page]');
+          var name = document.querySelector('.player-top') ? 'lesson' : tab ? tab.getAttribute('data-to') : 'loading';
+          return name + (document.querySelector('#sheet') ? ' sheet' : '');
+        })()
+        """
+        Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self, weak sign] timer in
+            guard let self = self, let sign = sign else { timer.invalidate(); return }
+            sign.accessibilityValue = Opening.signs
+            self.webView.evaluateJavaScript(script) { value, _ in sign.accessibilityLabel = (value as? String) ?? "loading" }
+        }
+    }
+    #endif
 
     /// The person tapped an invitation link while the app was open: its page takes over. What they were doing is kept
     /// by the web app itself when its page goes away.
@@ -378,14 +410,16 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         self.owner = owner
     }
 
-    /// bridge.js with the app's version filled in.
-    static func script() -> String {
+    /// bridge.js with the app's version filled in, and how this opening of the app came about.
+    static func script(broughtBack: Bool) -> String {
         guard let url = Bundle.main.url(forResource: "bridge", withExtension: "js"),
               let source = try? String(contentsOf: url, encoding: .utf8) else { return "" }
         return source
             .replacingOccurrences(of: "%VERSION%", with: AppConfig.version)
             .replacingOccurrences(of: "%BUILD%", with: AppConfig.build)
             .replacingOccurrences(of: "%OS%", with: UIDevice.current.systemVersion)
+            .replacingOccurrences(of: "%OPENING%", with: UUID().uuidString)
+            .replacingOccurrences(of: "%HOW%", with: broughtBack ? "kept" : "closed")
     }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage,
