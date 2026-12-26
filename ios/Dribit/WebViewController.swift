@@ -109,8 +109,36 @@ final class WebViewController: UIViewController {
         network.start(queue: DispatchQueue(label: "dribit.network"))
 
         note("opened \(broughtBack ? "kept" : "closed")")
+        #if DEBUG
+        addScreenSign()
+        #endif
         load()
     }
+
+    #if DEBUG
+    /// Test builds only: the tests that drive the simulator do not see the words of the page, so the name of the page's
+    /// screen is written, for them alone, on an invisible sign: "home", "profile sheet" (a sheet is open), "lesson".
+    private func addScreenSign() {
+        let sign = UILabel(frame: CGRect(x: 0, y: 0, width: 8, height: 8))
+        sign.textColor = .clear
+        sign.isUserInteractionEnabled = false
+        sign.isAccessibilityElement = true
+        sign.accessibilityIdentifier = "screen-sign"
+        sign.accessibilityLabel = "loading"
+        view.addSubview(sign)
+        let script = """
+        (function () {
+          var tab = document.querySelector('nav [aria-current=page]');
+          var name = document.querySelector('.player-top') ? 'lesson' : tab ? tab.getAttribute('data-to') : 'loading';
+          return name + (document.querySelector('#sheet') ? ' sheet' : '');
+        })()
+        """
+        Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self, weak sign] timer in
+            guard let self = self, let sign = sign else { timer.invalidate(); return }
+            self.webView.evaluateJavaScript(script) { value, _ in sign.accessibilityLabel = (value as? String) ?? "loading" }
+        }
+    }
+    #endif
 
     /// The person tapped an invitation link while the app was open: its page takes over. What they were doing is kept
     /// by the web app itself when its page goes away.

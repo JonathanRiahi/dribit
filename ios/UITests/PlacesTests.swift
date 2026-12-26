@@ -26,8 +26,7 @@ final class PlacesTests: XCTestCase {
         let question = board.alerts.buttons.firstMatch
         if question.waitForExistence(timeout: 5) { question.tap() }
         // the build machine can take a minute to show the page
-        let streak = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "הרצף של 4 ימים")).firstMatch
-        if !streak.waitForExistence(timeout: 90) { shoot("p0-no-streak") }
+        if !ScreenSign.wait(app, "home", 90) { shoot("p0-no-home") }
         sleep(3)
         return app
     }
