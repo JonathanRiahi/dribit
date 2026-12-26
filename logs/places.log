@@ -1,0 +1,1065 @@
+Command line invocation:
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/xcodebuild -project Dribit.xcodeproj -scheme DribitUITests -configuration Debug -destination id=5BE88E82-DDE6-4997-8300-42700B0FD914 -derivedDataPath build-local CODE_SIGN_IDENTITY=- APP_INFOPLIST=/Users/runner/work/_temp/Info-local.plist APP_HOST=localhost "APP_START_URL=http://localhost:8765/?source=ios" APP_PATH_PREFIX=/ test
+
+Build settings from command line:
+    APP_HOST = localhost
+    APP_INFOPLIST = /Users/runner/work/_temp/Info-local.plist
+    APP_PATH_PREFIX = /
+    APP_START_URL = http://localhost:8765/?source=ios
+    CODE_SIGN_IDENTITY = -
+
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS Simulator, arch:arm64, id:5BE88E82-DDE6-4997-8300-42700B0FD914, OS:26.5, name:iPhone 17 Pro Max }
+{ platform:iOS Simulator, arch:x86_64, id:5BE88E82-DDE6-4997-8300-42700B0FD914, OS:26.5, name:iPhone 17 Pro Max }
+note: Using codesigning identity override: -
+ComputePackagePrebuildTargetDependencyGraph
+
+Prepare packages
+
+CreateBuildRequest
+
+SendProjectDescription
+
+CreateBuildOperation
+
+ComputeTargetDependencyGraph
+note: Building targets in dependency order
+note: Target dependency graph (3 targets)
+    Target 'DribitUITests' in project 'Dribit'
+        ➜ Explicit dependency on target 'Dribit' in project 'Dribit'
+    Target 'Dribit' in project 'Dribit'
+        ➜ Explicit dependency on target 'DribitWidget' in project 'Dribit'
+    Target 'DribitWidget' in project 'Dribit' (no dependencies)
+
+GatherProvisioningInputs
+
+CreateBuildDescription
+
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc --version
+
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/actool --print-asset-tag-combinations --output-format xml1 /Users/runner/work/dribit/dribit/ios/Dribit/Assets.xcassets
+
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -v -E -dM -isysroot /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -x c -c /dev/null
+
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld -version_details
+
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/actool --version --output-format xml1
+
+Build description signature: 84c60cfedf9a2bfdd718cc7d159d192f
+Build description path: /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/XCBuildData/84c60cfedf9a2bfdd718cc7d159d192f.xcbuilddata
+ClangStatCache /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk /Users/runner/work/dribit/dribit/ios/build-local/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache
+    cd /Users/runner/work/dribit/dribit/ios/Dribit.xcodeproj
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -o /Users/runner/work/dribit/dribit/ios/build-local/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache
+
+ProcessProductPackaging /Users/runner/work/dribit/dribit/ios/DribitWidget/DribitWidget.entitlements /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/DribitWidget.appex.xcent (in target 'DribitWidget' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    
+    Entitlements:
+    
+    {
+}
+    
+    builtin-productPackagingUtility /Users/runner/work/dribit/dribit/ios/DribitWidget/DribitWidget.entitlements -entitlements -format xml -o /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/DribitWidget.appex.xcent
+
+ProcessProductPackaging /Users/runner/work/dribit/dribit/ios/DribitWidget/DribitWidget.entitlements /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/DribitWidget.appex-Simulated.xcent (in target 'DribitWidget' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    
+    Entitlements:
+    
+    {
+    "application-identifier" = "FAKETEAMID.com.dribit.app.widget";
+    "keychain-access-groups" =     (
+        "com.dribit.app.shared"
+    );
+}
+    
+    builtin-productPackagingUtility /Users/runner/work/dribit/dribit/ios/DribitWidget/DribitWidget.entitlements -entitlements -format xml -o /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/DribitWidget.appex-Simulated.xcent
+
+WriteAuxiliaryFile /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/empty-DribitUITests.plist (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    write-file /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/empty-DribitUITests.plist
+
+WriteAuxiliaryFile /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/ProductTypeInfoPlistAdditions.plist (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    write-file /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/ProductTypeInfoPlistAdditions.plist
+
+WriteAuxiliaryFile /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/Objects-normal/arm64/DribitUITests_const_extract_protocols.json (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    write-file /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/Objects-normal/arm64/DribitUITests_const_extract_protocols.json
+
+WriteAuxiliaryFile /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/Objects-normal/arm64/DribitUITests.SwiftFileList (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    write-file /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/Objects-normal/arm64/DribitUITests.SwiftFileList
+
+WriteAuxiliaryFile /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/Objects-normal/arm64/DribitUITests.SwiftConstValuesFileList (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    write-file /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/Objects-normal/arm64/DribitUITests.SwiftConstValuesFileList
+
+WriteAuxiliaryFile /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/Objects-normal/arm64/DribitUITests.LinkFileList (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    write-file /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/Objects-normal/arm64/DribitUITests.LinkFileList
+
+WriteAuxiliaryFile /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/Objects-normal/arm64/DribitUITests-OutputFileMap.json (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    write-file /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/Objects-normal/arm64/DribitUITests-OutputFileMap.json
+
+WriteAuxiliaryFile /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DribitUITests.hmap (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    write-file /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DribitUITests.hmap
+
+WriteAuxiliaryFile /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DribitUITests.DependencyStaticMetadataFileList (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    write-file /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DribitUITests.DependencyStaticMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DribitUITests.DependencyMetadataFileList (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    write-file /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DribitUITests.DependencyMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DribitUITests-project-headers.hmap (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    write-file /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DribitUITests-project-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DribitUITests-own-target-headers.hmap (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    write-file /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DribitUITests-own-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DribitUITests-generated-files.hmap (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    write-file /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DribitUITests-generated-files.hmap
+
+WriteAuxiliaryFile /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DribitUITests-all-target-headers.hmap (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    write-file /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DribitUITests-all-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DribitUITests-all-non-framework-target-headers.hmap (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    write-file /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DribitUITests-all-non-framework-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DerivedSources/Entitlements-Simulated.plist (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    write-file /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DerivedSources/Entitlements-Simulated.plist
+
+ProcessProductPackagingDER /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/DribitWidget.appex.xcent /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/DribitWidget.appex.xcent.der (in target 'DribitWidget' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    /usr/bin/derq query -f xml -i /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/DribitWidget.appex.xcent -o /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/DribitWidget.appex.xcent.der --raw
+
+ProcessProductPackagingDER /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/DribitWidget.appex-Simulated.xcent /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/DribitWidget.appex-Simulated.xcent.der (in target 'DribitWidget' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    /usr/bin/derq query -f xml -i /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/DribitWidget.appex-Simulated.xcent -o /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/DribitWidget.appex-Simulated.xcent.der --raw
+
+MkDir /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/PlugIns/DribitUITests.xctest (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    /bin/mkdir -p /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/PlugIns/DribitUITests.xctest
+
+Ld /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitWidget.appex/__preview.dylib normal (in target 'DribitWidget' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios16.0-simulator -dynamiclib -isysroot /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -O0 -L/Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator -F/Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator -install_name @rpath/DribitWidget.debug.dylib -Xlinker -dead_strip -rdynamic -Xlinker -no_deduplicate -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/Objects-normal/arm64/DribitWidget_dependency_info.dat -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __entitlements -Xlinker /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/DribitWidget.appex-Simulated.xcent -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __ents_der -Xlinker /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/DribitWidget.appex-Simulated.xcent.der -Xlinker -no_adhoc_codesign -o /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitWidget.appex/__preview.dylib
+
+ProcessInfoPlistFile /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitWidget.appex/Info.plist /Users/runner/work/dribit/dribit/ios/DribitWidget/Info.plist (in target 'DribitWidget' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    builtin-infoPlistUtility /Users/runner/work/dribit/dribit/ios/DribitWidget/Info.plist -producttype com.apple.product-type.app-extension -expandbuildsettings -format binary -platform iphonesimulator -o /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitWidget.appex/Info.plist
+
+CpResource /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitWidget.appex/Fredoka-SemiBold.ttf /Users/runner/work/dribit/dribit/ios/Shared/Fonts/Fredoka-SemiBold.ttf (in target 'DribitWidget' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Users/runner/work/dribit/dribit/ios/Shared/Fonts/Fredoka-SemiBold.ttf /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitWidget.appex
+
+CpResource /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitWidget.appex/Fredoka-Bold.ttf /Users/runner/work/dribit/dribit/ios/Shared/Fonts/Fredoka-Bold.ttf (in target 'DribitWidget' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Users/runner/work/dribit/dribit/ios/Shared/Fonts/Fredoka-Bold.ttf /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitWidget.appex
+
+CpResource /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitWidget.appex/Assistant-SemiBold.ttf /Users/runner/work/dribit/dribit/ios/Shared/Fonts/Assistant-SemiBold.ttf (in target 'DribitWidget' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Users/runner/work/dribit/dribit/ios/Shared/Fonts/Assistant-SemiBold.ttf /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitWidget.appex
+
+SwiftMergeGeneratedHeaders /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/DerivedSources/DribitWidget-Swift.h /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/Objects-normal/arm64/DribitWidget-Swift.h (in target 'DribitWidget' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    builtin-swiftHeaderTool -arch arm64 /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/Objects-normal/arm64/DribitWidget-Swift.h -o /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/DerivedSources/DribitWidget-Swift.h
+
+Copy /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitWidget.swiftmodule/arm64-apple-ios-simulator.swiftmodule /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/Objects-normal/arm64/DribitWidget.swiftmodule (in target 'DribitWidget' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/Objects-normal/arm64/DribitWidget.swiftmodule /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitWidget.swiftmodule/arm64-apple-ios-simulator.swiftmodule
+
+Copy /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitWidget.swiftmodule/arm64-apple-ios-simulator.swiftdoc /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/Objects-normal/arm64/DribitWidget.swiftdoc (in target 'DribitWidget' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/Objects-normal/arm64/DribitWidget.swiftdoc /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitWidget.swiftmodule/arm64-apple-ios-simulator.swiftdoc
+
+Copy /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitWidget.swiftmodule/arm64-apple-ios-simulator.abi.json /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/Objects-normal/arm64/DribitWidget.abi.json (in target 'DribitWidget' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/Objects-normal/arm64/DribitWidget.abi.json /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitWidget.swiftmodule/arm64-apple-ios-simulator.abi.json
+
+Copy /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitWidget.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/Objects-normal/arm64/DribitWidget.swiftsourceinfo (in target 'DribitWidget' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/Objects-normal/arm64/DribitWidget.swiftsourceinfo /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitWidget.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo
+
+Ld /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitWidget.appex/DribitWidget.debug.dylib normal (in target 'DribitWidget' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios16.0-simulator -dynamiclib -isysroot /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -O0 -L/Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -L/Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator -F/Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -F/Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator -filelist /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/Objects-normal/arm64/DribitWidget.LinkFileList -install_name @rpath/DribitWidget.debug.dylib -Xlinker -rpath -Xlinker /usr/lib/swift -Xlinker -rpath -Xlinker @executable_path/Frameworks -Xlinker -rpath -Xlinker @executable_path/../../Frameworks -Xlinker -dead_strip -Xlinker -object_path_lto -Xlinker /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/Objects-normal/arm64/DribitWidget_lto.o -rdynamic -Xlinker -no_deduplicate -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/Objects-normal/arm64/DribitWidget_dependency_info.dat -fapplication-extension -fobjc-link-runtime -L/Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphonesimulator -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/Objects-normal/arm64/DribitWidget.swiftmodule @/Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/Objects-normal/arm64/DribitWidget-linker-args.resp -Xlinker -alias -Xlinker _NSExtensionMain -Xlinker ___debug_main_executable_dylib_entry_point -framework WidgetKit -framework SwiftUI -Xlinker -no_adhoc_codesign -o /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitWidget.appex/DribitWidget.debug.dylib
+
+ProcessProductPackaging /Users/runner/work/dribit/dribit/ios/Dribit/Dribit.entitlements /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/Dribit.app.xcent (in target 'Dribit' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    
+    Entitlements:
+    
+    {
+}
+    
+    builtin-productPackagingUtility /Users/runner/work/dribit/dribit/ios/Dribit/Dribit.entitlements -entitlements -format xml -o /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/Dribit.app.xcent
+
+ProcessProductPackaging /Users/runner/work/dribit/dribit/ios/Dribit/Dribit.entitlements /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/Dribit.app-Simulated.xcent (in target 'Dribit' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    
+    Entitlements:
+    
+    {
+    "application-identifier" = "FAKETEAMID.com.dribit.app";
+    "com.apple.developer.associated-domains" =     (
+        "applinks:dribit.app"
+    );
+    "keychain-access-groups" =     (
+        "com.dribit.app.shared"
+    );
+}
+    
+    builtin-productPackagingUtility /Users/runner/work/dribit/dribit/ios/Dribit/Dribit.entitlements -entitlements -format xml -o /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/Dribit.app-Simulated.xcent
+
+ProcessProductPackagingDER /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/Dribit.app.xcent /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/Dribit.app.xcent.der (in target 'Dribit' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    /usr/bin/derq query -f xml -i /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/Dribit.app.xcent -o /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/Dribit.app.xcent.der --raw
+
+ProcessProductPackagingDER /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/Dribit.app-Simulated.xcent /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/Dribit.app-Simulated.xcent.der (in target 'Dribit' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    /usr/bin/derq query -f xml -i /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/Dribit.app-Simulated.xcent -o /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/Dribit.app-Simulated.xcent.der --raw
+
+SwiftMergeGeneratedHeaders /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/DerivedSources/Dribit-Swift.h /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/Objects-normal/arm64/Dribit-Swift.h (in target 'Dribit' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    builtin-swiftHeaderTool -arch arm64 /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/Objects-normal/arm64/Dribit-Swift.h -o /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/DerivedSources/Dribit-Swift.h
+
+Copy /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.swiftmodule/arm64-apple-ios-simulator.swiftmodule /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/Objects-normal/arm64/Dribit.swiftmodule (in target 'Dribit' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/Objects-normal/arm64/Dribit.swiftmodule /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.swiftmodule/arm64-apple-ios-simulator.swiftmodule
+
+Copy /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.swiftmodule/arm64-apple-ios-simulator.swiftdoc /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/Objects-normal/arm64/Dribit.swiftdoc (in target 'Dribit' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/Objects-normal/arm64/Dribit.swiftdoc /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.swiftmodule/arm64-apple-ios-simulator.swiftdoc
+
+Copy /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.swiftmodule/arm64-apple-ios-simulator.abi.json /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/Objects-normal/arm64/Dribit.abi.json (in target 'Dribit' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/Objects-normal/arm64/Dribit.abi.json /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.swiftmodule/arm64-apple-ios-simulator.abi.json
+
+Copy /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/Objects-normal/arm64/Dribit.swiftsourceinfo (in target 'Dribit' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/Objects-normal/arm64/Dribit.swiftsourceinfo /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo
+
+CompileAssetCatalogVariant thinned /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app /Users/runner/work/dribit/dribit/ios/Dribit/Assets.xcassets (in target 'Dribit' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/actool /Users/runner/work/dribit/dribit/ios/Dribit/Assets.xcassets --compile /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/assetcatalog_output/thinned --output-format human-readable-text --notices --warnings --export-dependency-info /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/assetcatalog_dependencies_thinned --output-partial-info-plist /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/assetcatalog_generated_info.plist_thinned --app-icon AppIcon --accent-color AccentColor --compress-pngs --enable-on-demand-resources YES --filter-for-thinning-device-configuration iPhone18,2 --filter-for-device-os-version 26.5 --development-region en --target-device iphone --minimum-deployment-target 15.0 --platform iphonesimulator
+/* com.apple.actool.compilation-results */
+/Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/assetcatalog_generated_info.plist_thinned
+/Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/assetcatalog_output/thinned/AppIcon60x60@2x.png
+/Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/assetcatalog_output/thinned/AppIcon76x76@2x~ipad.png
+/Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/assetcatalog_output/thinned/Assets.car
+
+
+ProcessProductPackaging "" /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DribitUITests.xctest-Simulated.xcent (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    
+    Entitlements:
+    
+    {
+    "application-identifier" = "FAKETEAMID.com.dribit.app.uitests.xctrunner";
+    "keychain-access-groups" =     (
+        "FAKETEAMID.com.dribit.app.uitests.xctrunner"
+    );
+}
+    
+    builtin-productPackagingUtility -entitlements -format xml -o /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DribitUITests.xctest-Simulated.xcent
+
+ProcessProductPackagingDER /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DribitUITests.xctest-Simulated.xcent /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DribitUITests.xctest-Simulated.xcent.der (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    /usr/bin/derq query -f xml -i /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DribitUITests.xctest-Simulated.xcent -o /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DribitUITests.xctest-Simulated.xcent.der --raw
+
+SwiftDriver DribitUITests normal arm64 com.apple.xcode.tools.swift.compiler (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    builtin-SwiftDriver -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name DribitUITests -Onone @/Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/Objects-normal/arm64/DribitUITests.SwiftFileList -DDEBUG -module-alias Testing\=_Testing_Unavailable -plugin-path /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -target arm64-apple-ios15.0-simulator -g -module-cache-path /Users/runner/work/dribit/dribit/ios/build-local/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /Users/runner/work/dribit/dribit/ios/build-local/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator -Isystem /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator -F /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk/Developer/Library/Frameworks -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/work/dribit/dribit/ios/build-local/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache -output-file-map /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/Objects-normal/arm64/DribitUITests-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/work/dribit/dribit/ios/build-local/ModuleCache.noindex -sdk-module-cache-path /Users/runner/work/dribit/dribit/ios/build-local/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/Objects-normal/arm64/DribitUITests.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/dribit/dribit/ios/build-local/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/Objects-normal/arm64/DribitUITests_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DribitUITests-generated-files.hmap -Xcc -I/Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DribitUITests-own-target-headers.hmap -Xcc -I/Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DribitUITests-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DribitUITests-project-headers.hmap -Xcc -I/Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/Objects-normal/arm64/DribitUITests-Swift.h -working-directory /Users/runner/work/dribit/dribit/ios -experimental-emit-module-separately -disable-cmo
+
+ConstructStubExecutorLinkFileList /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/DribitWidget-ExecutorLinkFileList-normal-arm64.txt (in target 'DribitWidget' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    construct-stub-executor-link-file-list /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitWidget.appex/DribitWidget.debug.dylib /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libPreviewsJITStubExecutor_no_swift_entry_point.a /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libPreviewsJITStubExecutor.a --output /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/DribitWidget-ExecutorLinkFileList-normal-arm64.txt
+note: Using stub executor library with Swift entry point. (in target 'DribitWidget' from project 'Dribit')
+
+Ld /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitWidget.appex/DribitWidget normal (in target 'DribitWidget' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios16.0-simulator -isysroot /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -O0 -L/Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator -F/Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator -Xlinker -rpath -Xlinker @executable_path -Xlinker -rpath -Xlinker @executable_path/Frameworks -Xlinker -rpath -Xlinker @executable_path/../../Frameworks -rdynamic -Xlinker -no_deduplicate -Xlinker -objc_abi_version -Xlinker 2 -e ___debug_blank_executor_main -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __debug_dylib -Xlinker /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/DribitWidget-DebugDylibPath-normal-arm64.txt -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __debug_entry -Xlinker /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/DribitWidget-DebugEntryPoint-normal-arm64.txt -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __debug_instlnm -Xlinker /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/DribitWidget-DebugDylibInstallName-normal-arm64.txt -Xlinker -filelist -Xlinker /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/DribitWidget-ExecutorLinkFileList-normal-arm64.txt -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __entitlements -Xlinker /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/DribitWidget.appex-Simulated.xcent -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __ents_der -Xlinker /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/DribitWidget.appex-Simulated.xcent.der /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitWidget.appex/DribitWidget.debug.dylib -Xlinker -no_adhoc_codesign -o /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitWidget.appex/DribitWidget
+
+ExtractAppIntentsMetadata (in target 'DribitWidget' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.tQOacE/Metal.xctoolchain --module-name DribitWidget --sdk-root /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk --xcode-version 17F113 --platform-family iOS --deployment-target 16.0 --bundle-identifier com.dribit.app.widget --output /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitWidget.appex --target-triple arm64-apple-ios16.0-simulator --binary-file /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitWidget.appex/DribitWidget --dependency-file /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/Objects-normal/arm64/DribitWidget_dependency_info.dat --stringsdata-file /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/Objects-normal/arm64/DribitWidget.SwiftFileList --metadata-file-list /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/DribitWidget.DependencyMetadataFileList --static-metadata-file-list /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/DribitWidget.DependencyStaticMetadataFileList --swift-const-vals-list /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/Objects-normal/arm64/DribitWidget.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --validate-assistant-intents --no-app-shortcuts-localization
+2026-12-26 17:12:08.732 appintentsmetadataprocessor[24305:73373] Starting appintentsmetadataprocessor export
+2026-12-26 17:12:08.873 appintentsmetadataprocessor[24305:73373] Extracted no relevant App Intents symbols, skipping writing output
+
+CodeSign /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitWidget.appex/DribitWidget.debug.dylib (in target 'DribitWidget' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    
+    Signing Identity:     "Sign to Run Locally"
+    
+    /usr/bin/codesign --force --sign - --timestamp\=none --generate-entitlement-der /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitWidget.appex/DribitWidget.debug.dylib
+
+CodeSign /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitWidget.appex/__preview.dylib (in target 'DribitWidget' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    
+    Signing Identity:     "Sign to Run Locally"
+    
+    /usr/bin/codesign --force --sign - --timestamp\=none --generate-entitlement-der /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitWidget.appex/__preview.dylib
+
+CodeSign /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitWidget.appex (in target 'DribitWidget' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    
+    Signing Identity:     "Sign to Run Locally"
+    
+    /usr/bin/codesign --force --sign - --entitlements /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitWidget.build/DribitWidget.appex.xcent --timestamp\=none --generate-entitlement-der /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitWidget.appex
+
+CpResource /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app/bridge.js /Users/runner/work/dribit/dribit/ios/Dribit/bridge.js (in target 'Dribit' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Users/runner/work/dribit/dribit/ios/Dribit/bridge.js /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app
+
+Ld /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app/__preview.dylib normal (in target 'Dribit' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios15.0-simulator -dynamiclib -isysroot /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -O0 -L/Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator -F/Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator -install_name @rpath/Dribit.debug.dylib -Xlinker -dead_strip -rdynamic -Xlinker -no_deduplicate -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/Objects-normal/arm64/Dribit_dependency_info.dat -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __entitlements -Xlinker /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/Dribit.app-Simulated.xcent -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __ents_der -Xlinker /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/Dribit.app-Simulated.xcent.der -Xlinker -no_adhoc_codesign -o /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app/__preview.dylib
+
+Ld /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app/Dribit.debug.dylib normal (in target 'Dribit' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios15.0-simulator -dynamiclib -isysroot /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -O0 -L/Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -L/Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator -F/Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -F/Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator -filelist /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/Objects-normal/arm64/Dribit.LinkFileList -install_name @rpath/Dribit.debug.dylib -Xlinker -rpath -Xlinker /usr/lib/swift -Xlinker -rpath -Xlinker @executable_path/Frameworks -Xlinker -dead_strip -Xlinker -object_path_lto -Xlinker /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/Objects-normal/arm64/Dribit_lto.o -rdynamic -Xlinker -no_deduplicate -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/Objects-normal/arm64/Dribit_dependency_info.dat -fobjc-link-runtime -L/Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphonesimulator -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/Objects-normal/arm64/Dribit.swiftmodule @/Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/Objects-normal/arm64/Dribit-linker-args.resp -Xlinker -alias -Xlinker _main -Xlinker ___debug_main_executable_dylib_entry_point -weak_framework AdServices -Xlinker -no_adhoc_codesign -o /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app/Dribit.debug.dylib
+
+CpResource /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app/PrivacyInfo.xcprivacy /Users/runner/work/dribit/dribit/ios/Dribit/PrivacyInfo.xcprivacy (in target 'Dribit' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Users/runner/work/dribit/dribit/ios/Dribit/PrivacyInfo.xcprivacy /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app
+
+ConstructStubExecutorLinkFileList /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/Dribit-ExecutorLinkFileList-normal-arm64.txt (in target 'Dribit' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    construct-stub-executor-link-file-list /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app/Dribit.debug.dylib /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libPreviewsJITStubExecutor_no_swift_entry_point.a /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libPreviewsJITStubExecutor.a --output /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/Dribit-ExecutorLinkFileList-normal-arm64.txt
+note: Using stub executor library with Swift entry point. (in target 'Dribit' from project 'Dribit')
+
+CpResource /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app/Fredoka-SemiBold.ttf /Users/runner/work/dribit/dribit/ios/Shared/Fonts/Fredoka-SemiBold.ttf (in target 'Dribit' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Users/runner/work/dribit/dribit/ios/Shared/Fonts/Fredoka-SemiBold.ttf /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app
+
+Ld /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app/Dribit normal (in target 'Dribit' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios15.0-simulator -isysroot /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -O0 -L/Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator -F/Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator -Xlinker -rpath -Xlinker @executable_path -Xlinker -rpath -Xlinker @executable_path/Frameworks -rdynamic -Xlinker -no_deduplicate -Xlinker -objc_abi_version -Xlinker 2 -e ___debug_blank_executor_main -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __debug_dylib -Xlinker /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/Dribit-DebugDylibPath-normal-arm64.txt -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __debug_instlnm -Xlinker /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/Dribit-DebugDylibInstallName-normal-arm64.txt -Xlinker -filelist -Xlinker /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/Dribit-ExecutorLinkFileList-normal-arm64.txt -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __entitlements -Xlinker /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/Dribit.app-Simulated.xcent -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __ents_der -Xlinker /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/Dribit.app-Simulated.xcent.der /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app/Dribit.debug.dylib -Xlinker -no_adhoc_codesign -o /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app/Dribit
+
+CpResource /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app/Fredoka-Bold.ttf /Users/runner/work/dribit/dribit/ios/Shared/Fonts/Fredoka-Bold.ttf (in target 'Dribit' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Users/runner/work/dribit/dribit/ios/Shared/Fonts/Fredoka-Bold.ttf /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app
+
+CpResource /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app/Assistant-SemiBold.ttf /Users/runner/work/dribit/dribit/ios/Shared/Fonts/Assistant-SemiBold.ttf (in target 'Dribit' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Users/runner/work/dribit/dribit/ios/Shared/Fonts/Assistant-SemiBold.ttf /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules/XCUIAutomation-4CQ5JGNNVKIAW2617AOBLOZN8.pcm
+
+SwiftExplicitDependencyCompileModuleFromInterface arm64 /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules/XCUIAutomation-379IJHV2VLWNL.swiftmodule
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules/XCTest-EUZIG1UBS7CEV7XT6SXFRHM02.pcm
+
+SwiftExplicitDependencyCompileModuleFromInterface arm64 /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules/XCTest-4R01DJ67Y76C.swiftmodule
+
+SwiftEmitModule normal arm64 Emitting\ module\ for\ DribitUITests (in target 'DribitUITests' from project 'Dribit')
+
+EmitSwiftModule normal arm64 (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    
+
+SwiftCompile normal arm64 Compiling\ ScreenSign.swift /Users/runner/work/dribit/dribit/ios/UITests/ScreenSign.swift (in target 'DribitUITests' from project 'Dribit')
+
+SwiftCompile normal arm64 /Users/runner/work/dribit/dribit/ios/UITests/ScreenSign.swift (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    
+
+SwiftCompile normal arm64 Compiling\ ClosingTests.swift /Users/runner/work/dribit/dribit/ios/UITests/ClosingTests.swift (in target 'DribitUITests' from project 'Dribit')
+
+SwiftCompile normal arm64 /Users/runner/work/dribit/dribit/ios/UITests/ClosingTests.swift (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    
+
+SwiftDriverJobDiscovery normal arm64 Emitting module for DribitUITests (in target 'DribitUITests' from project 'Dribit')
+
+SwiftDriver\ Compilation\ Requirements DribitUITests normal arm64 com.apple.xcode.tools.swift.compiler (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    builtin-Swift-Compilation-Requirements -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name DribitUITests -Onone @/Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/Objects-normal/arm64/DribitUITests.SwiftFileList -DDEBUG -module-alias Testing\=_Testing_Unavailable -plugin-path /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -target arm64-apple-ios15.0-simulator -g -module-cache-path /Users/runner/work/dribit/dribit/ios/build-local/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /Users/runner/work/dribit/dribit/ios/build-local/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator -Isystem /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator -F /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk/Developer/Library/Frameworks -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/work/dribit/dribit/ios/build-local/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache -output-file-map /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/Objects-normal/arm64/DribitUITests-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/work/dribit/dribit/ios/build-local/ModuleCache.noindex -sdk-module-cache-path /Users/runner/work/dribit/dribit/ios/build-local/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/Objects-normal/arm64/DribitUITests.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/dribit/dribit/ios/build-local/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/Objects-normal/arm64/DribitUITests_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DribitUITests-generated-files.hmap -Xcc -I/Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DribitUITests-own-target-headers.hmap -Xcc -I/Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DribitUITests-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DribitUITests-project-headers.hmap -Xcc -I/Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/Objects-normal/arm64/DribitUITests-Swift.h -working-directory /Users/runner/work/dribit/dribit/ios -experimental-emit-module-separately -disable-cmo
+
+SwiftDriverJobDiscovery normal arm64 Compiling ScreenSign.swift (in target 'DribitUITests' from project 'Dribit')
+
+SwiftCompile normal arm64 Compiling\ PlacesTests.swift /Users/runner/work/dribit/dribit/ios/UITests/PlacesTests.swift (in target 'DribitUITests' from project 'Dribit')
+
+SwiftCompile normal arm64 /Users/runner/work/dribit/dribit/ios/UITests/PlacesTests.swift (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    
+
+SwiftMergeGeneratedHeaders /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DerivedSources/DribitUITests-Swift.h /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/Objects-normal/arm64/DribitUITests-Swift.h (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    builtin-swiftHeaderTool -arch arm64 /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/Objects-normal/arm64/DribitUITests-Swift.h -o /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DerivedSources/DribitUITests-Swift.h
+
+SwiftDriverJobDiscovery normal arm64 Compiling ClosingTests.swift (in target 'DribitUITests' from project 'Dribit')
+
+Copy /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests.swiftmodule/arm64-apple-ios-simulator.swiftmodule /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/Objects-normal/arm64/DribitUITests.swiftmodule (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/Objects-normal/arm64/DribitUITests.swiftmodule /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests.swiftmodule/arm64-apple-ios-simulator.swiftmodule
+
+Copy /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests.swiftmodule/arm64-apple-ios-simulator.swiftdoc /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/Objects-normal/arm64/DribitUITests.swiftdoc (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/Objects-normal/arm64/DribitUITests.swiftdoc /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests.swiftmodule/arm64-apple-ios-simulator.swiftdoc
+
+Copy /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests.swiftmodule/arm64-apple-ios-simulator.abi.json /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/Objects-normal/arm64/DribitUITests.abi.json (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/Objects-normal/arm64/DribitUITests.abi.json /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests.swiftmodule/arm64-apple-ios-simulator.abi.json
+
+Copy /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/Objects-normal/arm64/DribitUITests.swiftsourceinfo (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/Objects-normal/arm64/DribitUITests.swiftsourceinfo /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo
+
+SwiftDriverJobDiscovery normal arm64 Compiling PlacesTests.swift (in target 'DribitUITests' from project 'Dribit')
+
+SwiftDriver\ Compilation DribitUITests normal arm64 com.apple.xcode.tools.swift.compiler (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    builtin-Swift-Compilation -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name DribitUITests -Onone @/Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/Objects-normal/arm64/DribitUITests.SwiftFileList -DDEBUG -module-alias Testing\=_Testing_Unavailable -plugin-path /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -target arm64-apple-ios15.0-simulator -g -module-cache-path /Users/runner/work/dribit/dribit/ios/build-local/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /Users/runner/work/dribit/dribit/ios/build-local/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator -Isystem /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator -F /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk/Developer/Library/Frameworks -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/work/dribit/dribit/ios/build-local/SDKStatCaches.noindex/iphonesimulator26.5-23F81a-688ef53f1462e2c8f657fdc38a81448ff45c64a1807a658693f2a61704f17a36.sdkstatcache -output-file-map /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/Objects-normal/arm64/DribitUITests-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/work/dribit/dribit/ios/build-local/ModuleCache.noindex -sdk-module-cache-path /Users/runner/work/dribit/dribit/ios/build-local/ModuleCache.noindex -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/Objects-normal/arm64/DribitUITests.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/dribit/dribit/ios/build-local/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/Objects-normal/arm64/DribitUITests_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DribitUITests-generated-files.hmap -Xcc -I/Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DribitUITests-own-target-headers.hmap -Xcc -I/Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DribitUITests-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DribitUITests-project-headers.hmap -Xcc -I/Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/Objects-normal/arm64/DribitUITests-Swift.h -working-directory /Users/runner/work/dribit/dribit/ios -experimental-emit-module-separately -disable-cmo
+
+LinkAssetCatalog /Users/runner/work/dribit/dribit/ios/Dribit/Assets.xcassets (in target 'Dribit' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    builtin-linkAssetCatalog --thinned /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/assetcatalog_output/thinned --thinned-dependencies /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/assetcatalog_dependencies_thinned --thinned-info-plist-content /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/assetcatalog_generated_info.plist_thinned --unthinned /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/assetcatalog_output/unthinned --unthinned-dependencies /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/assetcatalog_dependencies_unthinned --unthinned-info-plist-content /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/assetcatalog_generated_info.plist_unthinned --output /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app --plist-output /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/assetcatalog_generated_info.plist
+note: Emplaced /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app/Assets.car (in target 'Dribit' from project 'Dribit')
+note: Emplaced /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app/AppIcon76x76@2x~ipad.png (in target 'Dribit' from project 'Dribit')
+note: Emplaced /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app/AppIcon60x60@2x.png (in target 'Dribit' from project 'Dribit')
+
+Copy /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app/PlugIns/DribitWidget.appex /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitWidget.appex (in target 'Dribit' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks -remove-static-executable /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitWidget.appex /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app/PlugIns
+
+ProcessInfoPlistFile /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app/Info.plist /Users/runner/work/_temp/Info-local.plist (in target 'Dribit' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    builtin-infoPlistUtility /Users/runner/work/_temp/Info-local.plist -producttype com.apple.product-type.application -genpkginfo /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app/PkgInfo -expandbuildsettings -format binary -platform iphonesimulator -additionalcontentfile /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/assetcatalog_generated_info.plist -scanforprivacyfile /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app/PlugIns/DribitWidget.appex -o /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app/Info.plist
+
+ExtractAppIntentsMetadata (in target 'Dribit' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.tQOacE/Metal.xctoolchain --module-name Dribit --sdk-root /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk --xcode-version 17F113 --platform-family iOS --deployment-target 15.0 --bundle-identifier com.dribit.app --output /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app --target-triple arm64-apple-ios15.0-simulator --binary-file /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app/Dribit --dependency-file /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/Objects-normal/arm64/Dribit_dependency_info.dat --stringsdata-file /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/Objects-normal/arm64/Dribit.SwiftFileList --metadata-file-list /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/Dribit.DependencyMetadataFileList --static-metadata-file-list /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/Dribit.DependencyStaticMetadataFileList --swift-const-vals-list /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/Objects-normal/arm64/Dribit.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --validate-assistant-intents --no-app-shortcuts-localization
+2026-12-26 17:12:21.084 appintentsmetadataprocessor[24575:74096] Starting appintentsmetadataprocessor export
+2026-12-26 17:12:21.116 appintentsmetadataprocessor[24575:74096] Extracted no relevant App Intents symbols, skipping writing output
+
+CopySwiftLibs /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app (in target 'Dribit' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    builtin-swiftStdLibTool --copy --verbose --sign - --scan-executable /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app/Dribit.debug.dylib --scan-folder /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app/Frameworks --scan-folder /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app/PlugIns --scan-folder /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app/SystemExtensions --scan-folder /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app/Extensions --scan-folder /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk/System/Library/Frameworks/AdServices.framework --platform iphonesimulator --toolchain /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.tQOacE/Metal.xctoolchain --toolchain /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app/Frameworks --strip-bitcode --strip-bitcode-tool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os
+
+CodeSign /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app/Dribit.debug.dylib (in target 'Dribit' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    
+    Signing Identity:     "Sign to Run Locally"
+    
+    /usr/bin/codesign --force --sign - --timestamp\=none --generate-entitlement-der /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app/Dribit.debug.dylib
+
+CodeSign /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app/__preview.dylib (in target 'Dribit' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    
+    Signing Identity:     "Sign to Run Locally"
+    
+    /usr/bin/codesign --force --sign - --timestamp\=none --generate-entitlement-der /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app/__preview.dylib
+
+CodeSign /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app (in target 'Dribit' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    
+    Signing Identity:     "Sign to Run Locally"
+    
+    /usr/bin/codesign --force --sign - --entitlements /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/Dribit.build/Dribit.app.xcent --timestamp\=none --generate-entitlement-der /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app
+
+ValidateEmbeddedBinary /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app/PlugIns/DribitWidget.appex (in target 'Dribit' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/embeddedBinaryValidationUtility /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app/PlugIns/DribitWidget.appex -signing-cert - -info-plist-path /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app/Info.plist
+
+Validate /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app (in target 'Dribit' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    builtin-validationUtility /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/Dribit.app -shallow-bundle -infoplist-subpath Info.plist
+
+ProcessInfoPlistFile /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/PlugIns/DribitUITests.xctest/Info.plist /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/empty-DribitUITests.plist (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    builtin-infoPlistUtility /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/empty-DribitUITests.plist -producttype com.apple.product-type.bundle.ui-testing -expandbuildsettings -format binary -platform iphonesimulator -additionalcontentfile /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/ProductTypeInfoPlistAdditions.plist -o /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/PlugIns/DribitUITests.xctest/Info.plist
+
+Ld /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/PlugIns/DribitUITests.xctest/DribitUITests normal (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios15.0-simulator -bundle -isysroot /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk -O0 -L/Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -L/Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator -L/Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F/Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -F/Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator -iframework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -iframework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk/Developer/Library/Frameworks -filelist /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/Objects-normal/arm64/DribitUITests.LinkFileList -Xlinker -rpath -Xlinker /usr/lib/swift -Xlinker -rpath -Xlinker @loader_path/Frameworks -Xlinker -rpath -Xlinker @executable_path/Frameworks -Xlinker -dead_strip -Xlinker -object_path_lto -Xlinker /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/Objects-normal/arm64/DribitUITests_lto.o -rdynamic -Xlinker -no_deduplicate -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/Objects-normal/arm64/DribitUITests_dependency_info.dat -fobjc-link-runtime -L/Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphonesimulator -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/Objects-normal/arm64/DribitUITests.swiftmodule @/Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/Objects-normal/arm64/DribitUITests-linker-args.resp -Xlinker -needed_framework -Xlinker XCTest -framework XCTest -Xlinker -needed-lXCTestSwiftSupport -lXCTestSwiftSupport -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __entitlements -Xlinker /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DribitUITests.xctest-Simulated.xcent -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __ents_der -Xlinker /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DribitUITests.xctest-Simulated.xcent.der -Xlinker -no_adhoc_codesign -o /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/PlugIns/DribitUITests.xctest/DribitUITests
+
+CopySwiftLibs /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/PlugIns/DribitUITests.xctest (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    builtin-swiftStdLibTool --copy --verbose --sign - --scan-executable /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/PlugIns/DribitUITests.xctest/DribitUITests --scan-folder /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/PlugIns/DribitUITests.xctest/Frameworks --scan-folder /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/PlugIns/DribitUITests.xctest/PlugIns --scan-folder /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/PlugIns/DribitUITests.xctest/SystemExtensions --scan-folder /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/PlugIns/DribitUITests.xctest/Extensions --platform iphonesimulator --toolchain /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.tQOacE/Metal.xctoolchain --toolchain /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/PlugIns/DribitUITests.xctest/Frameworks --strip-bitcode --scan-executable /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib --strip-bitcode-tool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os
+
+ExtractAppIntentsMetadata (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.tQOacE/Metal.xctoolchain --module-name DribitUITests --sdk-root /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.5.sdk --xcode-version 17F113 --platform-family iOS --deployment-target 15.0 --bundle-identifier com.dribit.app.uitests --output /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/PlugIns/DribitUITests.xctest --target-triple arm64-apple-ios15.0-simulator --binary-file /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/PlugIns/DribitUITests.xctest/DribitUITests --dependency-file /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/Objects-normal/arm64/DribitUITests_dependency_info.dat --stringsdata-file /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/Objects-normal/arm64/DribitUITests.SwiftFileList --metadata-file-list /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DribitUITests.DependencyMetadataFileList --static-metadata-file-list /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DribitUITests.DependencyStaticMetadataFileList --swift-const-vals-list /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/Objects-normal/arm64/DribitUITests.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --validate-assistant-intents --no-app-shortcuts-localization
+2026-12-26 17:12:26.787 appintentsmetadataprocessor[25054:75187] Starting appintentsmetadataprocessor export
+2026-12-26 17:12:26.794 appintentsmetadataprocessor[25054:75187] warning: Metadata extraction skipped. No AppIntents.framework dependency found.
+
+AppIntentsSSUTraining (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsnltrainingprocessor --infoplist-path /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/PlugIns/DribitUITests.xctest/Info.plist --temp-dir-path /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/ssu --bundle-id com.dribit.app.uitests --product-path /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/PlugIns/DribitUITests.xctest --extracted-metadata-path /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/PlugIns/DribitUITests.xctest/Metadata.appintents --metadata-file-list /Users/runner/work/dribit/dribit/ios/build-local/Build/Intermediates.noindex/Dribit.build/Debug-iphonesimulator/DribitUITests.build/DribitUITests.DependencyMetadataFileList --source-file /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/PlugIns/DribitUITests.xctest/Info.plist --archive-ssu-assets
+2026-12-26 17:12:26.907 appintentsnltrainingprocessor[25056:75190] Parsing options for appintentsnltrainingprocessor
+2026-12-26 17:12:26.908 appintentsnltrainingprocessor[25056:75190] Starting AppIntents SSU YAML Generation
+2026-12-26 17:12:26.929 appintentsnltrainingprocessor[25056:75190] No AppShortcuts found - Skipping.
+
+MkDir /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    /bin/mkdir -p /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app
+
+CopyAndPreserveArchs /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/DribitUITests-Runner (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/lipo /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Xcode/Agents/XCTRunner.app/XCTRunner -output /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/DribitUITests-Runner -extract arm64
+
+CopyPlistFile /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/Info.plist /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Xcode/Agents/XCTRunner.app/Info.plist (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    builtin-copyPlist --validate --convert xml1 --macro-expansion WRAPPEDPRODUCTNAME DribitUITests-Runner --macro-expansion WRAPPEDPRODUCTBUNDLEIDENTIFIER com.dribit.app.uitests.xctrunner --macro-expansion TESTPRODUCTNAME DribitUITests --macro-expansion TESTPRODUCTBUNDLEIDENTIFIER com.dribit.app.uitests --copy-value UIDeviceFamily /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/PlugIns/DribitUITests.xctest/Info.plist --outdir /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app -- /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Xcode/Agents/XCTRunner.app/Info.plist
+
+Copy /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/PkgInfo /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Xcode/Agents/XCTRunner.app/PkgInfo (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Xcode/Agents/XCTRunner.app/PkgInfo /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app
+
+Copy /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/Frameworks/libXCTestSwiftSupport.dylib /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/Frameworks
+
+Copy /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/Frameworks/XCUnit.framework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCUnit.framework (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCUnit.framework /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/Frameworks
+
+Copy /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/Frameworks/XCUIAutomation.framework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/XCUIAutomation.framework (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/XCUIAutomation.framework /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/Frameworks
+
+Copy /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/Frameworks/XCTestSupport.framework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTestSupport.framework (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTestSupport.framework /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/Frameworks
+
+Copy /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/Frameworks/XCTestCore.framework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTestCore.framework (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTestCore.framework /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/Frameworks
+
+Copy /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/Frameworks/XCTest.framework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/XCTest.framework (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/XCTest.framework /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/Frameworks
+
+Copy /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/Frameworks/XCTAutomationSupport.framework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTAutomationSupport.framework (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTAutomationSupport.framework /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/Frameworks
+
+Copy /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/Frameworks/Testing.framework /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/Testing.framework (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/Testing.framework /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/Frameworks
+
+CodeSign /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/PlugIns/DribitUITests.xctest (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    
+    Signing Identity:     "Sign to Run Locally"
+    
+    /usr/bin/codesign --force --sign - --timestamp\=none --generate-entitlement-der /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/PlugIns/DribitUITests.xctest
+
+CodeSign /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    
+    Signing Identity:     "Sign to Run Locally"
+    
+    /usr/bin/codesign --force --sign - --timestamp\=none --generate-entitlement-der /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app
+/Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app: replacing existing signature
+
+RegisterExecutionPolicyException /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/PlugIns/DribitUITests.xctest (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    builtin-RegisterExecutionPolicyException /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/PlugIns/DribitUITests.xctest
+
+Touch /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/PlugIns/DribitUITests.xctest (in target 'DribitUITests' from project 'Dribit')
+    cd /Users/runner/work/dribit/dribit/ios
+    /usr/bin/touch -c /Users/runner/work/dribit/dribit/ios/build-local/Build/Products/Debug-iphonesimulator/DribitUITests-Runner.app/PlugIns/DribitUITests.xctest
+
+2026-12-26 17:12:40.464287+0000 DribitUITests-Runner[25099:75573] [Default] Running tests...
+objc[25099]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x109e44310) and /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x109194398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'All tests' started at 2026-12-26 17:12:51.375.
+Test Suite 'DribitUITests.xctest' started at 2026-12-26 17:12:51.378.
+Test Suite 'ClosingTests' started at 2026-12-26 17:12:51.378.
+Test Case '-[DribitUITests.ClosingTests test1LeftAndBack]' started.
+    t =     0.00s Start Test at 2026-12-26 17:12:51.382
+    t =     1.24s Set Up
+    t =     1.24s Open com.dribit.app
+    t =     1.24s     Launch com.dribit.app
+2026-12-26 17:12:53.747 xcodebuild[21908:67756] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-12-26 17:12:53.747 xcodebuild[21908:67756] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =     8.83s         Setting up automation session
+    t =    11.16s         Wait for com.dribit.app to idle
+    t =    13.69s Waiting 3.0s for Button (First Match) to exist
+    t =    14.74s     Checking `Expect predicate `existsNoRetry == 1` for object Button (First Match)`
+    t =    14.74s         Checking existence of `Button (First Match)`
+    t =    15.03s Tap Button (First Match)
+    t =    15.03s     Wait for com.apple.springboard to idle
+    t =    15.04s     Find the Button (First Match)
+    t =    15.14s     Check for interrupting elements affecting "Don’t Allow" Button
+    t =    15.29s     Synthesize event
+    t =    16.16s     Wait for com.apple.springboard to idle
+    t =    16.48s Checking existence of `"screen-sign" Any`
+    t =    18.16s Find the "screen-sign" Any
+    t =    20.68s Checking existence of `"screen-sign" Any`
+    t =    23.15s Find the "screen-sign" Any
+    t =    24.23s Tap Target Application 'com.dribit.app'[0.50, 0.10]
+    t =    24.23s     Wait for com.dribit.app to idle
+    t =    24.23s     Find the Target Application 'com.dribit.app'
+    t =    24.74s     Check for interrupting elements affecting "דריבית" Application
+    t =    25.47s     Synthesize event
+    t =    25.52s         Find the Target Application 'com.dribit.app'
+    t =    25.64s         Find the Target Application 'com.dribit.app'
+    t =    25.74s         Find the Target Application 'com.dribit.app'
+    t =    26.10s     Wait for com.dribit.app to idle
+    t =    28.66s Checking existence of `"screen-sign" Any`
+    t =    29.41s Find the "screen-sign" Any
+    t =    29.77s Tap Target Application 'com.dribit.app'[0.10, 1.00] -> (0.0, -70.0)
+    t =    29.77s     Wait for com.dribit.app to idle
+    t =    29.77s     Find the Target Application 'com.dribit.app'
+    t =    30.05s     Check for interrupting elements affecting "דריבית" Application
+    t =    30.22s     Synthesize event
+    t =    30.25s         Find the Target Application 'com.dribit.app'
+    t =    30.46s         Find the Target Application 'com.dribit.app'
+    t =    30.68s         Find the Target Application 'com.dribit.app'
+    t =    31.12s     Wait for com.dribit.app to idle
+    t =    33.17s Checking existence of `"screen-sign" Any`
+    t =    33.80s Find the "screen-sign" Any
+    t =    37.76s Requesting snapshot of accessibility hierarchy for app with pid 25915
+    t =    38.86s Requesting snapshot of accessibility hierarchy for app with pid 25915
+    t =    39.24s Checking existence of `"screen-sign" Any`
+    t =    40.49s Find the "screen-sign" Any
+    t =    40.81s Pressing Home button
+    t =    47.39s Pressing Home button
+    t =    49.88s Checking existence of `"דריבית" Icon`
+    t =    50.06s Find the "דריבית" Icon
+    t =    50.28s Swipe left Application 'com.apple.springboard'
+    t =    50.28s     Wait for com.apple.springboard to idle
+    t =    50.30s     Find the Application 'com.apple.springboard'
+    t =    50.82s     Check for interrupting elements affecting " " Application
+    t =    51.02s     Synthesize event
+    t =    51.48s     Wait for com.apple.springboard to idle
+    t =    53.00s Checking existence of `"דריבית" Icon`
+    t =    53.12s Find the "דריבית" Icon
+    t =    53.21s Checking existence of `"דריבית" Icon`
+    t =    53.30s Find the "דריבית" Icon
+    t =    53.39s Waiting 10.0s for "דריבית" Icon to exist
+    t =    54.48s     Checking `Expect predicate `existsNoRetry == 1` for object "דריבית" Icon`
+    t =    54.49s         Checking existence of `"דריבית" Icon`
+    t =    54.60s Tap "דריבית" Icon
+    t =    54.60s     Wait for com.apple.springboard to idle
+    t =    54.61s     Find the "דריבית" Icon
+    t =    54.75s     Check for interrupting elements affecting "דריבית" Icon
+    t =    54.82s     Synthesize event
+    t =    55.90s     Wait for com.apple.springboard to idle
+    t =    56.27s Wait for com.dribit.app to become Running Foreground
+    t =    56.50s Checking existence of `"screen-sign" Any`
+    t =    56.76s Find the "screen-sign" Any
+    t =    61.34s Requesting snapshot of accessibility hierarchy for app with pid 25915
+    t =    61.82s Requesting snapshot of accessibility hierarchy for app with pid 25915
+    t =    61.89s Checking existence of `"screen-sign" Any`
+    t =    61.96s Find the "screen-sign" Any
+    t =    62.02s Find the "screen-sign" Any
+OPENED q2-back-after-leaving: profile, saved false, same window true, first false, discarded 1
+    t =    62.11s Tear Down
+Test Case '-[DribitUITests.ClosingTests test1LeftAndBack]' passed (62.991 seconds).
+Test Case '-[DribitUITests.ClosingTests test2PhoneClosedIt]' started.
+    t =     0.00s Start Test at 2026-12-26 17:13:54.383
+    t =     0.13s Set Up
+    t =     0.13s Open com.dribit.app
+    t =     0.14s     Activate com.dribit.app
+    t =     0.39s         Wait for com.dribit.app to idle
+    t =     0.44s Waiting 3.0s for Button (First Match) to exist
+    t =     1.53s     Checking `Expect predicate `existsNoRetry == 1` for object Button (First Match)`
+    t =     1.53s         Checking existence of `Button (First Match)`
+    t =     1.68s         Capturing element debug description
+    t =     2.53s     Checking `Expect predicate `existsNoRetry == 1` for object Button (First Match)`
+    t =     2.53s         Checking existence of `Button (First Match)`
+    t =     2.66s         Capturing element debug description
+    t =     3.50s     Checking `Expect predicate `existsNoRetry == 1` for object Button (First Match)`
+    t =     3.50s         Checking existence of `Button (First Match)`
+    t =     3.96s         Capturing element debug description
+    t =     3.96s     Checking existence of `Button (First Match)`
+    t =     4.14s Collecting debug information to assist test failure triage
+    t =     4.16s     Requesting snapshot of accessibility hierarchy for app with pid 3575
+    t =     4.49s Checking existence of `"screen-sign" Any`
+    t =     7.70s Find the "screen-sign" Any
+    t =     9.86s Requesting snapshot of accessibility hierarchy for app with pid 25915
+    t =    11.21s Requesting snapshot of accessibility hierarchy for app with pid 25915
+    t =    11.34s Checking existence of `"screen-sign" Any`
+    t =    11.58s Find the "screen-sign" Any
+    t =    11.74s Requesting snapshot of accessibility hierarchy for app with pid 25915
+    t =    12.43s Requesting snapshot of accessibility hierarchy for app with pid 25915
+    t =    12.53s Pressing Home button
+    t =    19.17s Wait for com.dribit.app to become Not Running
+    t =    22.60s Pressing Home button
+    t =    25.17s Checking existence of `"דריבית" Icon`
+    t =    25.29s Find the "דריבית" Icon
+    t =    25.39s Swipe left Application 'com.apple.springboard'
+    t =    25.39s     Wait for com.apple.springboard to idle
+    t =    25.39s     Find the Application 'com.apple.springboard'
+    t =    25.48s     Check for interrupting elements affecting " " Application
+    t =    25.58s     Synthesize event
+    t =    26.00s     Wait for com.apple.springboard to idle
+    t =    27.48s Checking existence of `"דריבית" Icon`
+    t =    27.64s Find the "דריבית" Icon
+    t =    27.73s Checking existence of `"דריבית" Icon`
+    t =    27.80s Find the "דריבית" Icon
+    t =    27.89s Waiting 10.0s for "דריבית" Icon to exist
+    t =    28.90s     Checking `Expect predicate `existsNoRetry == 1` for object "דריבית" Icon`
+    t =    28.90s         Checking existence of `"דריבית" Icon`
+    t =    28.95s Tap "דריבית" Icon
+    t =    28.95s     Wait for com.apple.springboard to idle
+    t =    28.95s     Find the "דריבית" Icon
+    t =    29.03s     Check for interrupting elements affecting "דריבית" Icon
+    t =    29.10s     Synthesize event
+    t =    29.96s     Wait for com.apple.springboard to idle
+    t =    30.14s Wait for com.dribit.app to become Running Foreground
+    t =    30.50s Checking existence of `"screen-sign" Any`
+    t =    32.85s Checking existence of `"screen-sign" Any`
+    t =    32.89s Find the "screen-sign" Any
+    t =    33.91s Checking existence of `"screen-sign" Any`
+    t =    33.96s Find the "screen-sign" Any
+    t =    35.04s Checking existence of `"screen-sign" Any`
+    t =    35.06s Find the "screen-sign" Any
+    t =    36.09s Checking existence of `"screen-sign" Any`
+    t =    36.10s Find the "screen-sign" Any
+    t =    37.13s Checking existence of `"screen-sign" Any`
+    t =    37.17s Find the "screen-sign" Any
+    t =    41.43s Requesting snapshot of accessibility hierarchy for app with pid 27797
+    t =    43.03s Requesting snapshot of accessibility hierarchy for app with pid 27797
+    t =    43.51s Checking existence of `"screen-sign" Any`
+    t =    43.54s Find the "screen-sign" Any
+    t =    43.56s Find the "screen-sign" Any
+OPENED q4-back-after-the-phone-closed-it: profile, saved false, same window true, first false
+    t =    43.57s Tear Down
+Test Case '-[DribitUITests.ClosingTests test2PhoneClosedIt]' passed (43.710 seconds).
+Test Case '-[DribitUITests.ClosingTests test3PersonClosedIt]' started.
+    t =     0.00s Start Test at 2026-12-26 17:14:38.093
+    t =     0.04s Set Up
+    t =     0.04s Open com.dribit.app
+    t =     0.04s     Activate com.dribit.app
+    t =     0.08s         Wait for com.dribit.app to idle
+    t =     0.12s Waiting 3.0s for Button (First Match) to exist
+    t =     1.17s     Checking `Expect predicate `existsNoRetry == 1` for object Button (First Match)`
+    t =     1.17s         Checking existence of `Button (First Match)`
+    t =     1.28s         Capturing element debug description
+    t =     2.22s     Checking `Expect predicate `existsNoRetry == 1` for object Button (First Match)`
+    t =     2.22s         Checking existence of `Button (First Match)`
+    t =     2.33s         Capturing element debug description
+    t =     3.13s     Checking `Expect predicate `existsNoRetry == 1` for object Button (First Match)`
+    t =     3.13s         Checking existence of `Button (First Match)`
+    t =     3.26s         Capturing element debug description
+    t =     3.26s     Checking existence of `Button (First Match)`
+    t =     3.40s Collecting debug information to assist test failure triage
+    t =     3.40s     Requesting snapshot of accessibility hierarchy for app with pid 3575
+    t =     3.56s Checking existence of `"screen-sign" Any`
+    t =     3.59s Find the "screen-sign" Any
+    t =     3.87s Requesting snapshot of accessibility hierarchy for app with pid 27797
+    t =     5.81s Requesting snapshot of accessibility hierarchy for app with pid 27797
+    t =     6.36s Checking existence of `"screen-sign" Any`
+    t =     6.38s Find the "screen-sign" Any
+    t =     6.39s Pressing Home button
+    t =    12.89s Press Application 'com.apple.springboard'[0.50, 1.00] for 0.1 seconds, then drag to Application 'com.apple.springboard'[0.50, 0.55] with velocity of 250.00 pixels per second, and then hold for 1.5 seconds 
+    t =    12.89s     Wait for com.apple.springboard to idle
+    t =    12.89s     Find the Application 'com.apple.springboard'
+    t =    13.00s     Check for interrupting elements affecting " " Application
+    t =    13.10s     Synthesize event
+    t =    13.11s         Find the Application 'com.apple.springboard'
+    t =    13.15s         Find the Application 'com.apple.springboard'
+    t =    13.20s         Find the Application 'com.apple.springboard'
+    t =    13.27s         Find the Application 'com.apple.springboard'
+    t =    13.36s         Find the Application 'com.apple.springboard'
+    t =    17.17s     Wait for com.apple.springboard to idle
+    t =    20.00s Requesting snapshot of accessibility hierarchy for app with pid 27797
+    t =    35.04s Requesting snapshot of accessibility hierarchy for app with pid 27797
+    t =    35.06s Press Application 'com.apple.springboard'[0.50, 0.50] for 0.1 seconds, then drag to Application 'com.apple.springboard'[0.50, 0.02] with velocity of 750.00 pixels per second, and then hold for 0.0 seconds 
+    t =    35.06s     Wait for com.apple.springboard to idle
+    t =    35.07s     Find the Application 'com.apple.springboard'
+    t =    35.14s     Check for interrupting elements affecting " " Application
+    t =    35.18s     Synthesize event
+    t =    35.19s         Find the Application 'com.apple.springboard'
+    t =    35.21s         Find the Application 'com.apple.springboard'
+    t =    35.25s         Find the Application 'com.apple.springboard'
+    t =    35.28s         Find the Application 'com.apple.springboard'
+    t =    35.31s         Find the Application 'com.apple.springboard'
+    t =    36.34s     Wait for com.apple.springboard to idle
+    t =    37.75s Wait for com.dribit.app to become Not Running
+    t =    38.20s Pressing Home button
+    t =    40.70s Checking existence of `"דריבית" Icon`
+    t =    40.79s Find the "דריבית" Icon
+    t =    40.91s Swipe left Application 'com.apple.springboard'
+    t =    40.91s     Wait for com.apple.springboard to idle
+    t =    40.91s     Find the Application 'com.apple.springboard'
+    t =    41.03s     Check for interrupting elements affecting " " Application
+    t =    41.12s     Synthesize event
+    t =    41.56s     Wait for com.apple.springboard to idle
+    t =    43.03s Checking existence of `"דריבית" Icon`
+    t =    43.12s Find the "דריבית" Icon
+    t =    43.22s Checking existence of `"דריבית" Icon`
+    t =    43.31s Find the "דריבית" Icon
+    t =    43.43s Waiting 10.0s for "דריבית" Icon to exist
+    t =    44.45s     Checking `Expect predicate `existsNoRetry == 1` for object "דריבית" Icon`
+    t =    44.45s         Checking existence of `"דריבית" Icon`
+    t =    44.53s Tap "דריבית" Icon
+    t =    44.53s     Wait for com.apple.springboard to idle
+    t =    44.53s     Find the "דריבית" Icon
+    t =    44.61s     Check for interrupting elements affecting "דריבית" Icon
+    t =    44.67s     Synthesize event
+    t =    45.20s     Wait for com.apple.springboard to idle
+    t =    45.49s Wait for com.dribit.app to become Running Foreground
+    t =    45.53s Checking existence of `"screen-sign" Any`
+    t =    47.48s Checking existence of `"screen-sign" Any`
+    t =    47.52s Find the "screen-sign" Any
+    t =    48.55s Checking existence of `"screen-sign" Any`
+    t =    48.56s Find the "screen-sign" Any
+    t =    49.57s Checking existence of `"screen-sign" Any`
+    t =    49.59s Find the "screen-sign" Any
+    t =    53.81s Requesting snapshot of accessibility hierarchy for app with pid 29900
+    t =    56.32s Requesting snapshot of accessibility hierarchy for app with pid 29900
+    t =    56.83s Checking existence of `"screen-sign" Any`
+    t =    56.84s Find the "screen-sign" Any
+    t =    56.85s Find the "screen-sign" Any
+OPENED q8-home-after-closing: home, saved false, same window false, first false
+    t =    56.87s Tear Down
+Test Case '-[DribitUITests.ClosingTests test3PersonClosedIt]' passed (57.118 seconds).
+Test Suite 'ClosingTests' passed at 2026-12-26 17:15:35.211.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 163.819 (163.832) seconds
+Test Suite 'PlacesTests' started at 2026-12-26 17:15:35.211.
+Test Case '-[DribitUITests.PlacesTests test1IconMenu]' started.
+    t =     0.00s Start Test at 2026-12-26 17:15:35.212
+    t =     0.04s Set Up
+    t =     0.05s Open com.dribit.app
+    t =     0.05s     Launch com.dribit.app
+    t =     0.05s         Terminate com.dribit.app:29900
+2026-12-26 17:15:38.388 xcodebuild[21908:67756] [MT] IDELaunchParametersSnapshot: The operation couldn’t be completed. (DebuggerLLDB.DebuggerVersionStore.StoreError error 0.)
+2026-12-26 17:15:38.389 xcodebuild[21908:67756] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =     4.15s         Setting up automation session
+    t =     6.33s         Wait for com.dribit.app to idle
+    t =     7.76s Waiting 5.0s for Button (First Match) to exist
+    t =     8.82s     Checking `Expect predicate `existsNoRetry == 1` for object Button (First Match)`
+    t =     8.82s         Checking existence of `Button (First Match)`
+    t =     8.91s         Capturing element debug description
+    t =     9.77s     Checking `Expect predicate `existsNoRetry == 1` for object Button (First Match)`
+    t =     9.77s         Checking existence of `Button (First Match)`
+    t =     9.89s         Capturing element debug description
+    t =    10.77s     Checking `Expect predicate `existsNoRetry == 1` for object Button (First Match)`
+    t =    10.77s         Checking existence of `Button (First Match)`
+    t =    10.88s         Capturing element debug description
+    t =    11.82s     Checking `Expect predicate `existsNoRetry == 1` for object Button (First Match)`
+    t =    11.83s         Checking existence of `Button (First Match)`
+    t =    11.92s         Capturing element debug description
+    t =    12.76s     Checking `Expect predicate `existsNoRetry == 1` for object Button (First Match)`
+    t =    12.77s         Checking existence of `Button (First Match)`
+    t =    12.89s         Capturing element debug description
+    t =    12.89s     Checking existence of `Button (First Match)`
+    t =    12.96s Collecting debug information to assist test failure triage
+    t =    12.96s     Requesting snapshot of accessibility hierarchy for app with pid 3575
+    t =    13.04s Checking existence of `"screen-sign" Any`
+    t =    13.19s Find the "screen-sign" Any
+    t =    16.48s Requesting snapshot of accessibility hierarchy for app with pid 3575
+    t =    16.85s Requesting snapshot of accessibility hierarchy for app with pid 3575
+    t =    16.93s Pressing Home button
+    t =    19.41s Checking existence of `"דריבית" Icon`
+    t =    19.56s Find the "דריבית" Icon
+    t =    19.70s Checking existence of `"דריבית" Icon`
+    t =    19.79s Find the "דריבית" Icon
+    t =    19.90s Checking existence of `"דריבית" Icon`
+    t =    20.00s Find the "דריבית" Icon
+    t =    20.11s Waiting 10.0s for "דריבית" Icon to exist
+    t =    21.13s     Checking `Expect predicate `existsNoRetry == 1` for object "דריבית" Icon`
+    t =    21.13s         Checking existence of `"דריבית" Icon`
+    t =    21.24s Press "דריבית" Icon for 1.5 seconds
+    t =    21.24s     Wait for com.apple.springboard to idle
+    t =    21.25s     Find the "דריבית" Icon
+    t =    21.32s     Check for interrupting elements affecting "דריבית" Icon
+    t =    21.39s     Synthesize event
+    t =    23.49s     Wait for com.apple.springboard to idle
+    t =    83.52s App animations complete notification not received, will attempt to continue.
+    t =    85.98s Requesting snapshot of accessibility hierarchy for app with pid 3575
+    t =    87.85s Requesting snapshot of accessibility hierarchy for app with pid 3575
+    t =    88.05s Waiting 5.0s for Button (First Match) to exist
+    t =    89.10s     Checking `Expect predicate `existsNoRetry == 1` for object Button (First Match)`
+    t =    89.10s         Checking existence of `Button (First Match)`
+    t =    89.31s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =    89.31s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =    89.32s Checking existence of `Button (First Match)`
+    t =    89.49s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =    89.50s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =    89.52s Tap Button (First Match)
+    t =    89.52s     Wait for com.apple.springboard to idle
+    t =   149.57s App animations complete notification not received, will attempt to continue.
+    t =   149.57s     Find the Button (First Match)
+    t =   149.77s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =   149.78s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =   149.79s     Check for interrupting elements affecting "left" Button
+    t =   149.93s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =   149.93s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =   149.94s     Synthesize event
+    t =   151.02s     Wait for com.apple.springboard to idle
+    t =   153.01s Wait for com.dribit.app to become Running Foreground
+    t =   159.02s Requesting snapshot of accessibility hierarchy for app with pid 3575
+    t =   159.58s Requesting snapshot of accessibility hierarchy for app with pid 3575
+    t =   159.71s Tear Down
+Test Case '-[DribitUITests.PlacesTests test1IconMenu]' passed (160.253 seconds).
+Test Case '-[DribitUITests.PlacesTests test2Widget]' started.
+    t =     0.01s Start Test at 2026-12-26 17:18:15.476
+    t =     0.23s Set Up
+    t =     0.23s Pressing Home button
+    t =     2.71s Checking existence of `"דריבית" Icon`
+    t =     3.06s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =     3.10s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =     3.12s Find the "דריבית" Icon
+    t =     3.25s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =     3.25s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =     3.33s Checking existence of `"דריבית" Icon`
+    t =     3.49s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =     3.50s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =     3.51s Find the "דריבית" Icon
+    t =     3.66s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =     3.66s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =     3.69s Checking existence of `"דריבית" Icon`
+    t =     3.81s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =     3.81s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =     3.82s Find the "דריבית" Icon
+    t =     3.94s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =     3.94s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =     3.96s Press "דריבית" Icon for 1.5 seconds
+    t =     3.96s     Wait for com.apple.springboard to idle
+    t =     3.97s     Find the "דריבית" Icon
+    t =     4.08s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =     4.09s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =     4.10s     Check for interrupting elements affecting "דריבית" Icon
+    t =     4.19s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =     4.20s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =     4.21s     Synthesize event
+    t =     5.97s     Wait for com.apple.springboard to idle
+    t =    66.02s App animations complete notification not received, will attempt to continue.
+    t =    68.02s Waiting 5.0s for Button (First Match) to exist
+    t =    69.07s     Checking `Expect predicate `existsNoRetry == 1` for object Button (First Match)`
+    t =    69.07s         Checking existence of `Button (First Match)`
+    t =    69.36s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =    69.38s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =    69.42s Tap Button (First Match)
+    t =    69.42s     Wait for com.apple.springboard to idle
+    t =   129.45s App animations complete notification not received, will attempt to continue.
+    t =   129.45s     Find the Button (First Match)
+    t =   129.66s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =   129.67s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =   129.69s     Check for interrupting elements affecting "com.apple.springboardhome.application-shortcut-item.rearrange-icons" Button
+    t =   129.80s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =   129.80s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =   129.81s     Synthesize event
+    t =   131.22s     Wait for com.apple.springboard to idle
+    t =   134.21s Requesting snapshot of accessibility hierarchy for app with pid 3575
+    t =   136.07s Requesting snapshot of accessibility hierarchy for app with pid 3575
+    t =   136.42s Tap "Edit" Button
+    t =   136.43s     Wait for com.apple.springboard to idle
+    t =   136.45s     Find the "Edit" Button
+    t =   136.59s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =   136.62s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =   136.65s     Check for interrupting elements affecting "Edit" Button
+    t =   136.76s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =   136.76s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =   136.77s     Synthesize event
+    t =   137.61s     Wait for com.apple.springboard to idle
+    t =   139.51s Tap "Add Widget" Button
+    t =   139.51s     Wait for com.apple.springboard to idle
+    t =   139.52s     Find the "Add Widget" Button
+    t =   139.88s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =   139.88s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =   139.89s     Check for interrupting elements affecting "Add Widget" Button
+    t =   140.02s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =   140.03s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =   140.04s     Synthesize event
+    t =   141.25s     Wait for com.apple.springboard to idle
+    t =   146.64s Requesting snapshot of accessibility hierarchy for app with pid 3575
+    t =   147.66s Requesting snapshot of accessibility hierarchy for app with pid 3575
+    t =   147.91s Waiting 5.0s for SearchField (First Match) to exist
+    t =   148.94s     Checking `Expect predicate `existsNoRetry == 1` for object SearchField (First Match)`
+    t =   148.94s         Checking existence of `SearchField (First Match)`
+    t =   149.04s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =   149.04s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =   149.05s Tap SearchField (First Match)
+    t =   149.05s     Wait for com.apple.springboard to idle
+    t =   149.06s     Find the SearchField (First Match)
+    t =   149.15s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =   149.15s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =   149.16s     Check for interrupting elements affecting "Search Widgets" SearchField
+    t =   149.26s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =   149.26s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =   149.26s     Synthesize event
+    t =   150.04s     Wait for com.apple.springboard to idle
+    t =   150.16s Type 'דריבית' into "Search Widgets" SearchField
+    t =   150.17s     Wait for com.apple.springboard to idle
+    t =   151.11s     Find the "Search Widgets" SearchField
+    t =   151.36s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =   151.37s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =   151.38s     Check for interrupting elements affecting "Search Widgets" SearchField
+    t =   151.50s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =   151.50s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =   151.51s     Synthesize event
+    t =   151.86s     Wait for com.apple.springboard to idle
+    t =   155.18s Requesting snapshot of accessibility hierarchy for app with pid 3575
+    t =   156.17s Requesting snapshot of accessibility hierarchy for app with pid 3575
+    t =   156.33s Waiting 5.0s for Any (First Match) to exist
+    t =   157.41s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =   157.41s         Checking existence of `Any (First Match)`
+    t =   157.56s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =   157.57s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =   157.58s Tap Any (First Match)
+    t =   157.58s     Wait for com.apple.springboard to idle
+    t =   157.58s     Find the Any (First Match)
+    t =   157.77s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =   157.77s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =   157.79s     Check for interrupting elements affecting "דריבית" Cell
+    t =   157.87s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =   157.87s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =   158.01s     Synthesize event
+    t =   159.56s     Wait for com.apple.springboard to idle
+    t =   163.39s Requesting snapshot of accessibility hierarchy for app with pid 3575
+    t =   164.93s Requesting snapshot of accessibility hierarchy for app with pid 3575
+    t =   165.09s Tap Button (First Match)
+    t =   165.09s     Wait for com.apple.springboard to idle
+    t =   165.10s     Find the Button (First Match)
+    t =   165.29s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =   165.29s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =   165.31s     Check for interrupting elements affecting " Add Widget" Button
+    t =   165.41s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =   165.41s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =   165.41s     Synthesize event
+    t =   167.21s     Wait for com.apple.springboard to idle
+    t =   170.98s Pressing Home button
+    t =   175.87s Requesting snapshot of accessibility hierarchy for app with pid 3575
+    t =   176.69s Requesting snapshot of accessibility hierarchy for app with pid 3575
+    t =   176.85s Checking existence of `Icon (First Match)`
+    t =   176.90s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =   176.90s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =   176.91s Tap Icon (First Match)
+    t =   176.91s     Wait for com.apple.springboard to idle
+    t =   176.92s     Find the Icon (First Match)
+    t =   176.98s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =   176.99s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =   177.00s     Check for interrupting elements affecting "דריבית" Icon
+    t =   177.07s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =   177.08s Ignoring failure to get hierarchy for remote element in process 30838 (Error getting main window kAXErrorServerNotFound)
+    t =   177.09s     Synthesize event
+    t =   177.42s     Wait for com.apple.springboard to idle
+    t =   184.66s Requesting snapshot of accessibility hierarchy for app with pid 3575
+    t =   185.18s Requesting snapshot of accessibility hierarchy for app with pid 3575
+    t =   185.25s Tear Down
+Test Case '-[DribitUITests.PlacesTests test2Widget]' passed (185.601 seconds).
+Test Suite 'PlacesTests' passed at 2026-12-26 17:21:21.075.
+	 Executed 2 tests, with 0 failures (0 unexpected) in 345.855 (345.863) seconds
+Test Suite 'DribitUITests.xctest' passed at 2026-12-26 17:21:21.077.
+	 Executed 5 tests, with 0 failures (0 unexpected) in 509.673 (509.699) seconds
+Test Suite 'All tests' passed at 2026-12-26 17:21:21.078.
+	 Executed 5 tests, with 0 failures (0 unexpected) in 509.673 (509.703) seconds
+2026-12-26 17:21:22.519 xcodebuild[21908:67756] [MT] IDETestOperationsObserverDebug: 535.063 elapsed -- Testing started completed.
+2026-12-26 17:21:22.519 xcodebuild[21908:67756] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-26 17:21:22.519 xcodebuild[21908:67756] [MT] IDETestOperationsObserverDebug: 535.063 sec, +535.062 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/dribit/dribit/ios/build-local/Logs/Test/Test-DribitUITests-2026.12.26_17-11-38-+0000.xcresult
+
+** TEST SUCCEEDED **
+
+Testing started

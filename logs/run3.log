@@ -1,0 +1,15 @@
+2026-12-26 17:05:01.875 Dribit[13746:43845] DRIBIT-APP opened closed
+2026-12-26 17:05:01.881 Dribit[13746:43845] DRIBIT-APP load http://localhost:8765/?source=ios
+2026-12-26 17:05:03.600 Dribit[13746:43845] DRIBIT-APP asked the site
+2026-12-26 17:05:08.128 Dribit[13746:43845] DRIBIT-APP the site answered
+2026-12-26 17:05:09.653 Dribit[13746:43845] DRIBIT-APP page ready
+2026-12-26 17:05:09.660 Dribit[13746:43845] DRIBIT-APP finished http://localhost:8765/?source=ios
+2026-12-26 17:05:10.371 Dribit[13746:43845] DRIBIT-APP widget plan kept, streak 0
+2026-12-26 17:05:10.417 Dribit[13746:43845] DRIBIT-APP icon menu 
+2026-12-26 17:05:13.994 Dribit[13746:43845] DRIBIT-TEST seed provisional = {"granted":true}
+2026-12-26 17:05:14.003 Dribit[13746:43845] DRIBIT-TEST seed reminder = saved
+2026-12-26 17:05:14.025 Dribit[13746:43845] DRIBIT-APP asked the site
+2026-12-26 17:05:14.721 Dribit[13746:43845] DRIBIT-APP the site answered
+2026-12-26 17:05:14.923 Dribit[13746:43845] DRIBIT-APP finished http://localhost:8765/?source=ios
+2026-12-26 17:05:15.443 Dribit[13746:43845] DRIBIT-APP widget plan kept, streak 1
+2026-12-26 17:05:15.467 Dribit[13746:43845] DRIBIT-APP icon menu השיעור הבא | כמה יישאר לי בשחרור?

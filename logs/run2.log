@@ -1,0 +1,24 @@
+2026-12-26 17:04:38.582 Dribit[12899:41508] DRIBIT-APP opened kept
+2026-12-26 17:04:38.591 Dribit[12899:41508] DRIBIT-APP load https://jonathanriahi.github.io/dribit/?source=ios
+2026-12-26 17:04:39.793 Dribit[12899:41508] DRIBIT-APP asked the site
+2026-12-26 17:04:42.386 Dribit[12899:41508] DRIBIT-APP the site answered
+2026-12-26 17:04:42.583 Dribit[12899:41508] DRIBIT-APP page ready
+2026-12-26 17:04:42.750 Dribit[12899:41508] DRIBIT-APP finished https://jonathanriahi.github.io/dribit/?source=ios
+2026-12-26 17:04:43.324 Dribit[12899:41508] DRIBIT-APP widget plan kept, streak 0
+2026-12-26 17:04:43.335 Dribit[12899:41508] DRIBIT-APP icon menu 
+2026-12-26 17:04:46.783 Dribit[12899:41508] DRIBIT-TEST native = {"platform":"ios","appVersion":"1.0.2","build":"1","os":"26.5"}
+2026-12-26 17:04:46.783 Dribit[12899:41508] DRIBIT-TEST page = {"title":"דריבית","url":"https://jonathanriahi.github.io/dribit/?source=ios","w":440,"h":894,"dpr":3}
+2026-12-26 17:04:46.796 Dribit[12899:41508] DRIBIT-TEST ua = Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 DribitApp/1.0.2
+2026-12-26 17:04:46.805 Dribit[12899:41508] DRIBIT-TEST safe-area = {"top":0,"bottom":34}
+2026-12-26 17:04:46.806 Dribit[12899:41508] DRIBIT-TEST web-features = {"serviceWorker":true,"push":false,"notification":false,"share":"function","vibrate":"undefined","standalone":false,"displayStandalone":false}
+2026-12-26 17:04:46.807 Dribit[12899:41508] DRIBIT-TEST service-worker = {"registered":true,"scope":"https://jonathanriahi.github.io/dribit/","controlled":true}
+2026-12-26 17:04:46.815 Dribit[12899:41508] DRIBIT-TEST caches = ["dribit-0.75.0-54b4ce66","dribit-fonts"]
+2026-12-26 17:04:46.817 Dribit[12899:41508] DRIBIT-TEST storage = {"fromEarlierRun":"1798304649104","progress":true}
+2026-12-26 17:04:46.831 Dribit[12899:41508] DRIBIT-TEST notifications.status = {"permission":"default"}
+2026-12-26 17:04:46.841 Dribit[12899:41508] DRIBIT-TEST launch.info = {"place":null,"notification":null}
+2026-12-26 17:04:46.842 Dribit[12899:41508] DRIBIT-TEST ads.attribution = {"error":"no token"}
+2026-12-26 17:04:46.862 Dribit[12899:41508] DRIBIT-TEST schedule = {"scheduled":2}
+2026-12-26 17:04:46.867 Dribit[12899:41508] DRIBIT-TEST pending = {"items":[]}
+2026-12-26 17:04:46.889 Dribit[12899:41508] DRIBIT-TEST pending-after-cancel = {"items":[]}
+2026-12-26 17:04:46.893 Dribit[12899:41508] DRIBIT-TEST unknown-command = rejected: unknown command: no.such.command
+2026-12-26 17:04:46.896 Dribit[12899:41508] DRIBIT-TEST done = true

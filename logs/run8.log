@@ -1,0 +1,18 @@
+2026-12-26 17:10:25.598 Dribit[20718:64630] DRIBIT-APP opened kept
+2026-12-26 17:10:25.615 Dribit[20718:64630] DRIBIT-APP load http://localhost:8765/?source=ios
+2026-12-26 17:10:27.046 Dribit[20718:64630] DRIBIT-APP asked the site
+2026-12-26 17:10:27.260 Dribit[20718:64630] DRIBIT-APP the site answered
+2026-12-26 17:10:27.559 Dribit[20718:64630] DRIBIT-APP page ready
+2026-12-26 17:10:27.790 Dribit[20718:64630] DRIBIT-APP finished http://localhost:8765/?source=ios
+2026-12-26 17:10:28.123 Dribit[20718:64630] DRIBIT-APP widget plan kept, streak 1
+2026-12-26 17:10:28.147 Dribit[20718:64630] DRIBIT-APP icon menu השיעור הבא | כמה יישאר לי בשחרור?
+2026-12-26 17:10:31.764 Dribit[20718:64630] DRIBIT-TEST app version = 0.75.1
+2026-12-26 17:10:31.768 Dribit[20718:64630] DRIBIT-TEST app sheet = להדליק התראות? | שתי הודעות קצרות ביום, בבוקר ואחר הצהריים, רק בימים שעוד לא עשית שיעור. ככה הרצף לא נשבר. | להדליק התראות | לא עכשיו
+2026-12-26 17:10:31.773 Dribit[20718:64630] DRIBIT-TEST app install-asks = false
+2026-12-26 17:10:31.774 Dribit[20718:64630] DRIBIT-TEST app online = true
+2026-12-26 17:10:31.778 Dribit[20718:64630] DRIBIT-TEST app offline-copy = {"registered":true,"controlled":true}
+2026-12-26 17:10:31.788 Dribit[20718:64630] DRIBIT-TEST app status = {"permission":"default"}
+2026-12-26 17:10:31.793 Dribit[20718:64630] DRIBIT-TEST app pending-count = 0
+2026-12-26 17:10:31.795 Dribit[20718:64630] DRIBIT-TEST app state = {"reminder":null,"installSeen":true,"lessons":1}
+2026-12-26 17:10:31.796 Dribit[20718:64630] DRIBIT-TEST app tap #sheet [data-act="popup-reminder-on"] = true
+2026-12-26 17:10:31.815 Dribit[20718:64630] DRIBIT-TEST app done = true

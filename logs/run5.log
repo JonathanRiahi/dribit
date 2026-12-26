@@ -1,0 +1,19 @@
+2026-12-26 17:05:56.678 Dribit[15305:48217] DRIBIT-APP opened kept
+2026-12-26 17:05:56.684 Dribit[15305:48217] DRIBIT-APP load http://localhost:8765/?source=ios
+2026-12-26 17:05:57.752 Dribit[15305:48217] DRIBIT-APP asked the site
+2026-12-26 17:05:57.962 Dribit[15305:48217] DRIBIT-APP the site answered
+2026-12-26 17:05:58.054 Dribit[15305:48217] DRIBIT-APP page ready
+2026-12-26 17:05:58.087 Dribit[15305:48217] DRIBIT-APP finished http://localhost:8765/?source=ios
+2026-12-26 17:05:58.543 Dribit[15305:48217] DRIBIT-APP widget plan kept, streak 1
+2026-12-26 17:05:58.559 Dribit[15305:48217] DRIBIT-APP icon menu השיעור הבא | כמה יישאר לי בשחרור?
+2026-12-26 17:06:02.247 Dribit[15305:48217] DRIBIT-TEST app version = 0.75.1
+2026-12-26 17:06:02.248 Dribit[15305:48217] DRIBIT-TEST app sheet = (closed)
+2026-12-26 17:06:02.249 Dribit[15305:48217] DRIBIT-TEST app install-asks = false
+2026-12-26 17:06:02.250 Dribit[15305:48217] DRIBIT-TEST app online = true
+2026-12-26 17:06:02.251 Dribit[15305:48217] DRIBIT-TEST app offline-copy = {"registered":true,"controlled":true}
+2026-12-26 17:06:02.254 Dribit[15305:48217] DRIBIT-TEST app status = {"permission":"granted"}
+2026-12-26 17:06:02.266 Dribit[15305:48217] DRIBIT-TEST app pending-count = 14
+2026-12-26 17:06:02.267 Dribit[15305:48217] DRIBIT-TEST app pending-first = {"id":"daily-2026-12-26-1","at":"Sat Dec 26 2026 19:18:00 GMT+0000 (Coordinated Universal Time)","body":"הרצף שהתחלת אתמול. עוד יש זמן: שיעור של 2 דקות שומר עליו."}
+2026-12-26 17:06:02.268 Dribit[15305:48217] DRIBIT-TEST app pending-last = {"id":"daily-2027-01-08-1","at":"Fri Jan 08 2027 15:24:00 GMT+0000 (Coordinated Universal Time)"}
+2026-12-26 17:06:02.268 Dribit[15305:48217] DRIBIT-TEST app state = {"reminder":{"on":true,"native":true,"hour":18,"since":"2026-12-25"},"installSeen":true,"lessons":1}
+2026-12-26 17:06:02.269 Dribit[15305:48217] DRIBIT-TEST app done = true

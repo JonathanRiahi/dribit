@@ -1,0 +1,20 @@
+2026-12-26 17:05:41.732 Dribit[14169:46641] DRIBIT-APP opened kept
+2026-12-26 17:05:41.746 Dribit[14169:46641] DRIBIT-APP load http://localhost:8765/?source=ios
+2026-12-26 17:05:43.112 Dribit[14169:46641] DRIBIT-APP asked the site
+2026-12-26 17:05:43.483 Dribit[14169:46641] DRIBIT-APP the site answered
+2026-12-26 17:05:43.710 Dribit[14169:46641] DRIBIT-APP page ready
+2026-12-26 17:05:43.901 Dribit[14169:46641] DRIBIT-APP finished http://localhost:8765/?source=ios
+2026-12-26 17:05:44.369 Dribit[14169:46641] DRIBIT-APP widget plan kept, streak 1
+2026-12-26 17:05:44.378 Dribit[14169:46641] DRIBIT-APP icon menu השיעור הבא | כמה יישאר לי בשחרור?
+2026-12-26 17:05:47.919 Dribit[14169:46641] DRIBIT-TEST app version = 0.75.1
+2026-12-26 17:05:47.924 Dribit[14169:46641] DRIBIT-TEST app sheet = חזרת! עוד 440 נקודות וההטבה נפתחת | דריבית | עד 400 ₪ | על פתיחת חשבון השקעות, כשמפקידים 10,000 ₪ | 60 מתוך 500 נקודות | בערך 6 שיעורים. ברצף של 3 ימים כל שיעור נותן פי 1.5 נקודות. | לשיעור של היום | 
+2026-12-26 17:05:47.926 Dribit[14169:46641] DRIBIT-TEST app install-asks = false
+2026-12-26 17:05:47.926 Dribit[14169:46641] DRIBIT-TEST app online = true
+2026-12-26 17:05:47.927 Dribit[14169:46641] DRIBIT-TEST app offline-copy = {"registered":true,"controlled":true}
+2026-12-26 17:05:47.930 Dribit[14169:46641] DRIBIT-TEST app status = {"permission":"granted"}
+2026-12-26 17:05:47.950 Dribit[14169:46641] DRIBIT-TEST app pending-count = 14
+2026-12-26 17:05:47.951 Dribit[14169:46641] DRIBIT-TEST app pending-first = {"id":"daily-2026-12-26-1","at":"Sat Dec 26 2026 19:18:00 GMT+0000 (Coordinated Universal Time)","body":"הרצף שהתחלת אתמול. עוד יש זמן: שיעור של 2 דקות שומר עליו."}
+2026-12-26 17:05:47.951 Dribit[14169:46641] DRIBIT-TEST app pending-last = {"id":"daily-2027-01-08-1","at":"Fri Jan 08 2027 15:24:00 GMT+0000 (Coordinated Universal Time)"}
+2026-12-26 17:05:47.951 Dribit[14169:46641] DRIBIT-TEST app state = {"reminder":{"on":true,"native":true,"hour":18,"since":"2026-12-25"},"installSeen":true,"lessons":1}
+2026-12-26 17:05:47.952 Dribit[14169:46641] DRIBIT-TEST app tap nav [data-to="profile"] = true
+2026-12-26 17:05:47.993 Dribit[14169:46641] DRIBIT-TEST app done = true
