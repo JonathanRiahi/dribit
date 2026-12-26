@@ -35,6 +35,7 @@
   var TOUR_IDS = ['home', 'practice', 'tools', 'profile'];
   var QUEUE_KEY = 'dribit.events.v1';
   var PLACE_KEY = 'dribit.place.v1'; // the screen the app was put away on (see placeSave)
+  var OPENED_KEY = 'dribit.opened.v1'; // the iPhone app's last opening (see wayBack)
   var HEB_LETTERS = ['א', 'ב', 'ג', 'ד', 'ה', 'ו'];
   var RESUME_DAYS = 14;
   var RESUME_EXACT_MS = 3 * 3600e3; // a lesson left less than this ago reopens on the exact screen (a pause, not a new visit)
@@ -4114,7 +4115,21 @@
   // background, and an open within AWAY_HOME_MS goes back there: a lesson, a practice, a skip test, a streak rescue, a
   // challenge, a tab, an open tool. Also after the reload of a new version. Not after a tap on a reminder or a link:
   // those open what they promised.
+  // 0.75.1: closing the app's window (the swipe up) is saying "I am done", so the next open starts on home, on the next
+  // lesson (Jonathan 25.12). wayBack() tells the two apart: 'kept' = the same window, or one the phone closed by itself;
+  // 'closed' = the person closed it; 'unknown' = a new window on a phone that does not say (Android, the browser, iPhone
+  // app up to build 34): there only something in the middle comes back, a lesson or a practice, and never a plain tab.
   var RUN_KEEP = ['idx', 'combo', 'maxCombo', 'firstTry', 'firstTryRight', 'reviewRight', 'xp', 'wrong', 'need', 'allowed', 'from'];
+  function wayBack() {
+    var same = false, o = NATIVE && NATIVE.opened;
+    try { same = sessionStorage.getItem('dribit.win') === '1'; sessionStorage.setItem('dribit.win', '1'); } catch (e) { /* ignore */ }
+    if (!isRec(o) || !o.id) return same ? 'kept' : 'unknown';
+    // the iPhone app says how it was opened; it stays true for every load of the page until the app itself is closed, so
+    // only the first load of each opening counts
+    var seen = null;
+    try { seen = localStorage.getItem(OPENED_KEY); localStorage.setItem(OPENED_KEY, String(o.id)); } catch (e) { /* ignore */ }
+    return seen === String(o.id) || o.how === 'kept' ? 'kept' : 'closed';
+  }
   function placeSave() {
     var p = { v: view, at: hiddenAt || Date.now(), y: Math.round(window.pageYOffset || 0) };
     if (view === 'lesson' && session) {
@@ -4137,9 +4152,10 @@
   // the saved place, when this open should go back to it. A page loaded while the app is still in the background keeps it
   // for the next load too.
   function placeRead() {
-    var p = null;
+    var p = null, how = wayBack();
     try { p = JSON.parse(localStorage.getItem(PLACE_KEY) || 'null'); } catch (e) { p = null; }
-    if (document.visibilityState !== 'hidden') placeClear();
+    if (document.visibilityState !== 'hidden' || how === 'closed') placeClear();
+    if (how === 'closed' || (how === 'unknown' && isRec(p) && p.v !== 'lesson' && p.v !== 'sim')) return null;
     if (!isRec(p) || !(Date.now() - p.at >= 0 && Date.now() - p.at < AWAY_HOME_MS)) return null;
     if (/^(push|ics|inapp_exit)$/.test(OPEN.source) || OPEN.ref || OPEN.go || OPEN.r || OPEN.g) return null;
     return p;

@@ -17,6 +17,9 @@
     appVersion: '%VERSION%',
     build: '%BUILD%',
     os: '%OS%',
+    // how the app came up, the same for every load of the page until the app is closed: 'kept' = the phone had closed it by
+    // itself, 'closed' = the person closed its window (or a first open)
+    opened: { id: '%OPENING%', how: '%HOW%' },
     call: call,
     // the app tells the page something happened (a reminder was tapped): window event 'dribitnative'
     _emit: function (type, data) {

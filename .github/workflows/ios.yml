@@ -32,7 +32,7 @@ jobs:
   simulator:
     name: Build and open in a simulator
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 60
     outputs:
       home_check: ${{ steps.home.outcome }}
     permissions:
@@ -244,12 +244,13 @@ jobs:
           grep -a -q "DRIBIT-TEST app done = true" logs/run8.log || { echo "::error::The reminder offer check did not finish"; tail -n 30 logs/run8.log; exit 1; }
 
       # Outside the app: the menu of a long press on the icon, and the real widget on the simulator's home screen.
+      # Also: leaving the app keeps the screen, closing its window starts on home (ClosingTests).
       # It drives Apple's own screens, which change between versions, so a miss here is a warning and not a failure, but
       # nothing is uploaded to Apple after a miss (unless the run was started with "skip_home_check").
       - name: The icon's menu and the widget on the home screen
         id: home
         continue-on-error: true
-        timeout-minutes: 14
+        timeout-minutes: 28
         run: |
           python3 ios/tests/serve.py 8765 >> logs/server.log 2>&1 & SERVER=$!
           for try in $(seq 1 40); do curl -sf -o /dev/null http://localhost:8765/config.js && break; sleep 1; done
@@ -268,7 +269,7 @@ jobs:
           kill "$SERVER" || true
           cp "$RUNNER_TEMP"/places/*.png ../shots/ 2>/dev/null || true
           cp "$RUNNER_TEMP"/places/*.txt ../logs/ 2>/dev/null || true
-          grep -E "error:|Test Case|\*\* TEST" ../logs/places.log | tail -n 30
+          grep -E "error:|Test Case|\*\* TEST|^OPENED" ../logs/places.log | tail -n 30
           [ "$OK" = 1 ] || { echo "::warning::The home screen check did not finish, see logs/places.log"; exit 1; }
 
       - uses: actions/upload-artifact@v4
@@ -288,6 +289,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/pictures"
           cp shots/*.png "$RUNNER_TEMP/pictures/" 2>/dev/null || true
+          cp "$RUNNER_TEMP"/places/*.png "$RUNNER_TEMP/pictures/" 2>/dev/null || true # also when that step ran out of time
           cp -R logs "$RUNNER_TEMP/pictures/" 2>/dev/null || true
           cd "$RUNNER_TEMP/pictures"
           ls -la

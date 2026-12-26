@@ -9,6 +9,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         let window = UIWindow(windowScene: windowScene)
         window.backgroundColor = AppConfig.brand
         let screen = WebViewController()
+        screen.broughtBack = Opening.look(at: session)
         // the app was closed and an invitation link opened it
         screen.invitation = AppConfig.invitation(link(connectionOptions.userActivities, connectionOptions.urlContexts))
         // the app was closed and the widget or the icon's menu opened it: kept until the page asks
@@ -55,6 +56,15 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     private func open(_ url: URL?) {
         guard let page = AppConfig.invitation(url) else { return }
         (window?.rootViewController as? WebViewController)?.openInvitation(page)
+    }
+
+    /// Asked for each time the app goes to the background (see Opening).
+    func stateRestorationActivity(for scene: UIScene) -> NSUserActivity? {
+        let activity = NSUserActivity(activityType: "com.dribit.app.open")
+        activity.isEligibleForSearch = false
+        activity.isEligibleForHandoff = false
+        activity.addUserInfoEntries(from: ["open": true])
+        return activity
     }
 
     func sceneDidBecomeActive(_ scene: UIScene) {
