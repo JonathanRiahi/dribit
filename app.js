@@ -3095,6 +3095,8 @@
   // 0.78 (config.partner.linkFirst): in an open offer the link comes first, as a full button, with no deposit question
   // before it. Of 25 people who opened an offer only 7 answered that question and 2 reached a link: on an iPhone its
   // buttons sat behind the bottom bar, and the link did not exist until "yes".
+  // 0.78: selfCheck false = no deposit question inside an offer, the link shows at once (Jonathan 27.12)
+  function selfCheck() { return !(CFG.partner && CFG.partner.selfCheck === false); }
   function linkFirst() { return !!(CFG.partner && CFG.partner.linkFirst); }
   function offerFill(p, t) {
     var o = p.offer || {};
@@ -3111,7 +3113,7 @@
   }
   // the self-check, the "not now" answer, or (after "yes", or with no check in the config) the disclosure and the link
   function offerGate(p, optionId, place) {
-    var lf = linkFirst(), o = p.offer, c = lf ? null : o.check, d = offerData(p, optionId, place), ans = c ? offerCheckAns[p.id] : 'yes';
+    var lf = linkFirst(), o = p.offer, c = lf || !selfCheck() ? null : o.check, d = offerData(p, optionId, place), ans = c ? offerCheckAns[p.id] : 'yes';
     if (!ans) {
       return '<div class="offer-gate offer-q" ' + d + '><b>' + offerFill(p, c.q) + '</b>' +
         (c.hint ? '<p>' + offerFill(p, c.hint) + '</p>' : '') +
@@ -3144,7 +3146,7 @@
     var steps = (o.steps || []).length ? '<div class="offer-steps-wrap"><b class="offer-sub">' + offerFill(p, o.stepsTitle || 'איך זה עובד') + '</b><ol class="offer-steps">' +
         o.steps.map(function (t, i) { return '<li><span class="offer-step-n" aria-hidden="true">' + (i + 1) + '</span><span>' + offerFill(p, t) + '</span></li>'; }).join('') + '</ol></div>' : '';
     var terms = (o.terms || []).length ? '<ul class="offer-terms">' + o.terms.map(function (t) { return '<li>' + offerFill(p, t) + '</li>'; }).join('') + '</ul>' : '';
-    var caution = o.caution && (lf || !o.check) ? '<p class="offer-caution">' + ICON.info + '<span>' + offerFill(p, o.caution) + '</span></p>' : '';
+    var caution = o.caution && (lf || !o.check || !selfCheck()) ? '<p class="offer-caution">' + ICON.info + '<span>' + offerFill(p, o.caution) + '</span></p>' : '';
     var gate = offerGate(p, optionId, place);
     // 0.78 link first: the disclosure and the link open the offer, the warning right under them, then the steps and the terms
     var body = '<div class="offer-body">' +
@@ -3274,6 +3276,8 @@
   // Popups over home: 'after' a lesson and 'back' on a new day, each at most once a day and only while it is locked;
   // 'open' once. The choice of what to show lives on the device (VIP_KEY), not in the progress that moves between phones.
   var VIP = (CFG.partner && CFG.partner.vip) || { enabled: false }, VIP_KEY = 'dribit.vip.v1';
+  // 0.78: plain = the offers in the app's own colors, not the dark green and gold box (Jonathan 27.12)
+  if (VIP.plain) document.documentElement.classList.add('vip-plain');
   function vipPartners() { return livePartners().filter(function (p) { return p.offer; }); }
   function vipOn() { return !!(VIP.enabled && CFG.partner.profile && CFG.partner.profile.enabled && vipPartners().length); }
   function vipLocked() { return vipOn() && !acctUnlock().open; }

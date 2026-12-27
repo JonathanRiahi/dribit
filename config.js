@@ -1008,7 +1008,10 @@ window.DRIBIT_CONFIG = {
     // linkFirst = בהטבה פתוחה הקישור בא ראשון, ככפתור מלא, בלי שאלת ההפקדה. מתחת לכפתור שורה אחת על מה שקורה אחרי
     //   הלחיצה (offer.after של כל שותף), ואחריה האזהרה (offer.caution), השלבים והתנאים. הגילוי נשאר מעל הכפתור.
     //   false = חזרה לשאלת ההפקדה (offer.check נשאר בקובץ בשביל זה).
-    linkFirst: true,
+    // selfCheck: false = בלי השאלה "יש לכם X שלא תצטרכו בשנים הקרובות?" בתוך הטבה. הקישור מופיע מיד (יהונתן 27.12)
+    selfCheck: false,
+    // כבוי עד 12.1 ועד אישור של יהונתן לטקסטים החדשים: linkFirst, stand, followup
+    linkFirst: false,
     // stand = שאלה אחת מעל ההטבות (בפרופיל, בחלון ההטבות ובחלון שאחרי שיעור): "איפה אתם עומדים היום?". היא לא חוסמת
     //   כלום: ההטבות נשארות מתחתיה. התשובה נשמרת במכשיר ואפשר לשנות אותה. לכל תשובה המשך משלה:
     //   want = שורה אחת עם קישור לוואטסאפ שלנו (feedback.whatsapp). afraid = "מה הכי מפחיד?", ולכל פחד תשובה קצרה
@@ -1017,7 +1020,7 @@ window.DRIBIT_CONFIG = {
     //   אירועים: partner_stand_seen, partner_stand_answered, partner_fear_answered, partner_when_answered,
     //   partner_help_tapped. partner_link_clicked נושא את התשובה (stand).
     stand: {
-      enabled: true,
+      enabled: false,
       q: 'איפה אתם עומדים היום?',
       options: [
         { id: 'want', label: 'יש לי כסף בצד, ואני רוצה לפתוח חשבון' },
@@ -1058,7 +1061,7 @@ window.DRIBIT_CONFIG = {
     //   אירועים: partner_followup_shown, partner_followup_answered, partner_followup_stuck, partner_help_tapped.
     //   מי שלחץ לפני 0.78 לא יקבל את החלון: הלחיצה לא נשמרה במכשיר.
     followup: {
-      enabled: true, afterHours: 24, againHours: 72, maxShows: 2, notyetDays: 7, untilDays: 60,
+      enabled: false, afterHours: 24, againHours: 72, maxShows: 2, notyetDays: 7, untilDays: 60,
       title: 'איך הלך עם פתיחת החשבון?',
       lead: 'לחצתם על הקישור של {name}. מה קרה מאז?',
       options: [
@@ -1112,7 +1115,7 @@ window.DRIBIT_CONFIG = {
     // {left} {need} {max} {deposit} {partners} מתמלאים לבד. לא כותבים "רק בדריבית": אלה מבצעי חבר מביא חבר של החברות.
     // אירועים: vip_popup_shown / vip_popup_tapped עם kind, ו-vip_unlocked.
     vip: {
-      enabled: true, afterLessons: 2, popups: true,
+      enabled: true, afterLessons: 2, popups: true, plain: true,
       brand: 'דריבית', name: 'הטבות ללומדים',
       sum: 'עד {max}', sub: 'על פתיחת חשבון השקעות, כשמפקידים {deposit}',
       openSub: 'על פתיחת חשבון השקעות',
