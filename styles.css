@@ -2695,6 +2695,9 @@ details.sec-fold[open] summary svg { transform: rotate(90deg); }
 .tm-top { text-align: center; margin-top: 18px; }
 .tm-goal { display: inline-flex; align-items: center; gap: 8px; background: var(--brand-soft); color: var(--brand); border-radius: 999px; padding: 7px 14px; font-weight: 700; font-size: 15px; }
 .tm-goal svg { width: 18px; height: 18px; flex: none; }
+.tm-goal.tm-fire { background: var(--flame-soft); color: var(--flame-deep); } /* 0.77: the hour asked once more, with the streak alive */
+.tm-goal.tm-fire { color: color-mix(in srgb, var(--flame) 70%, var(--ink)); }
+.tm-goal.tm-fire svg { color: var(--flame); }
 .tm-top h1 { font-size: 30px; line-height: 1.25; margin-top: 18px; }
 .tm-top p { color: var(--ink-2); font-size: 16.5px; line-height: 1.4; margin-top: 8px; text-wrap: balance; }
 .tm-opts { display: flex; flex-direction: column; gap: 12px; margin-top: 26px; }
