@@ -649,4 +649,35 @@ const V53 = (v) => `match(${v}, '^(0\\\\.(5[3-9]|[6-9][0-9])|[1-9])')`;
     SELECT ${P('back')}, event, count(), uniq(person_id) FROM events
     WHERE event IN ('done_focus_shown', 'money_metric_shown', 'money_day_logged', 'money_amount_set', 'echo_shown') AND timestamp >= toDateTime('2026-12-19 21:35:00') AND ${T} AND ${ILP}
     GROUP BY 1, 2 ORDER BY 1, 2`);
+  // 0.76.0 "the turn for tomorrow" (config.tomorrow; the research of 26-27.12 on next-day return). Everyone new gets it,
+  // so there is no A/B: the group is the people whose first open already ran 0.76 or later, read against the numbers
+  // before it (in the experiments sheet: start 65%, finish lesson 1 46%, reminder on 14%, D1 18%, a lesson on day 1 ~4%).
+  // "started a lesson" keeps its meaning: on a first open the lesson opens by itself, and lesson_started is sent only
+  // with the person's first act in it (the app's heldSend).
+  const V76 = (v) => `match(${v}, '^(0\\\\.(7[6-9]|[89][0-9])|[1-9])')`;
+  const CAN1 = R.can1('d0', 'td');
+  await section('תור למחר (0.76, לכולם, בלי A/B): חדשים מישראל שהפתיחה הראשונה שלהם כבר בגרסה 0.76 ומעלה. reminder on = הדליקו תזכורת ביום הראשון (אייפון: native_reminder_on, דפדפן: push_subscribed)',
+    ['first open', 'people', 'started a lesson on day 0', '% started', 'finished a lesson on day 0', '% finished', 'saw "see you tomorrow" on day 0', 'picked an hour on day 0 (iPhone app)',
+      'reminder on on day 0', '% reminder on', ...R.HEAD, 'finished a lesson on day 1', '% of D1 eligible', 'answered the goal on the day-after screen on day 1'], `
+    SELECT if(ios0, 'iPhone', 'web/other') AS plat, count(), countIf(s0), ${R.pct('countIf(s0)', 'count()')}, countIf(l0), ${R.pct('countIf(l0)', 'count()')},
+      countIf(sy0), countIf(tp0), countIf(r0), ${R.pct('countIf(r0)', 'count()')}, ${R.cols('d0', 'ds', 'td')},
+      countIf(${CAN1} AND l1), ${R.pct(`countIf(${CAN1} AND l1)`, `countIf(${CAN1})`)}, countIf(${CAN1} AND g1)
+    FROM (
+      SELECT person_id, toDate(toTimeZone(minIf(timestamp, ${OPEN}), 'Asia/Jerusalem')) AS d0, argMinIf(${CTRY}, timestamp, ${OPEN}) AS c, argMinIf(${IOS_APP}, timestamp, ${OPEN}) AS ios0,
+        argMinIf(${P('app_version')}, timestamp, ${OPEN}) AS v0, ${R.TODAY} AS td, groupUniqArrayIf(toDate(${IL}), ${OPEN}) AS ds,
+        has(groupArrayIf(toDate(${IL}), event = 'lesson_started'), d0) AS s0, has(groupArrayIf(toDate(${IL}), event = 'lesson_completed'), d0) AS l0,
+        has(groupArrayIf(toDate(${IL}), event = 'see_you_shown'), d0) AS sy0, has(groupArrayIf(toDate(${IL}), event = 'time_pick_chosen'), d0) AS tp0,
+        has(groupArrayIf(toDate(${IL}), event IN ('native_reminder_on', 'push_subscribed')), d0) AS r0,
+        has(groupArrayIf(toDate(${IL}), event = 'lesson_completed'), addDays(d0, 1)) AS l1,
+        has(groupArrayIf(toDate(${IL}), event = 'practical_goal_checked' AND ${P('place')} = 'land'), addDays(d0, 1)) AS g1
+      FROM events WHERE (${OPEN} OR event IN ('lesson_started', 'lesson_completed', 'see_you_shown', 'time_pick_chosen', 'native_reminder_on', 'push_subscribed', 'practical_goal_checked'))
+        AND ${SINCE} AND ${T} GROUP BY person_id HAVING countIf(${OPEN}) > 0
+    ) WHERE c = 'IL' AND ${V76('v0')} GROUP BY plat ORDER BY plat`);
+  await section('תור למחר: האירועים החדשים (ישראל, גרסה 0.76 ומעלה). detail = השעה שנבחרה, הכפתור, מאיפה הגיעו', ['event', 'detail', 'events', 'people'], `
+    SELECT event, multiIf(event = 'time_pick_chosen', ${P('option')}, event = 'see_you_tapped', ${P('button')}, event = 'see_you_shown', ${P('when')}, event IN ('land_shown', 'status_asked'), ${P('from')},
+        event = 'land_left', ${P('how')}, event = 'lesson_started', ${P('held')}, event = 'practical_goal_checked', ${P('answer')}, '') AS detail, count(), uniq(person_id) FROM events
+    WHERE (event IN ('first_open_lesson', 'time_pick_shown', 'time_pick_chosen', 'time_pick_skipped', 'see_you_shown', 'see_you_tapped', 'status_asked', 'land_shown', 'land_next_tapped', 'land_home_tapped', 'land_left', 'time_change_chosen')
+        OR (event = 'start_screen_tapped' AND ${P('screen')} = 'lesson') OR (event = 'lesson_started' AND ${P('held')} IN ('tap', 'resume', 'act'))
+        OR (event = 'practical_goal_checked' AND ${P('place')} = 'land'))
+      AND timestamp >= toDateTime('2026-12-27 00:00:00') AND ${V76(P('app_version'))} AND ${T} AND ${ILP} GROUP BY 1, 2 ORDER BY 1, 2`);
 })().catch((e) => { console.error(e.message); process.exit(1); });
