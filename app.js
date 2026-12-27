@@ -10234,7 +10234,9 @@
     // With a worker already active (a hard reload), every change is a new version.
     var had = !!navigator.serviceWorker.controller;
     var reg = function () { navigator.serviceWorker.register('sw.js').catch(function () { /* offline mode unavailable */ }); };
-    if (had) reg();
+    // 0.76.1: the app now opens from the phone's copy, so a new version is only ever found by the check of sw.js. The
+    // browser makes that check itself at every open; asking as well costs one small request and covers a browser that skips it.
+    if (had) { reg(); checkForUpdate(); }
     else navigator.serviceWorker.getRegistration().then(function (r) { if (r && r.active) had = true; }, function () { /* ignore */ }).then(reg);
     // a tap on the reminder while the app is already open (the worker brings it to the front)
     navigator.serviceWorker.addEventListener('message', function (e) {
@@ -10246,11 +10248,13 @@
     });
     navigator.serviceWorker.addEventListener('controllerchange', function () {
       if (!had) { had = true; return; }
-      // a new version is ready: reload now on the home screen, otherwise at the next screen change.
-      // 0.20: the app usually opens from the network, so it may already run that version: then nothing to reload.
+      // a new version is ready on the phone. 0.76.1: the app opens from the phone's copy (sw.js), so this is the usual way
+      // a new version arrives, a few seconds into an open. It never reloads the screen under the person's eyes (until
+      // 0.76.0 it did, on home): it comes in at the next screen change (setView, onPop), when the app comes back from the
+      // background on home (onShown), or at the next open.
       workerVersion().then(function (v) {
         if (v && v.split('-')[0] === CFG.version) return;
-        if (view === 'home' && !sheetOpen && !pushBusy) reloadForUpdate(); else pendingReload = true;
+        pendingReload = true;
       });
     });
   }
@@ -11167,7 +11171,7 @@
     if (e && e.persisted && hiddenAt && document.visibilityState !== 'hidden') onShown();
   }
   // the browser looks for a new version only when the app is opened from scratch; an app resumed from memory
-  // has to ask (at most once a minute). A new version then reloads the app on home.
+  // has to ask (at most once a minute). A new version then comes in at the next screen change (see registerSW).
   function checkForUpdate() {
     if (IN_FRAME || !('serviceWorker' in navigator) || !navigator.serviceWorker.controller) return;
     if (Date.now() - swCheckedAt < 60 * 1000) return;
@@ -11426,13 +11430,17 @@
     phoneSoon();
     socQuiet(false);
     flush();
+    window.DRIBIT_UP = true; // 0.76.1: the app is up (index.html: a version that never gets here is replaced as soon as a newer one is on the phone)
   }
 
   // 0.64: data/review.json (the review bank) rides on the lessons as data.review. It is optional: any failure = no bank.
+  // 0.76.1: it is asked for together with the lessons, not after them (one round trip less before the first screen).
+  var reviewAsk = window.REVIEW_DATA || (window.LESSONS_DATA && window.LESSONS_DATA.review) ? null
+    : fetch('data/review.json').then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
   var withReview = function (data) {
     if (data && window.REVIEW_DATA && !data.review) data.review = window.REVIEW_DATA;
-    if (!data || data.review) return data;
-    return fetch('data/review.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (rv) { data.review = rv; return data; }, function () { return data; });
+    if (!data || data.review || !reviewAsk) return data;
+    return reviewAsk.then(function (rv) { data.review = rv; return data; });
   };
   if (window.LESSONS_DATA) Promise.resolve(withReview(window.LESSONS_DATA)).then(boot);
   else fetch('data/lessons.json').then(function (r) { return r.json(); }).then(withReview).then(boot).catch(function () {
