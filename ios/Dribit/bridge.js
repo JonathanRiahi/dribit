@@ -20,6 +20,9 @@
     // how the app came up, the same for every load of the page until the app is closed: 'kept' = the phone had closed it by
     // itself, 'closed' = the person closed its window (or a first open)
     opened: { id: '%OPENING%', how: '%HOW%' },
+    // what this build of the app can do beyond its first version, so the page never asks an older build for it
+    // ('quiet' = the quiet permission, notifications.quiet)
+    can: ['quiet'],
     call: call,
     // the app tells the page something happened (a reminder was tapped): window event 'dribitnative'
     _emit: function (type, data) {

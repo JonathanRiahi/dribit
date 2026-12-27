@@ -128,6 +128,7 @@ final class WebViewController: UIViewController {
         view.addSubview(sign)
         let script = """
         (function () {
+          if (window.__testSign) return String(window.__testSign); // a test's own script reports here (QuietTests)
           var tab = document.querySelector('nav [aria-current=page]');
           var name = document.querySelector('.player-top') ? 'lesson' : tab ? tab.getAttribute('data-to') : 'loading';
           return name + (document.querySelector('#sheet') ? ' sheet' : '');
@@ -442,9 +443,11 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
             owner?.setChrome(UIColor(red: part("r"), green: part("g"), blue: part("b"), alpha: 1))
             replyHandler(true, nil)
         case "notifications.status":
-            Reminders.shared.status { replyHandler(["permission": $0], nil) }
+            Reminders.shared.status { replyHandler($0, nil) }
         case "notifications.request":
-            Reminders.shared.request { replyHandler(["permission": $0], nil) }
+            Reminders.shared.request { replyHandler($0, nil) }
+        case "notifications.quiet": // 1.0.2: the quiet permission, with no question on screen (Reminders.quiet)
+            Reminders.shared.quiet { replyHandler($0, nil) }
         case "notifications.schedule":
             let items = (args["items"] as? [[String: Any]]) ?? []
             Reminders.shared.schedule(items) { replyHandler(["scheduled": $0], nil) }

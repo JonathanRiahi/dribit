@@ -7785,7 +7785,8 @@
       nativePerm = (r && r.permission) || 'default';
       try { nativePermNoted(); } catch (e) { /* 0.69.1: the measurement never stops the reminder sync */ }
       if (S.reminder && S.reminder.on) {
-        if (nativePerm !== 'granted') { disableReminder('permission'); if (calm()) render(); }
+        // 'provisional' (app 1.0.2, the quiet permission): what is planned still arrives, in the notification list
+        if (nativePerm !== 'granted' && nativePerm !== 'provisional') { disableReminder('permission'); if (calm()) render(); }
         else nativeReminderPlan();
       } else if (was !== nativePerm && calm()) render();
     }).catch(function () { /* ignore */ });
