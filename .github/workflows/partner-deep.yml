@@ -1,13 +1,11 @@
 # Partner deep check: a closer read of the road to the trading-account offers (since the lock, who reaches the points,
 # the deposit question, who saw the offers). Counts only, team excluded. One-off for the 27.12 research.
-# Runs on a push to its branch that touches these files. Same POSTHOG_API_KEY / POSTHOG_PROJECT_ID secrets as the other reports.
+# Section 12 reads the 0.78 events (the question above the offers, link first, "how did it go?").
+# Runs by hand only (Actions > Partner deep check > Run workflow). Same POSTHOG_API_KEY / POSTHOG_PROJECT_ID secrets as the other reports.
 name: Partner deep check
 
 on:
   workflow_dispatch:
-  push:
-    branches: ['claude/project-thread-n4xs81']
-    paths: ['tools/partner-deep.js', '.github/workflows/partner-deep.yml']
 
 permissions:
   contents: read

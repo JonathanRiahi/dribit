@@ -270,7 +270,14 @@
       remAt: null,
       // 0.76 the first open put this device straight into lesson 1 and nobody tapped anything yet: onboarding_done
       // ("tapped start" in the reports) is still owed, and goes out with the first deliberate start (heldSend, cameIn)
-      obHeld: false
+      obHeld: false,
+      // 0.78 the question above the partners' offers (config.partner.stand): { a: the answer, fear / when: the answer to
+      // its follow-up, day }. Stays on this device: never in transfer codes.
+      stand: null,
+      // 0.78 the last tap on a partner's link, for "how did it go?" (config.partner.followup): { id: the partner, place,
+      // at: ms of the tap, n: times the question showed, next: ms from which it may show (null = no more), ans, where,
+      // re: "not yet" was already asked again }. Stays on this device: never in transfer codes.
+      ptap: null
     };
   }
   // what a transfer code carries to another browser or phone. Never the reminder (it belongs to this browser),
@@ -406,6 +413,13 @@
     var ra = s.remAt;
     s.remAt = isRec(ra) && typeof ra.min === 'number' && ra.min >= 0 && ra.min < 1440 ? { min: Math.round(ra.min), early: Math.min(120, Math.round(num0(ra.early))),
       pick: okWord(ra.pick) ? ra.pick : 'same', day: isDayKey(ra.day) ? ra.day : null } : null;
+    // 0.78 the answer above the offers, and the last tap on a partner's link
+    var sd = s.stand, pt = s.ptap;
+    s.stand = isRec(sd) && okWord(sd.a) ? { a: sd.a, fear: okWord(sd.fear) ? sd.fear : null, when: okWord(sd.when) ? sd.when : null,
+      day: isDayKey(sd.day) ? sd.day : null } : null;
+    s.ptap = isRec(pt) && okWord(pt.id) && num0(pt.at) > 1.7e12 && pt.at <= Date.now() + 864e5 ? { id: pt.id, place: okWord(pt.place) ? pt.place : null,
+      at: pt.at, n: Math.floor(num0(pt.n)), next: num0(pt.next) > 1.7e12 ? pt.next : null, ans: okWord(pt.ans) ? pt.ans : null,
+      where: okWord(pt.where) ? pt.where : null, re: pt.re === true } : null;
   }
   // 0.50 the personal step: id = which step (config.practicalAction.id), day = the day it was shown, amount = the ₪ a day
   // the person tapped (null = skipped), goal = the goal they picked (null = none), goalDay = the day the goal was set (it
@@ -1744,10 +1758,32 @@
     for (var i = 0; i < all.length; i++) if (all[i].getAttribute('data-id') === id && all[i].getAttribute('data-place') === place) return all[i];
     return null;
   }
+  // 0.78: the question above the offers (config.partner.stand) by the same rule, once per place in a visit
+  var standSeenKeys = {}, standWatcher = null, standTimers = {};
+  function standWatch() {
+    if (standWatcher) standWatcher.disconnect();
+    var els = document.querySelectorAll('.stand[data-place]');
+    if (!els.length) return;
+    if (!standWatcher) standWatcher = new IntersectionObserver(function (list) {
+      list.forEach(function (en) {
+        var place = en.target.getAttribute('data-place'), key = place + '@' + (SESS ? SESS.n : 0);
+        if (!en.isIntersecting || standSeenKeys[key] || standTimers[key] || !offerOnScreen(en.target)) return;
+        standTimers[key] = setTimeout(function () {
+          delete standTimers[key];
+          var on = Array.prototype.some.call(document.querySelectorAll('.stand[data-place]'), function (x) { return x.getAttribute('data-place') === place && offerOnScreen(x); });
+          if (standSeenKeys[key] || !on) return;
+          standSeenKeys[key] = true;
+          track('partner_stand_seen', { place: place, answered: S.stand ? S.stand.a : null, lessons_done: doneCount() });
+        }, 1000);
+      });
+    }, { threshold: [0, 0.25, 0.5, 0.75, 1] });
+    Array.prototype.forEach.call(els, function (el) { standWatcher.observe(el); });
+  }
   function offersWatch() {
     if (!('IntersectionObserver' in window)) return;
     var els = document.querySelectorAll('.offer[data-id][data-place]');
     if (offerWatcher) offerWatcher.disconnect(); // the screen was redrawn: watch the cards that are there now
+    standWatch();
     if (!els.length) return;
     if (!offerWatcher) offerWatcher = new IntersectionObserver(function (list) {
       list.forEach(function (en) {
@@ -1816,9 +1852,17 @@
     // goal lands on the question itself, full screen ('full', landOpen), for everyone; the test is closed (share 1).
     var arm = abArm('ret'), cur = currentLesson(), ok = !!(cur && S.onboarded && doneCount() && (S.status || statusLate())), goal = ok && !!paGoalDue();
     var push = OPEN_SOURCE === 'push' && !r.resume;
-    var land = !ok ? 'none' : push ? 'push' : landDue() ? 'full' : goal ? 'goal' : ok && paWeeksDue() ? 'weeks' : arm === 'focus' ? 'lesson' : 'base'; // weeks (0.74.1): its own button opens the lesson
+    // 0.78 'follow': someone who tapped a partner's link a day or more ago is asked how it went, in place of the lesson
+    // card of this open. Yesterday's goal and the day-after landing still come first.
+    var fu = ok && !push && !goal && !landDue() && followDue();
+    var land = !ok ? 'none' : push ? 'push' : landDue() ? 'full' : goal ? 'goal' : fu ? 'follow' : ok && paWeeksDue() ? 'weeks' : arm === 'focus' ? 'lesson' : 'base'; // weeks (0.74.1): its own button opens the lesson
     track('return_open', { land: land, eligible: ok, gap_days: r.gap, lessons_done_before: doneCount(), has_lesson_in_progress: !!S.inProgress, goal_due: goal, status_set: !!S.status });
     if (land === 'full') return landOpen('return');
+    if (land === 'follow') {
+      openAsked = true; // nothing else over home in this open
+      setTimeout(function () { if (view === 'home' && !sheetOpen && !tour) followSheet(); }, 500);
+      return true;
+    }
     if (land === 'push' || arm !== 'focus' || !ok) return false;
     openAsked = true; // nothing else over home in this open
     if (land === 'lesson') setTimeout(function () { if (view === 'home' && !sheetOpen && !tour) previewSheet(cur.id, 'return'); }, 500);
@@ -3048,6 +3092,10 @@
   // In the comparison it is a folded tray; on the 5.2 done screen it is open. place (unit_sheet / lesson_done) goes with
   // every event. offer strings may use {bonus} {deposit} {months} {name} {who}.
   var offerCheckAns = {};   // partner id -> 'yes' / 'no' for this session (never saved, never sent as a person property)
+  // 0.78 (config.partner.linkFirst): in an open offer the link comes first, as a full button, with no deposit question
+  // before it. Of 25 people who opened an offer only 7 answered that question and 2 reached a link: on an iPhone its
+  // buttons sat behind the bottom bar, and the link did not exist until "yes".
+  function linkFirst() { return !!(CFG.partner && CFG.partner.linkFirst); }
   function offerFill(p, t) {
     var o = p.offer || {};
     return fillIn(t, { bonus: o.bonus || '', deposit: o.deposit || '', hold: o.hold || o.deposit || '', months: o.months || '', name: p.name || '', who: contactName() || '' });
@@ -3063,7 +3111,7 @@
   }
   // the self-check, the "not now" answer, or (after "yes", or with no check in the config) the disclosure and the link
   function offerGate(p, optionId, place) {
-    var o = p.offer, c = o.check, d = offerData(p, optionId, place), ans = c ? offerCheckAns[p.id] : 'yes';
+    var lf = linkFirst(), o = p.offer, c = lf ? null : o.check, d = offerData(p, optionId, place), ans = c ? offerCheckAns[p.id] : 'yes';
     if (!ans) {
       return '<div class="offer-gate offer-q" ' + d + '><b>' + offerFill(p, c.q) + '</b>' +
         (c.hint ? '<p>' + offerFill(p, c.hint) + '</p>' : '') +
@@ -3076,11 +3124,13 @@
         (shown(nl) ? '<button class="link" data-act="preview" data-id="' + esc(nl.id) + '">לשיעור "' + esc(nl.title) + '"</button>' : '') +
         '<button class="link quiet" data-act="partner-check" data-v="undo" ' + d + '>' + esc(c.undo) + '</button></div></div>';
     }
-    return '<div class="offer-gate offer-act" ' + d + '>' +
+    // 0.78: after = one line on what happens after the tap (what the partner's page asks for), in place of "opens in the browser"
+    var after = lf && o.after;
+    return '<div class="offer-gate offer-act' + (lf ? ' first' : '') + '" ' + d + '>' +
       '<p class="offer-disc">' + ICON.user + '<span>' + offerFill(p, o.disclosure) + '</span></p>' +
-      '<a class="btn ghost" href="' + esc(p.url) + '" target="_blank" rel="noopener sponsored" data-act="partner-link" ' + d + '>' +
+      '<a class="btn' + (lf ? '' : ' ghost') + '" href="' + esc(p.url) + '" target="_blank" rel="noopener sponsored" data-act="partner-link" ' + d + '>' +
         '<span>' + offerFill(p, o.cta) + '</span>' + ICON.ext + '<span class="sr-only"> (' + offerFill(p, o.ctaNote) + ')</span></a>' +
-      '<p class="offer-note" aria-hidden="true">' + offerFill(p, o.ctaNote) + '</p>' +
+      (after ? '<p class="offer-note after">' + offerFill(p, o.after) + '</p>' : '<p class="offer-note" aria-hidden="true">' + offerFill(p, o.ctaNote) + '</p>') +
       (c ? '<button class="link quiet" data-act="partner-check" data-v="undo" ' + d + '>' + esc(c.undo) + '</button>' : '') + '</div>';
   }
   // the open part of an offer: what it takes, the steps, the terms, the self-check and the link, the official terms, regulation
@@ -3089,13 +3139,16 @@
     var tile = function (t, cls) {
       return '<div class="offer-tile ' + cls + '"><span>' + offerFill(p, t.label) + '</span><b>' + ltr(offerFill(p, t.value)) + '</b><span>' + offerFill(p, t.note) + '</span></div>';
     };
+    var lf = linkFirst();
+    var tiles = o.need && o.get && !noTiles ? '<div class="offer-tiles">' + tile(o.need, 'need') + tile(o.get, 'get') + '</div>' : '';
+    var steps = (o.steps || []).length ? '<div class="offer-steps-wrap"><b class="offer-sub">' + offerFill(p, o.stepsTitle || 'איך זה עובד') + '</b><ol class="offer-steps">' +
+        o.steps.map(function (t, i) { return '<li><span class="offer-step-n" aria-hidden="true">' + (i + 1) + '</span><span>' + offerFill(p, t) + '</span></li>'; }).join('') + '</ol></div>' : '';
+    var terms = (o.terms || []).length ? '<ul class="offer-terms">' + o.terms.map(function (t) { return '<li>' + offerFill(p, t) + '</li>'; }).join('') + '</ul>' : '';
+    var caution = o.caution && (lf || !o.check) ? '<p class="offer-caution">' + ICON.info + '<span>' + offerFill(p, o.caution) + '</span></p>' : '';
+    var gate = offerGate(p, optionId, place);
+    // 0.78 link first: the disclosure and the link open the offer, the warning right under them, then the steps and the terms
     var body = '<div class="offer-body">' +
-      (o.need && o.get && !noTiles ? '<div class="offer-tiles">' + tile(o.need, 'need') + tile(o.get, 'get') + '</div>' : '') +
-      ((o.steps || []).length ? '<div class="offer-steps-wrap"><b class="offer-sub">' + offerFill(p, o.stepsTitle || 'איך זה עובד') + '</b><ol class="offer-steps">' +
-        o.steps.map(function (t, i) { return '<li><span class="offer-step-n" aria-hidden="true">' + (i + 1) + '</span><span>' + offerFill(p, t) + '</span></li>'; }).join('') + '</ol></div>' : '') +
-      ((o.terms || []).length ? '<ul class="offer-terms">' + o.terms.map(function (t) { return '<li>' + offerFill(p, t) + '</li>'; }).join('') + '</ul>' : '') +
-      (o.caution && !o.check ? '<p class="offer-caution">' + ICON.info + '<span>' + offerFill(p, o.caution) + '</span></p>' : '') +
-      offerGate(p, optionId, place) +
+      (lf ? tiles + gate + caution + steps + terms : tiles + steps + terms + caution + gate) +
       (/^https:\/\//.test(p.termsUrl || '') ? '<div class="offer-foot">' +
         (p.termsChecked ? '<p>התנאים נבדקו ב-' + ltr(esc(p.termsChecked)) + '.' + (o.change ? ' ' + offerFill(p, o.change) : '') + '</p>' : '') +
         '<a class="offer-link" href="' + esc(p.termsUrl) + '" target="_blank" rel="noopener" data-act="partner-terms" ' + d + '>' + offerFill(p, o.termsLink || 'התנאים המלאים') + ICON.ext + '</a></div>' : '') +
@@ -3125,7 +3178,10 @@
   // what a regulator is). A tap opens that partner's terms, self-check and link inside the card. Config order, not a ranking.
   function offerTable(ps, place) {
     var T = (CFG.partner && CFG.partner.table) || {};
-    return '<div class="otable">' + ps.map(function (p) {
+    // 0.78 (off until Jonathan decides): from the lowest deposit up, and the line above the cards says so
+    var dep = function (p) { return +String((p.offer && p.offer.deposit) || '').replace(/[^0-9]/g, '') || 0; };
+    if (T.sortByDeposit) ps = ps.slice().sort(function (a, b) { return dep(a) - dep(b); });
+    return '<div class="otable">' + (T.sortByDeposit && T.sortNote ? '<p class="fine ot-note">' + esc(T.sortNote) + '</p>' : '') + ps.map(function (p) {
       var o = p.offer, d = offerData(p, p.optionId, place);
       // 0.56.2: getExtra = one short line under the sum, for a benefit that is not money (IBI: a year without handling fees)
       var stat = function (cls, label, v, extra) { return '<span class="ot-stat ' + cls + '"><span>' + esc(label) + '</span><b>' + ltr(esc(v)) + '</b>' + (extra ? '<small class="ot-extra">' + offerFill(p, extra) + '</small>' : '') + '</span>'; };
@@ -3282,12 +3338,156 @@
   function vipOffersSheet() {
     var P = CFG.partner, ps = vipPartners();
     openSheet('<div class="compare on-done vip-offers"><h3>' + esc(VIP.name) + '</h3><div class="eyebrow">' + esc(P.doneEyebrow) + '</div>' +
-      offerList(ps, 'vip', true) + '<p class="fine">' + esc(P.notRanking) + '</p>' +
+      standCard('vip') + offerList(ps, 'vip', true) + '<p class="fine">' + esc(P.notRanking) + '</p>' +
       '<button class="btn text" data-act="close-sheet">סגירה</button></div>', 'tall vip-sheet');
   }
   // the locked card on a page (the profile, the done screen of an investing lesson, the comparison)
   function vipLockedBox(btn) {
     return '<div class="vip-box"><b class="vb-title">' + vipText(VIP.lockedTitle) + '</b>' + vipCard(true) + vipBar() + '<p class="vb-hint">' + vipHint() + '</p>' + (btn || '') + vipFine() + '</div>';
+  }
+
+  // ---------- 0.78: "איפה אתם עומדים היום?" above the offers (config.partner.stand) ----------
+  // One question and never a gate: the offers stay under it whatever the answer. It takes the place of the deposit
+  // question that sat inside every offer (linkFirst). The answer is kept on the device (S.stand) and can be changed.
+  // Each answer has its own short way on: our WhatsApp, "what scares you most?" with a short answer per fear, "when
+  // will you have money aside?" with the emergency-fund lesson, or nothing (comparing: the offers are right there).
+  var ST = (CFG.partner && CFG.partner.stand) || {}, standPrev = null;
+  function standOn() { return !!(ST.enabled && ST.q && (ST.options || []).length); }
+  function optById(list, id) { return (list || []).filter(function (o) { return o && o.id === id; })[0] || null; }
+  // a link to our WhatsApp with a first line already written; with no number in the config, the contact sheet
+  function helpLink(label, text, from, cls) {
+    var wa = waNumber();
+    return wa ? '<a class="' + (cls || 'link') + '" href="https://wa.me/' + wa + '?text=' + encodeURIComponent(text || '') + '" target="_blank" rel="noopener" data-act="partner-help" data-from="' + esc(from) + '">' + ICON.whatsapp + '<span>' + esc(label) + '</span></a>'
+      : '<button class="' + (cls || 'link') + '" data-act="contact" data-from="' + esc(from) + '">' + esc(label) + '</button>';
+  }
+  function standChips(act, list, cur, place) {
+    return '<div class="stand-chips">' + list.map(function (o) {
+      return '<button class="chip-btn" data-act="' + act + '" data-v="' + esc(o.id) + '" data-place="' + esc(place) + '" aria-pressed="' + (o.id === cur) + '">' + esc(o.label) + '</button>';
+    }).join('') + '</div>';
+  }
+  function standLesson(l) { return shown(l) ? '<button class="link" data-act="preview" data-id="' + esc(l.id) + '">לשיעור "' + esc(l.title) + '"</button>' : ''; }
+  function standCard(place) {
+    if (!standOn()) return '';
+    var st = S.stand, cur = st && optById(ST.options, st.a), dp = ' data-place="' + esc(place) + '"';
+    if (!cur) {
+      return '<div class="stand"' + dp + '><b>' + esc(ST.q) + '</b><div class="stand-opts">' + ST.options.map(function (o) {
+        return '<button class="chip-btn" data-act="partner-stand" data-v="' + esc(o.id) + '"' + dp + '>' + esc(o.label) + '</button>';
+      }).join('') + '</div></div>';
+    }
+    var more = '';
+    if (cur.id === 'want' && ST.want) more = '<p class="stand-p">' + esc(ST.want.text) + '</p>' + helpLink(ST.want.wa, ST.want.waText, 'stand_want');
+    else if (cur.id === 'afraid' && ST.afraid && (ST.afraid.options || []).length) {
+      var f = optById(ST.afraid.options, st.fear);
+      more = '<b class="stand-q2">' + esc(ST.afraid.q) + '</b>' + standChips('partner-stand-fear', ST.afraid.options, st.fear, place) +
+        (f ? '<p class="stand-p">' + esc(f.text) + '</p>' + (f.wa ? helpLink(ST.afraid.wa, ST.afraid.waText, 'stand_fear') : '') + standLesson(BY_ID[f.lessonId]) +
+          (f.compare ? '<button class="link" data-act="unit" data-id="' + esc(CFG.partner.unitId) + '">' + esc(CFG.partner.doneBack) + '</button>' : '') : '');
+    } else if (cur.id === 'later' && ST.later && (ST.later.options || []).length) {
+      more = '<b class="stand-q2">' + esc(ST.later.q) + '</b>' + standChips('partner-stand-when', ST.later.options, st.when, place) +
+        (optById(ST.later.options, st.when) ? '<p class="stand-p">' + esc(ST.later.done) + '</p>' + standLesson(BY_ID[ST.later.lessonId]) : '');
+    }
+    return '<div class="stand done"' + dp + '><div class="stand-ans">' + ICON.check + '<span>' + esc(cur.label) + '</span></div>' + more +
+      '<button class="link quiet" data-act="partner-stand" data-v="undo"' + dp + '>' + esc(ST.undo || 'לשנות את התשובה') + '</button></div>';
+  }
+  // every copy of the question on the page (the profile behind a sheet too) is drawn again in place, so an open offer
+  // and the scroll stay where they are. from = the copy that was tapped: the focus goes back into it.
+  function standRedraw(from) {
+    var place = from ? from.getAttribute('data-place') : null, inSheet = !!(from && from.closest('#sheet'));
+    Array.prototype.forEach.call(document.querySelectorAll('.stand[data-place]'), function (el) { el.outerHTML = standCard(el.getAttribute('data-place')); });
+    var again = Array.prototype.filter.call(document.querySelectorAll('.stand[data-place]'), function (el) {
+      return el.getAttribute('data-place') === place && !!el.closest('#sheet') === inSheet;
+    })[0];
+    var b = again && again.querySelector('button, a');
+    if (b) { try { b.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+    try { offersWatch(); } catch (e) { /* ignore */ }
+  }
+  // 0.78: an offer that was opened low on the screen is brought up, so its link is on the first screen (linkFirst)
+  function offerReveal(dt) {
+    if (!dt || !dt.open || !dt.isConnected) return;
+    var btn = dt.querySelector('.offer-act .btn');
+    if (!btn) return;
+    var r = btn.getBoundingClientRect(), floor = window.innerHeight || 0;
+    if (!dt.closest('#sheet')) {
+      // on a page the bottom bar and the line above it cover the end of the screen
+      Array.prototype.forEach.call(document.querySelectorAll('.nav, .legal-bar'), function (el) { var t = el.getBoundingClientRect().top; if (t > 0 && t < floor) floor = t; });
+    }
+    if (r.top >= 0 && r.bottom <= floor - 8) return;
+    try { dt.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' }); } catch (e) { /* ignore */ }
+  }
+
+  // ---------- 0.78: "איך הלך עם פתיחת החשבון?" (config.partner.followup) ----------
+  // By 27.12 two people had tapped a partner's link, both stalled, and nothing in the app ever asked them what happened.
+  // A tap on a link is now kept on the device (S.ptap). afterHours later, at the next open, one sheet over home asks how
+  // it went; whoever got stuck says where and gets a link to our WhatsApp. Closed with no answer: once more after
+  // againHours. "Not yet": once more after notyetDays. What the person did at the partner's is known only if they say so.
+  var FU = (CFG.partner && CFG.partner.followup) || {};
+  function followDue() {
+    var t = S.ptap;
+    if (!FU.enabled || !t || !t.next || !(FU.options || []).length || !partnerById(t.id)) return false;
+    var now = Date.now();
+    return now >= t.next && now - t.at < (FU.untilDays || 60) * 864e5;
+  }
+  function followTapped(id, place) {
+    // a new tap starts the count again, unless this person already said the account at this partner is open
+    if (!FU.enabled || !id || (S.ptap && S.ptap.id === id && S.ptap.ans === 'opened')) return;
+    S.ptap = { id: id, place: place || null, at: Date.now(), n: 0, next: Date.now() + (FU.afterHours || 24) * 36e5, ans: null, where: null, re: false };
+    save();
+  }
+  function followHours() { return S.ptap ? Math.round((Date.now() - S.ptap.at) / 36e5) : null; }
+  function followOpts(act, list) {
+    return '<div class="stand-opts">' + list.map(function (o) {
+      return '<button class="chip-btn" data-act="' + act + '" data-v="' + esc(o.id) + '">' + esc(o.label) + '</button>';
+    }).join('') + '</div>';
+  }
+  // the sheet's first button is "later": the focus goes to the question itself, so no ring sits on the way out
+  function followFocus() {
+    var h = document.querySelector('#sheet .follow h3');
+    if (h) { h.setAttribute('tabindex', '-1'); try { h.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+  }
+  function followSheet() {
+    if (!followDue()) return;
+    var t = S.ptap, p = partnerById(t.id);
+    openAsked = true;
+    t.n += 1;
+    // closed with no answer: once more after againHours, up to maxShows (the second round of "not yet" is its last)
+    t.next = !t.re && t.n < (FU.maxShows || 2) ? Date.now() + (FU.againHours || 72) * 36e5 : null;
+    save();
+    track('partner_followup_shown', { partner_id: t.id, n: t.n, hours_since: followHours(), again: !!t.re, lessons_done: doneCount() });
+    flush();
+    askOpenedAt = Date.now();
+    openSheet('<div class="follow" data-follow="ask"><h3>' + esc(FU.title) + '</h3><p class="lead">' + fillIn(FU.lead, { name: p.name }) + '</p>' +
+      followOpts('partner-follow', FU.options) +
+      '<button class="btn text" data-act="close-sheet">' + esc(FU.later || 'אחר כך') + '</button></div>', 'ask-follow');
+    followFocus();
+  }
+  function followAnswer(v) {
+    var t = S.ptap;
+    if (!t || !optById(FU.options, v)) return;
+    t.ans = v; t.where = null;
+    // "not yet" is asked once more, notyetDays later; every other answer ends it
+    if (v === 'notyet' && !t.re) { t.re = true; t.next = Date.now() + (FU.notyetDays || 7) * 864e5; } else t.next = null;
+    save();
+    track('partner_followup_answered', { partner_id: t.id, answer: v, n: t.n, hours_since: followHours(), $set: { partner_followup: v } });
+    flush();
+    if (v === 'stuck' && (FU.stuck || []).length) {
+      openSheet('<div class="follow" data-follow="where"><h3>' + esc(FU.stuckQ) + '</h3>' + followOpts('partner-follow-where', FU.stuck) +
+        '<button class="btn text" data-act="close-sheet">' + esc(FU.close || 'סגירה') + '</button></div>', 'ask-follow');
+      followFocus();
+      return;
+    }
+    closeSheet();
+    toast(ICON.check + '<b>' + esc((FU.thanks || {})[v] || 'תודה!') + '</b>', 'info', 2600);
+  }
+  function followWhere(v) {
+    var t = S.ptap, x = optById(FU.stuck, v);
+    if (!t || !x) return;
+    var p = partnerById(t.id);
+    t.where = v; save();
+    track('partner_followup_stuck', { partner_id: t.id, where: v, hours_since: followHours(), $set: { partner_stuck: v } });
+    flush();
+    var text = String(FU.waText || '').replace('{name}', p ? p.name : '').replace('{where}', x.label);
+    openSheet('<div class="follow" data-follow="help"><div class="ask-ic">' + ICON.chat + '</div><h3>' + esc(FU.help) + '</h3>' +
+      helpLink(FU.wa, text, 'followup', 'btn wa') +
+      '<button class="btn text" data-act="close-sheet">' + esc(FU.close || 'סגירה') + '</button></div>', 'ask-follow');
   }
 
   function accountCard() {
@@ -3316,7 +3516,7 @@
       '<p class="lead">' + esc(ps.length > 1 ? C.openLead : P.doneLead) + '</p>' +
       // the eyebrow above already says "קישור הפניה · לא המלצה"; the chip repeated it, so the table version leaves it out
       (ps.length > 1 && P.table && P.table.enabled ? '' : '<span class="chip gold">' + esc(ps.length > 1 && P.paidLineMany ? P.paidLineMany : P.paidLine) + '</span>') +
-      offerList(ps, 'profile', true) +
+      standCard('profile') + offerList(ps, 'profile', true) +
       '<p class="fine">' + esc(P.notRanking) + '</p>' +
       '<button class="link" data-act="unit" data-id="' + esc(P.unitId) + '">' + esc(C.compareLink || P.doneBack) + '</button></div></div>';
   }
@@ -3359,7 +3559,7 @@
       '<div class="eyebrow">' + esc(P.doneEyebrow || 'לא המלצה') + '</div>' +
       '<p class="lead">' + esc(t.ps.length > 1 ? P.doneLeadMany : P.doneLead) + '</p>' +
       (t.C.first ? '<p class="offer-caution">' + ICON.info + '<span>' + esc(t.C.first) + '</span></p>' : '') +
-      offerList(t.ps, 'done_teaser', true) +
+      standCard('done_teaser') + offerList(t.ps, 'done_teaser', true) +
       '<p class="fine">' + esc(P.notRanking) + '</p>' +
       '<button class="link" data-act="unit" data-id="' + esc(P.unitId) + '">' + esc(P.doneBack) + '</button>' +
       '<button class="btn text" data-act="close-sheet">אחר כך</button></div>', 'tall');
@@ -8112,7 +8312,7 @@
     // 0.74.1: while yesterday's question waits open on home, nothing but a popup of a finished lesson comes over it
     var asked = function () { return openAsked || !!(PRC && paGoalDue() && paLater !== dayKey()); };
     var vk = function () { var k = vipKind(); return k && (k !== 'back' || !asked()) ? k : null; };
-    if ((asked() && !vk()) || view !== 'home' || sheetOpen || tour || tourDue('home') || !doneCount() || !pastStatus() || !(vk() || thanksDue() || socAskDue() || toolsIntroDue() || skinsIntroDue() || installAskState() || notifAskState() || fbInviteDue())) return;
+    if ((asked() && !vk()) || view !== 'home' || sheetOpen || tour || tourDue('home') || !doneCount() || !pastStatus() || !(vk() || thanksDue() || socAskDue() || followDue() || toolsIntroDue() || skinsIntroDue() || installAskState() || notifAskState() || fbInviteDue())) return;
     askTimer = setTimeout(function tick() {
       var quiet = Date.now() - lastTouchAt;
       if (quiet < 700) { askTimer = setTimeout(tick, 700 - quiet); return; }
@@ -8121,6 +8321,7 @@
       if (asked()) vipSheet(v);
       else if (thanksDue()) thanksSheet(thanksDue());
       else if (socAskDue()) { openAsked = true; socInviteSheet(S.social.group, null, 'link'); } // 0.31: the group they were invited to comes first
+      else if (followDue()) followSheet(); // 0.78: "how did it go?" a day after a tap on a partner's link
       else if (isStandalone() && notifAskState()) notifAskSheet(); // 0.21: in the home-screen app notifications come first
       else if (v) vipSheet(v);
       else if (toolsIntroDue()) { openAsked = true; toolsIntro(); } else if (skinsIntroDue()) { openAsked = true; skinsIntro(); }
@@ -10842,8 +11043,10 @@
       }
       case 'partner-link': {
         var pp = partnerById(id);
-        track('partner_link_clicked', { option_id: el.getAttribute('data-option'), partner_id: id, partner: pp ? pp.name : null, place: el.getAttribute('data-place') || null, referral: !!(pp && pp.friendReferral), selfcheck: offerCheckAns[id] || null, unit_id: CFG.partner && CFG.partner.unitId, lesson_id: view === 'done' && session && session.lesson ? session.lesson.id : null, $set: { partner_link_clicked: true } });
+        // 0.78: stand = the answer to the question above the offers at the tap (null = not answered), link_first = the layout
+        track('partner_link_clicked', { option_id: el.getAttribute('data-option'), partner_id: id, partner: pp ? pp.name : null, place: el.getAttribute('data-place') || null, referral: !!(pp && pp.friendReferral), selfcheck: offerCheckAns[id] || null, stand: S.stand ? S.stand.a : null, link_first: linkFirst(), unit_id: CFG.partner && CFG.partner.unitId, lesson_id: view === 'done' && session && session.lesson ? session.lesson.id : null, $set: { partner_link_clicked: true } });
         partnerOut = { id: id, place: el.getAttribute('data-place') || null, at: Date.now() }; // 0.53: partner_link_returned when the person is back
+        followTapped(id, el.getAttribute('data-place')); // 0.78: kept on the device, for "how did it go?"
         flush();
         break; // no preventDefault: the link opens
       }
@@ -10854,9 +11057,41 @@
       case 'partner-offer-open': // the <summary> of the folded tray: count opening only, the <details> toggles by itself
       case 'partner-more': {
         var dt = el.parentNode;
-        if (dt && !dt.open) track(act === 'partner-more' ? 'partner_more_opened' : 'partner_offer_opened', { partner_id: id, place: el.getAttribute('data-place') || null });
+        if (dt && !dt.open) {
+          track(act === 'partner-more' ? 'partner_more_opened' : 'partner_offer_opened', { partner_id: id, place: el.getAttribute('data-place') || null });
+          // 0.78: once it is open, the link is brought into sight
+          if (act === 'partner-offer-open' && linkFirst()) setTimeout(function () { offerReveal(dt); }, 60);
+        }
         break;
       }
+      case 'partner-stand': {
+        // 0.78 the question above the offers: the answer stays on the device, and every copy on the page is drawn again in place
+        var sv = el.getAttribute('data-v'), sBox = el.closest('.stand');
+        if (sv === 'undo') { standPrev = S.stand ? S.stand.a : standPrev; S.stand = null; }
+        else if (optById(ST.options, sv)) {
+          S.stand = { a: sv, fear: null, when: null, day: dayKey() };
+          track('partner_stand_answered', { answer: sv, place: el.getAttribute('data-place') || null, prev: standPrev, lessons_done: doneCount(), $set: { partner_stand: sv } });
+          standPrev = null;
+        } else break;
+        save(); sfx.pair(); standRedraw(sBox);
+        break;
+      }
+      case 'partner-stand-fear': case 'partner-stand-when': {
+        var fv = el.getAttribute('data-v'), isFear = act === 'partner-stand-fear', fBox = el.closest('.stand');
+        if (!S.stand || !optById(isFear ? ST.afraid && ST.afraid.options : ST.later && ST.later.options, fv)) break;
+        if (isFear) S.stand.fear = fv; else S.stand.when = fv;
+        save();
+        track(isFear ? 'partner_fear_answered' : 'partner_when_answered', { answer: fv, place: el.getAttribute('data-place') || null, $set: isFear ? { partner_fear: fv } : { partner_when: fv } });
+        sfx.tap(); standRedraw(fBox);
+        break;
+      }
+      case 'partner-help':
+        // the link itself opens WhatsApp; this only counts it
+        track('partner_help_tapped', { from: el.getAttribute('data-from') || null, partner_id: S.ptap ? S.ptap.id : null, stand: S.stand ? S.stand.a : null });
+        flush();
+        break;
+      case 'partner-follow': sfx.pair(); followAnswer(el.getAttribute('data-v')); break;
+      case 'partner-follow-where': sfx.tap(); followWhere(el.getAttribute('data-v')); break;
       case 'partner-check': {
         // the self-check before the link: redraw only this block, so an open tray and the scroll stay as they are
         var pc = partnerById(id), v = el.getAttribute('data-v'), gate = el.closest('.offer-gate');

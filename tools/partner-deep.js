@@ -229,4 +229,18 @@ const YES = (k) => `${P(k)} IN ('true', '1')`;
       WHERE n.timestamp > o.t
       GROUP BY o.person_id, o.pid, o.t
     ) GROUP BY pid ORDER BY 2 DESC`);
+
+  // 12. 0.78: the question above the offers, the link-first layout and "how did it go?" (empty until 0.78 is live)
+  await section('12. מגרסה 0.78: השאלה "איפה אתם עומדים היום?" לפי מקום (בלי הצוות)', ['place', 'saw the question (people)', 'answered (people)', 'want', 'afraid', 'later', 'compare'], `
+    SELECT ${P('place')}, uniqIf(person_id, event = 'partner_stand_seen'), uniqIf(person_id, event = 'partner_stand_answered'),
+      uniqIf(person_id, event = 'partner_stand_answered' AND ${P('answer')} = 'want'), uniqIf(person_id, event = 'partner_stand_answered' AND ${P('answer')} = 'afraid'),
+      uniqIf(person_id, event = 'partner_stand_answered' AND ${P('answer')} = 'later'), uniqIf(person_id, event = 'partner_stand_answered' AND ${P('answer')} = 'compare')
+    FROM events WHERE event IN ('partner_stand_seen', 'partner_stand_answered') AND ${SINCE} AND ${T} GROUP BY 1 ORDER BY 2 DESC`);
+  await section('12b. מגרסה 0.78: מה מפחיד, מתי יהיה כסף, ובקשות עזרה (בלי הצוות)', ['event', 'answer or from', 'events', 'people'], `
+    SELECT event, if(event = 'partner_help_tapped', ${P('from')}, if(event = 'partner_followup_stuck', ${P('where')}, ${P('answer')})), count(), uniq(person_id) FROM events
+    WHERE event IN ('partner_fear_answered', 'partner_when_answered', 'partner_help_tapped', 'partner_followup_shown', 'partner_followup_answered', 'partner_followup_stuck')
+      AND ${SINCE} AND ${T} GROUP BY 1, 2 ORDER BY 1, 3 DESC`);
+  await section('12c. מגרסה 0.78: לחיצות על קישור לפי התשובה לשאלה ולפי המבנה (בלי הצוות)', ['link first', 'answer at the tap', 'partner', 'taps', 'people'], `
+    SELECT ${P('link_first')}, ${P('stand')}, ${P('partner_id')}, count(), uniq(person_id) FROM events
+    WHERE event = 'partner_link_clicked' AND ${SINCE} AND ${T} GROUP BY 1, 2, 3 ORDER BY 4 DESC`);
 })().catch((e) => { console.error(String(e && e.message || e)); process.exit(1); });
