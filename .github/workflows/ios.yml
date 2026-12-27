@@ -20,6 +20,10 @@ on:
         description: 'Upload also when the home screen check (icon menu, widget) did not pass'
         type: boolean
         default: false
+      quiet_only:
+        description: 'Only the quiet permission check (QuietTests), to try it in a quarter of an hour. Nothing is uploaded from such a run'
+        type: boolean
+        default: false
 
 concurrency:
   group: ios-${{ github.ref }}
@@ -35,6 +39,7 @@ jobs:
     timeout-minutes: 60
     outputs:
       home_check: ${{ steps.home.outcome }}
+      quiet_check: ${{ steps.quiet.outcome }}
     permissions:
       contents: write # the last step keeps the pictures on a side ref of this repository (refs/ios-shots/latest)
     steps:
@@ -100,6 +105,7 @@ jobs:
           xcrun simctl status_bar "$DEVICE" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
 
       - name: The live site inside the app
+        if: ${{ !inputs.quiet_only }}
         run: |
           set -x
           APP=ios/build/Build/Products/Debug-iphonesimulator/Dribit.app
@@ -135,6 +141,7 @@ jobs:
           grep -a -q "DRIBIT-TEST ads.attribution = {" logs/run1.log || { echo "::error::The Apple Ads attribution call did not answer"; exit 1; }
 
       - name: This branch's web app inside the app
+        if: ${{ !inputs.quiet_only }}
         run: |
           set -x
           # the site's files, served from this machine; "serve" waits until it really answers
@@ -249,6 +256,7 @@ jobs:
       # nothing is uploaded to Apple after a miss (unless the run was started with "skip_home_check").
       - name: The icon's menu and the widget on the home screen
         id: home
+        if: ${{ !inputs.quiet_only }}
         continue-on-error: true
         timeout-minutes: 28
         run: |
@@ -265,12 +273,37 @@ jobs:
           TEST_RUNNER_PLACES_OUT="$RUNNER_TEMP/places" \
           xcodebuild -project Dribit.xcodeproj -scheme DribitUITests -configuration Debug -destination "id=$DEVICE" -derivedDataPath build-local \
             CODE_SIGN_IDENTITY=- APP_INFOPLIST="$RUNNER_TEMP/Info-local.plist" APP_HOST=localhost "APP_START_URL=http://localhost:8765/?source=ios" APP_PATH_PREFIX=/ \
-            test > ../logs/places.log 2>&1 && OK=1 || OK=0
+            -skip-testing:DribitUITests/QuietTests test > ../logs/places.log 2>&1 && OK=1 || OK=0
           kill "$SERVER" || true
           cp "$RUNNER_TEMP"/places/*.png ../shots/ 2>/dev/null || true
           cp "$RUNNER_TEMP"/places/*.txt ../logs/ 2>/dev/null || true
           grep -E "error:|Test Case|\*\* TEST|^OPENED" ../logs/places.log | tail -n 30
           [ "$OK" = 1 ] || { echo "::warning::The home screen check did not finish, see logs/places.log"; exit 1; }
+
+      # The quiet permission (QuietTests): the app is removed first, so the phone was never asked anything. One quiet
+      # message is planned with no question on screen and is left in the notification list, and then the phone's real
+      # question must still come, with "Allow" giving the full permission. If it did not, the quiet permission would cost
+      # the real reminders: nothing is uploaded to Apple after a miss here, and no input skips it.
+      - name: The quiet permission, and the real question after it
+        id: quiet
+        continue-on-error: true
+        timeout-minutes: 20
+        run: |
+          python3 ios/tests/serve.py 8765 >> logs/server.log 2>&1 & SERVER=$!
+          for try in $(seq 1 40); do curl -sf -o /dev/null http://localhost:8765/config.js && break; sleep 1; done
+          xcrun simctl terminate "$DEVICE" com.dribit.app || true
+          xcrun simctl uninstall "$DEVICE" com.dribit.app || true
+          mkdir -p "$RUNNER_TEMP/places"
+          cd ios
+          TEST_RUNNER_PLACES_OUT="$RUNNER_TEMP/places" \
+          xcodebuild -project Dribit.xcodeproj -scheme DribitUITests -configuration Debug -destination "id=$DEVICE" -derivedDataPath build-local \
+            CODE_SIGN_IDENTITY=- APP_INFOPLIST="$RUNNER_TEMP/Info-local.plist" APP_HOST=localhost "APP_START_URL=http://localhost:8765/?source=ios" APP_PATH_PREFIX=/ \
+            -only-testing:DribitUITests/QuietTests test > ../logs/quiet.log 2>&1 && OK=1 || OK=0
+          kill "$SERVER" || true
+          cp "$RUNNER_TEMP"/places/r*.png ../shots/ 2>/dev/null || true
+          cp "$RUNNER_TEMP"/places/r*.txt ../logs/ 2>/dev/null || true
+          grep -E "error:|Test Case|\*\* TEST|^QUIET" ../logs/quiet.log | tail -n 30
+          [ "$OK" = 1 ] || { echo "::warning::The quiet permission check did not pass, see logs/quiet.log. Nothing is uploaded to Apple after a miss."; exit 1; }
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -302,7 +335,7 @@ jobs:
 
   release:
     name: Sign and upload to App Store Connect
-    if: github.event_name == 'workflow_dispatch' && inputs.upload && (needs.simulator.outputs.home_check == 'success' || inputs.skip_home_check)
+    if: github.event_name == 'workflow_dispatch' && inputs.upload && !inputs.quiet_only && (needs.simulator.outputs.home_check == 'success' || inputs.skip_home_check) && needs.simulator.outputs.quiet_check == 'success'
     needs: simulator
     runs-on: macos-26
     timeout-minutes: 45

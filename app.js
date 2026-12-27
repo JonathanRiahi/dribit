@@ -271,6 +271,11 @@
       // 0.76 the first open put this device straight into lesson 1 and nobody tapped anything yet: onboarding_done
       // ("tapped start" in the reports) is still owed, and goes out with the first deliberate start (heldSend, cameIn)
       obHeld: false,
+      // 0.79 iPhone app: the one quiet message for a first lesson left in the middle (config.tomorrow.quiet): { at: when it
+      // goes out (ms), day: the day it was planned, end: why it was dropped, tap: the day it was tapped }. And the hour
+      // asked once more with the streak alive (config.tomorrow.reask): { day, streak }. They belong to this phone.
+      quiet: null,
+      reask: null,
       // 0.78 the question above the partners' offers (config.partner.stand): { a: the answer, fear / when: the answer to
       // its follow-up, day }. Stays on this device: never in transfer codes.
       stand: null,
@@ -413,6 +418,11 @@
     var ra = s.remAt;
     s.remAt = isRec(ra) && typeof ra.min === 'number' && ra.min >= 0 && ra.min < 1440 ? { min: Math.round(ra.min), early: Math.min(120, Math.round(num0(ra.early))),
       pick: okWord(ra.pick) ? ra.pick : 'same', day: isDayKey(ra.day) ? ra.day : null } : null;
+    // 0.79 the quiet message, and the second ask for the hour
+    var qm = s.quiet;
+    s.quiet = isRec(qm) && typeof qm.at === 'number' && isFinite(qm.at) ? { at: qm.at, day: isDayKey(qm.day) ? qm.day : null,
+      end: okWord(qm.end) ? qm.end : undefined, tap: isDayKey(qm.tap) ? qm.tap : undefined } : null;
+    s.reask = isRec(s.reask) ? { day: isDayKey(s.reask.day) ? s.reask.day : null, streak: Math.round(num0(s.reask.streak)) } : null;
     // 0.78 the answer above the offers, and the last tap on a partner's link
     var sd = s.stand, pt = s.ptap;
     s.stand = isRec(sd) && okWord(sd.a) ? { a: sd.a, fear: okWord(sd.fear) ? sd.fear : null, when: okWord(sd.when) ? sd.when : null,
@@ -1477,6 +1487,7 @@
     S.reminderNo = { count: ((S.reminderNo && S.reminderNo.count) || 0) + 1, day: dayKey() }; save();
     track('push_declined', { count: S.reminderNo.count, from: 'lesson_exit', state: 'off' });
     askResult('not_now', 'lesson_exit', { state: 'off' });
+    quietEnd('declined'); // 0.79: "לא צריך" covers the quiet message too
     closeSheet();
   }
   function exitAskSheet(ctx) {
@@ -1886,7 +1897,7 @@
     var before = S.np || null;
     S.np = nativePerm; save();
     track('notif_permission', { permission: nativePerm, before: before, changed: !!before, reminders_on: !!(S.reminder && S.reminder.on),
-      $set: { push_permission: nativePerm } });
+      show: nativeShow, quiet_planned: !!S.quiet, via: nativePermVia || 'phone', $set: { push_permission: nativePerm } });
   }
   function darkMode() { try { return window.matchMedia('(prefers-color-scheme: dark)').matches; } catch (e) { return null; } }
   function timeZone() { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch (e) { return null; } }
@@ -4312,6 +4323,7 @@
       steps: packSteps(session.steps), held: session.held ? true : undefined // 0.76: opened by itself, nothing done in it yet (heldSend)
     };
     save();
+    if (QN && !S.quiet) quietPlan('step'); // 0.79: the first lesson was started: one quiet message waits for tomorrow
   }
   function packSteps(steps) {
     return steps.map(function (st) {
@@ -5200,6 +5212,7 @@
       props.lesson_order = LESSONS.indexOf(l) + 1; props.lessons_done_after = doneCount(); props.plays = (S.lessons[l.id] || {}).plays || 1;
       props.lessons_today = lessonsToday(); props.lessons_in_session = SESS ? SESS.done : null;
       props.$set = personNow();
+      if (S.quiet) props.quiet_tap = !!S.quiet.tap; // 0.79: this person had the quiet message planned, and whether they tapped it
       if (s.firstTime && doneCount() === 1) props.$set_once = { first_lesson_done_day: dayKey(), first_lesson_done_id: l.id, first_lesson_done_day_n: daysBetween(S.firstDay, dayKey()) };
       track('lesson_completed', props);
       if (s.firstTime && doneCount() === 1) firstValue(l, s);
@@ -5221,12 +5234,14 @@
       track('practice_completed', props);
     }
     nativeReminderPlan();
+    quietEnd('finished'); // 0.79: the quiet message spoke of a lesson that is finished now
     socQuiet(true); // 0.31: the group boards and refer-a-friend see the new points (the first lesson registers)
     var lost = s.mode === 'skip' && !s.passed;
     // 0.50: after the first lesson the personal step comes first (the lesson is already saved and counted); the points
     // screen follows it (paEnd)
     if (paDue(s)) { paStart(s); setView('done'); return; }
     if (tmSoloStart(s)) { setView('done'); return; } // 0.76
+    if (reaskStart(s)) { setView('done'); return; } // 0.79: the hour for tomorrow, once more, with the streak alive
     doneReveal(s, lost, true);
     rateAsk(s);
   }
@@ -5747,18 +5762,21 @@
     openAsked = true; // no second popup over home in this open
     try { localStorage.setItem(DONE_ASK_KEY, dayKey()); } catch (e) { /* ignore */ } // and no second ask on leaving a done screen today
     track('time_pick_shown', { goal_set: !!g, options: opts.map(function (o) { return o.id; }).join(','), hour_now: new Date().getHours(), reminders_on: on,
-      lesson_id: s.lesson ? s.lesson.id : null });
+      lesson_id: s.lesson ? s.lesson.id : null, reask: !!s.pa.reask }); // 0.79: reask = the second ask (every event carries the streak)
     // the same funnel as every other reminder ask: push_popup_shown, then reminder_ask_result
-    if (!on) track('push_popup_shown', { state: 'off', placement: 'time_pick', n: askCount('notif'), lessons_done: doneCount(), goal_set: !!g, goal: g ? g.id : null });
+    if (!on) track('push_popup_shown', { state: 'off', placement: s.pa.reask ? 'streak' : 'time_pick', n: askCount('notif'), lessons_done: doneCount(), goal_set: !!g, goal: g ? g.id : null });
     if (!quiet) { viewIn = true; render(); window.scrollTo(0, 0); }
     return true;
   }
   function renderTime(s) {
     var g = s.paGoal ? paGoal(s.paGoal) : null, on = pushState() === 'on';
+    // 0.79: asked once more with the streak alive (reaskStart): the streak leads, and the words are config.tomorrow.reask's
+    var R = s.pa.reask ? TM.reask || {} : null, n = currentStreak();
     return '<div class="pa-wrap gutter tm-time">' +
-      '<div class="tm-top">' + (g ? '<span class="tm-goal">' + ICON.target + '<span>היעד שלך למחר: ' + tmGoalShort(g) + '</span></span>' : '') +
-        '<h1>' + (g ? 'מתי נבדוק מחר איך הלך?' : 'מתי ממשיכים מחר?') + '</h1>' +
-        '<p>' + (g ? 'בוחרים שעה, ומקבלים הודעה אחת על היעד שלך.' : 'בוחרים שעה, ומקבלים הודעה אחת שמזכירה להמשיך.') + '</p></div>' +
+      '<div class="tm-top">' + (R ? '<span class="tm-goal tm-fire">' + ICON.flame + '<span>' + (n === 2 ? 'יומיים ברצף' : n + ' ימים ברצף') + '</span></span>'
+        : g ? '<span class="tm-goal">' + ICON.target + '<span>היעד שלך למחר: ' + tmGoalShort(g) + '</span></span>' : '') +
+        '<h1>' + (R ? esc(R.title || 'מתי להזכיר לך מחר?') : g ? 'מתי נבדוק מחר איך הלך?' : 'מתי ממשיכים מחר?') + '</h1>' +
+        '<p>' + (R ? esc(R.lead || 'בוחרים שעה, ומקבלים הודעה אחת ביום.') : g ? 'בוחרים שעה, ומקבלים הודעה אחת על היעד שלך.' : 'בוחרים שעה, ומקבלים הודעה אחת שמזכירה להמשיך.') + '</p></div>' +
       '<div class="tm-opts">' + s.pa.opts.map(function (o, i) {
         return '<button class="tm-opt' + (o.def ? ' first' : '') + '" data-act="tm-pick" data-i="' + i + '"><span><b>' + esc(o.label) + '</b>' +
           (o.note ? '<span>' + esc(o.note) + '</span>' : '') + '</span><i>' + hhmm(o.min) + '</i></button>';
@@ -5775,25 +5793,133 @@
     S.remAt = { min: o.min, early: o.early, pick: o.id, day: dayKey() }; save();
     sfx.tap();
     track('time_pick_chosen', { option: o.id, hour: Math.floor(Math.max(0, o.min - o.early) / 60), is_default: !!o.def, goal_set: !!(s.paGoal && paGoal(s.paGoal)),
-      sec: tmSec(s), reminders_on: pushState() === 'on', $set: { reminder_pick: o.id } });
+      sec: tmSec(s), reminders_on: pushState() === 'on', reask: !!s.pa.reask, $set: { reminder_pick: o.id } });
     if (pushState() === 'on') { nativeReminderPlan(); tmEnd(s); return; }
     [].forEach.call(root.querySelectorAll('.tm-opt'), function (b, j) { b.disabled = true; if (j === i) b.classList.add('picked'); }); // the phone's own question is up
-    enableReminder('time_pick', true, function () { if (session === s && s.pa) tmEnd(s); });
+    // 0.79: after the second ask the usual done screen follows, which does not name the hour, so 'time_reask' keeps the toast that does
+    enableReminder(s.pa.reask ? 'time_reask' : 'time_pick', true, function () { if (session === s && s.pa) tmEnd(s); });
   }
   function tmSkip() {
     var s = session;
     if (!s || !s.pa || s.pa.stage !== 'time' || s.pa.busy) return;
-    var on = pushState() === 'on';
-    track('time_pick_skipped', { goal_set: !!(s.paGoal && paGoal(s.paGoal)), sec: tmSec(s), reminders_on: on });
+    var on = pushState() === 'on', from = s.pa.reask ? 'time_reask' : 'time_pick';
+    track('time_pick_skipped', { goal_set: !!(s.paGoal && paGoal(s.paGoal)), sec: tmSec(s), reminders_on: on, reask: !!s.pa.reask });
     if (!on) {
       // like "לא צריך" at the goal: the home reminder card waits a week (turning the reminder on clears it)
       S.reminderNo = { count: ((S.reminderNo && S.reminderNo.count) || 0) + 1, day: dayKey() }; save();
-      track('push_declined', { count: S.reminderNo.count, from: 'time_pick', state: 'off' });
-      askResult('not_now', 'time_pick', { state: 'off' });
+      track('push_declined', { count: S.reminderNo.count, from: from, state: 'off' });
+      askResult('not_now', from, { state: 'off' });
     }
     tmEnd(s);
   }
   function tmEnd(s) { s.pa = null; doneReveal(s, false, false); }
+  // ---------- 0.79: the fifth fix of the same research (Jonathan, 27.12: "לבנות עכשיו"), the iPhone app only ----------
+  // 1. One quiet message for someone who started the first lesson and left it in the middle (config.tomorrow.quiet).
+  //    Until now 115 of 213 new people never finished lesson 1, and nothing could reach them the next day. The phone has
+  //    a "quiet permission" that nobody is asked for: what arrives under it is only left in the notification list (no
+  //    sound, no banner, nothing on the lock screen), with the phone's own "Keep" and "Turn Off" under it. The app takes
+  //    it when the person starts the lesson by an act of their own (an answer, a step forward, a tap on the lesson),
+  //    never when the app opened the first question by itself: seeing a question is not yet a wish to learn. Then ONE
+  //    message is planned for the next day, at the hour the person was on the phone. There is never a second one.
+  //    It is dropped when the lesson is finished, when a reminder is turned on (the reminder's own lines take over), and
+  //    when the person says "לא צריך" to the reminder offer. The phone's real question still comes with the hour pick at
+  //    the end of the lesson, as if nothing had happened (the build workflow checks that in a simulator: QuietTests).
+  //    Only in an app build that knows 'notifications.quiet' (DribitNative.can): older builds are never asked for it.
+  // 2. The hour for tomorrow is asked once more of someone whose reminder is off, at the end of the first lesson they
+  //    finish with a streak of config.tomorrow.reask.streak days: the same hour screen, with the streak on top. Once per device.
+  // Events: quiet_planned, quiet_cancelled (reason), push_clicked (kind 'quiet'), lesson_resumed (from 'quiet_reminder'),
+  // lesson_completed (quiet_tap); time_pick_shown / _chosen / _skipped (reask), push_popup_shown (placement 'streak'),
+  // reminder_ask_result (from 'time_reask'; perm_before says whether the quiet permission was in place when the phone asked).
+  var QN = TM.quiet && TM.quiet.enabled ? TM.quiet : null, quietBusy = false, quietTries = 0;
+  function quietCan() { return !!(QN && IS_NATIVE && !IN_FRAME && Array.isArray(NATIVE.can) && NATIVE.can.indexOf('quiet') >= 0); }
+  // the lesson it speaks of: the first one, started by the person and not finished
+  function quietLesson() {
+    var ip = S.inProgress, l = ip && BY_ID[ip.lessonId];
+    return !doneCount() && S.onboarded && l && shown(l) && ip.steps && ip.steps.length && !ip.held ? l : null;
+  }
+  function quietFor() {
+    if (!quietCan() || !quietLesson() || (S.quiet && S.quiet.end)) return false;
+    if ((S.reminder && S.reminder.on) || S.reminderNo || notifRefused()) return false; // a reminder of their own, or a "no" to one
+    return nativePerm !== 'denied';
+  }
+  // when it goes out: a day after `from` less half an hour (config after, in minutes), so it is already in the list at
+  // the hour the person was on the phone. Someone who started in the night gets it the evening after that night.
+  function quietAt(from) {
+    var d = new Date(from), m = d.getHours() * 60 + d.getMinutes();
+    var N = [QN.night, TM.night, [23, 30, 6, 0]].filter(function (a) { return Array.isArray(a) && a.length >= 4; })[0], n0 = N[0] * 60 + N[1], n1 = N[2] * 60 + N[3];
+    if (!(n0 > n1 ? (m >= n0 || m < n1) : (m >= n0 && m < n1))) return from + Math.max(60, +QN.after || 1410) * 60000;
+    var eve = tmMin(QN.eve) != null ? tmMin(QN.eve) : 20 * 60, e = new Date(d.getFullYear(), d.getMonth(), d.getDate(), Math.floor(eve / 60), eve % 60, 0, 0);
+    while (e.getTime() < from + 12 * 36e5) e = new Date(e.getFullYear(), e.getMonth(), e.getDate() + 1, e.getHours(), e.getMinutes(), 0, 0);
+    return e.getTime();
+  }
+  // its words, by what is left of the lesson at this moment
+  function quietItem() {
+    var l = quietLesson(), ip = S.inProgress;
+    var min = Math.max(1, Math.round(lessonMinutes(l) * (1 - resumeAt(ip) / ip.steps.length)));
+    var ahead = paOn() && !(S.pa && S.pa.id === PA.id); // the personal step still waits at the end of this lesson
+    return { id: 'quiet-1', kind: 'quiet', at: S.quiet.at,
+      title: min === 1 && QN.titleOne ? QN.titleOne : String(QN.title || '').replace('{left}', min === 1 ? 'דקה' : min + ' דקות'),
+      body: (ahead && QN.body) || QN.bodyPlain || QN.body || '' };
+  }
+  // plans the one message, or brings its words up to date. why: 'step' (the lesson was started) | 'hidden' (the app was left)
+  function quietPlan(why) {
+    if (quietBusy || !quietFor()) return;
+    if (S.quiet ? !(S.quiet.at > Date.now() + 60000) : quietTries >= 2) return; // it went out already, and there is only one. Or the phone refused twice in this open
+    quietBusy = true;
+    var asked = nativePerm === 'default', first = false;
+    // the quiet permission, only of a phone that was never asked anything (the app itself checks that again)
+    (asked ? nativeCall('notifications.quiet') : Promise.resolve(null)).then(function (r) {
+      if (r && r.permission) {
+        nativePerm = r.permission; if (r.show != null) nativeShow = r.show;
+        nativePermVia = 'quiet'; try { nativePermNoted(); } catch (e) { /* the measurement never stops the plan */ } nativePermVia = null;
+      }
+      if ((nativePerm !== 'provisional' && nativePerm !== 'granted') || !quietFor()) return null;
+      if (!S.quiet) { first = true; S.quiet = { at: quietAt(Date.now()), day: dayKey() }; }
+      return nativeCall('notifications.schedule', { items: [quietItem()] });
+    }).then(function (res) {
+      quietBusy = false;
+      if (!S.quiet) quietTries++; // no permission came back
+      if (!first) return;
+      if (!res || !(res.scheduled > 0)) { S.quiet = null; quietTries++; save(); return; } // the phone did not take it: nothing waits
+      save();
+      var ip = S.inProgress || {};
+      track('quiet_planned', { lesson_id: ip.lessonId || null, step_index: ip.idx, step_count: (ip.steps || []).length, hours_ahead: Math.round((S.quiet.at - Date.now()) / 36e4) / 10,
+        hour: new Date(S.quiet.at).getHours(), permission: nativePerm, asked_now: asked, why: why, $set: { quiet_planned: dayKey() } });
+    }).catch(function () { quietBusy = false; quietTries++; if (first) { S.quiet = null; save(); } });
+  }
+  // the message is not true any more, or not wanted: the planned one is dropped, and one already in the list leaves it.
+  // why: 'finished' (the lesson ended) | 'reminder' (a reminder was turned on: its plan has just replaced it) |
+  // 'declined' ("לא צריך" to the reminder offer) | 'blocked' (the phone's question was answered with a no)
+  function quietEnd(why) {
+    var q = S.quiet;
+    if (!q || q.end || (why === 'finished' && !doneCount())) return;
+    var left = q.at - Date.now();
+    q.end = why; save();
+    if (why !== 'reminder' && !(S.reminder && S.reminder.on)) nativeCall('notifications.cancel').catch(function () { /* ignore */ });
+    if (left > 0) track('quiet_cancelled', { reason: why, hours_left: Math.round(left / 36e4) / 10 });
+  }
+  // a tap on it: straight back into the lesson, at the place it was left (true = the lesson is on screen)
+  function quietOpen() {
+    var q = S.quiet, l = quietLesson();
+    if (q && !q.tap) { q.tap = dayKey(); save(); }
+    if (!l) return false; // finished since, or nothing is saved of it: the usual landing
+    if (view === 'lesson' && session && session.lesson === l) return true; // it is on screen already
+    if (['lesson', 'done', 'sim'].indexOf(view) >= 0 || tourActive() || (sheetOpen && sheetHasText())) return false;
+    if (sheetOpen) closeSheet();
+    openAsked = true; // nothing over the lesson in this open
+    startFrom = 'quiet_reminder'; startLesson(l.id); startFrom = null;
+    return view === 'lesson';
+  }
+  // the second ask for the hour. Called by finish(), before the screen changes (like tmSoloStart)
+  function reaskStart(s) {
+    var R = TM.reask;
+    if (!R || !R.enabled || !s || s.mode !== 'lesson' || s.pa || S.reask || currentStreak() < Math.max(2, +R.streak || 2)) return false;
+    if (pushState() !== 'off') return false; // on already, blocked in the phone's settings, or no reminders here
+    s.pa = { stage: 'solo', at: Date.now(), reask: true };
+    if (!tmTimeStart(s, true)) { s.pa = null; return false; } // not the iPhone app, or the reminder was turned off by the person
+    S.reask = { day: dayKey(), streak: currentStreak() }; save();
+    return true;
+  }
   // --- 2. "נתראה מחר", the done screen of the first lesson ---
   function seeYouOn(s) { return !!(TM.seeYou && s && s.mode === 'lesson' && s.firstTime && !s.pa && doneCount() === 1); }
   // when tomorrow's reminder comes: the picked hour (iPhone app), 'eve' for the web's evening message, null with none
@@ -7463,6 +7589,11 @@
   // to the front or a lesson ends, the evenings of the next two weeks are handed to the phone, without today once
   // today's lesson is done. Someone who stays away longer than that stops hearing from us. Works with usage sharing off.
   var nativePerm = 'default'; // 'granted' | 'denied' | 'default' (not asked yet), read from the phone at every open
+  // 0.79 (app 1.0.2): also 'provisional', the quiet permission nobody is asked for (quietPlan). nativeShow: where a message
+  // really shows, as the phone lists it ("lock,banner,list,sound"; "list" alone = left in the notification list only)
+  // nativePermVia: what changed it, for the notif_permission event: 'ask' (the app's question), 'quiet' (the quiet permission
+  // was taken); otherwise 'phone' = outside the app (the two buttons under a quiet message, or the phone's settings)
+  var nativeShow = null, nativePermVia = null;
   // 0.44 (Jonathan, 28.11: "פעמיים ביום, פעם בבוקר, פעם בערב. ורנדומלי, כל פעם שעה אחרת"): two reminders a day, one in
   // each window of config.reminders.slots (08:00-13:00 and, since 0.68, 20:00-22:00), at a minute that changes from day to day. The
   // minute comes from this device's id and the date, so planning again on the next open keeps the same times.
@@ -7805,13 +7936,21 @@
     if (pushBusy || pushState() === 'on' || pushState() === 'unsupported') { fin(); return; }
     pushBusy = true;
     clearTimeout(askTimer);
-    track('push_asked', { from: from });
+    var permBefore = nativePerm; // 0.79: 'provisional' = the quiet permission was in place when the phone asked
+    track('push_asked', { from: from, perm_before: permBefore });
     nativeCall('notifications.request').then(function (r) {
       pushBusy = false;
       nativePerm = (r && r.permission) || 'denied';
-      if (nativePerm !== 'granted') {
-        track('push_denied', { from: from, permission: nativePerm });
-        askResult('denied', from, { permission: nativePerm });
+      if (r && r.show != null) nativeShow = r.show;
+      nativePermVia = 'ask';
+      try { nativePermNoted(); } catch (e) { /* the measurement never stops the reminder */ }
+      nativePermVia = null;
+      // 'provisional' after the question: the phone did not ask and kept the quiet permission. What is planned still
+      // arrives, in the notification list, so the reminder counts as on (QuietTests watches that the phone does ask)
+      if (nativePerm !== 'granted' && nativePerm !== 'provisional') {
+        track('push_denied', { from: from, permission: nativePerm, perm_before: permBefore });
+        askResult('denied', from, { permission: nativePerm, perm_before: permBefore });
+        quietEnd('blocked');
         render();
         toast(ICON.bell + '<b>ההתראות חסומות.</b> מאפשרים אותן בהגדרות האייפון', '', 2600);
         fin();
@@ -7822,10 +7961,12 @@
       save();
       notifNo(null);
       var pk = remAtMin() != null ? S.remAt : null; // 0.76: the hour the person picked, when there is one
-      track('native_reminder_on', { hour: pk ? Math.floor(remAtMin() / 60) : RCFG.hour, from: from, pick: pk ? pk.pick : null, $set: { reminders: true } });
-      askResult('on', from);
+      track('native_reminder_on', { hour: pk ? Math.floor(remAtMin() / 60) : RCFG.hour, from: from, pick: pk ? pk.pick : null, perm_before: permBefore,
+        quiet_only: nativePerm === 'provisional', $set: { reminders: true } });
+      askResult('on', from, { perm_before: permBefore });
       flush();
       nativeReminderPlan();
+      quietEnd('reminder'); // 0.79: the reminder's own plan has just replaced the quiet message
       render();
       var nb = document.querySelector('#sheet [data-act="popup-reminder-on"]');
       if (nb) nb.outerHTML = '<p class="nudge">' + ICON.check + '<span>התראות דלוקות</span></p>';
@@ -7843,7 +7984,11 @@
   // a tap on a reminder brought the person in (asked once per tap: the phone hands it over and forgets it)
   function nativeReminderTapped() {
     nativeCall('launch.info').then(function (r) {
-      if (r && r.notification) { var tp = remTapProps(r.notification.id); tp.app_open = true; tp.kind = r.notification.kind || 'daily'; track('push_clicked', tp); reminderLand(); }
+      if (r && r.notification) {
+        var tp = remTapProps(r.notification.id); tp.app_open = true; tp.kind = r.notification.kind || 'daily'; track('push_clicked', tp);
+        if (tp.kind === 'quiet' && quietOpen()) return; // 0.79: back into the lesson itself
+        reminderLand();
+      }
       else if (r && r.place) phonePlace(r.place);
     }).catch(function () { /* ignore */ });
   }
@@ -7987,9 +8132,11 @@
     nativeCall('notifications.status').then(function (r) {
       var was = nativePerm;
       nativePerm = (r && r.permission) || 'default';
+      nativeShow = r && r.show != null ? r.show : null;
       try { nativePermNoted(); } catch (e) { /* 0.69.1: the measurement never stops the reminder sync */ }
       if (S.reminder && S.reminder.on) {
-        if (nativePerm !== 'granted') { disableReminder('permission'); if (calm()) render(); }
+        // 'provisional' (app 1.0.2, the quiet permission): what is planned still arrives, in the notification list
+        if (nativePerm !== 'granted' && nativePerm !== 'provisional') { disableReminder('permission'); if (calm()) render(); }
         else nativeReminderPlan();
       } else if (was !== nativePerm && calm()) render();
     }).catch(function () { /* ignore */ });
@@ -11525,7 +11672,7 @@
     window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferredInstall = e; });
     if (IS_NATIVE) {
       window.addEventListener('dribitnative', function (e) { if (e.detail && (e.detail.type === 'notification_open' || e.detail.type === 'place_open')) nativeReminderTapped(); });
-      document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { nativeReminderSync(); if (phoneSent['widget.set']) phoneSent['widget.set'] = null; phoneSoon(); } else phoneSync(); }); // coming back asks again: a widget may have been added meanwhile
+      document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { nativeReminderSync(); if (phoneSent['widget.set']) phoneSent['widget.set'] = null; phoneSoon(); } else { phoneSync(); quietPlan('hidden'); } }); // coming back asks again: a widget may have been added meanwhile. 0.79: leaving brings the quiet message's words up to date
     }
     window.addEventListener('appinstalled', function () { track('app_installed', { method: 'appinstalled' }); S.installHidden = true; S.installSeen = true; save(); if (view === 'home') render(); });
     // iOS starts audio only from a touch

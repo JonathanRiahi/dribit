@@ -680,4 +680,39 @@ const V53 = (v) => `match(${v}, '^(0\\\\.(5[3-9]|[6-9][0-9])|[1-9])')`;
         OR (event = 'start_screen_tapped' AND ${P('screen')} = 'lesson') OR (event = 'lesson_started' AND ${P('held')} IN ('tap', 'resume', 'act'))
         OR (event = 'practical_goal_checked' AND ${P('place')} = 'land'))
       AND timestamp >= toDateTime('2026-12-27 00:00:00') AND ${V76(P('app_version'))} AND ${T} AND ${ILP} GROUP BY 1, 2 ORDER BY 1, 2`);
+  // 0.79.0, the iPhone app from the build that knows the quiet permission (config.tomorrow.quiet and .reask; the fifth
+  // fix of the same research). 1. One quiet message, the day after, for someone who started the first lesson and left it
+  // in the middle. Nobody is asked for it, so there is no A/B: the group is the people it was planned for. Before it,
+  // 15 of 115 people who did not finish lesson 1 on their first day opened the app the next day (13%). Set in advance
+  // (the experiments sheet): read after 30 to 42 people whose message went out (planned and not cancelled); keep with
+  // 3 taps or more and 2 lessons or more finished after a tap; stop with no tap at all, after a check that it arrives.
+  // "turned it off" / "kept it loud" = the phone's own two buttons under the message, read from the permission changing
+  // on a later open (notif_permission, before = provisional, via = phone: not through a question of the app).
+  await section('ההודעה השקטה (0.79, אפליקציית האייפון, ישראל): מי שהתחיל את השיעור הראשון ויצא באמצע. went out = תוכננה ולא בוטלה לפני השעה שלה',
+    ['people planned', 'dropped: lesson finished first', 'dropped: reminder turned on', 'dropped: said no / blocked', 'went out', 'tapped it', 'back in the lesson from the tap',
+      'finished a lesson after a tap', 'finished lesson 1 at all', 'opened the app the day after (D1 eligible)', 'D1 eligible', '% D1', 'turned it off on the phone', 'kept it loud on the phone'], `
+    SELECT count(), countIf(why = 'finished'), countIf(why = 'reminder'), countIf(why IN ('declined', 'blocked')), countIf(why = ''), countIf(tap), countIf(res), countIf(fint), countIf(fin),
+      countIf(${R.can1('d0', 'td')} AND has(ds, addDays(d0, 1))), countIf(${R.can1('d0', 'td')}), ${R.pct(`countIf(${R.can1('d0', 'td')} AND has(ds, addDays(d0, 1)))`, `countIf(${R.can1('d0', 'td')})`)},
+      countIf(off), countIf(loud)
+    FROM (
+      SELECT person_id, toDate(toTimeZone(minIf(timestamp, event = 'quiet_planned'), 'Asia/Jerusalem')) AS d0, argMinIf(${CTRY}, timestamp, ${OPEN}) AS c, ${R.TODAY} AS td,
+        groupUniqArrayIf(toDate(${IL}), ${OPEN}) AS ds, argMaxIf(${P('reason')}, timestamp, event = 'quiet_cancelled') AS why,
+        countIf(event = 'push_clicked' AND ${P('kind')} = 'quiet') > 0 AS tap, countIf(event = 'lesson_resumed' AND ${P('from')} = 'quiet_reminder') > 0 AS res,
+        countIf(event = 'lesson_completed' AND ${P('quiet_tap')} = 'true') > 0 AS fint, countIf(event = 'lesson_completed') > 0 AS fin,
+        countIf(event = 'notif_permission' AND ${P('before')} = 'provisional' AND ${P('permission')} = 'denied' AND ${P('via')} = 'phone') > 0 AS off,
+        countIf(event = 'notif_permission' AND ${P('before')} = 'provisional' AND ${P('permission')} = 'granted' AND ${P('via')} = 'phone') > 0 AS loud
+      FROM events WHERE (${OPEN} OR event IN ('quiet_planned', 'quiet_cancelled', 'push_clicked', 'lesson_resumed', 'lesson_completed', 'notif_permission'))
+        AND timestamp >= toDateTime('2026-12-27 00:00:00') AND ${T} GROUP BY person_id HAVING countIf(event = 'quiet_planned') > 0
+    ) WHERE c = 'IL'`);
+  // 2. The hour for tomorrow asked once more, of someone whose reminder is off, at the end of the first lesson they
+  // finish with a streak of two days or more (the same hour screen, with the streak on top). perm before = what the
+  // phone's permission was when it asked: provisional = the quiet permission was in place.
+  await section('השאלה על השעה, פעם נוספת כשהרצף חי (0.79, אפליקציית האייפון, ישראל): shown = ראו את המסך, chosen = בחרו שעה, skipped = "בלי תזכורת"',
+    ['event', 'detail', 'events', 'people'], `
+    SELECT event, multiIf(event = 'time_pick_chosen', ${P('option')}, event = 'time_pick_shown', concat('streak ', ${P('streak')}),
+        event = 'reminder_ask_result', concat(${P('result')}, ', perm before ', ${P('perm_before')}), event = 'native_reminder_on', concat('perm before ', ${P('perm_before')}), '') AS detail,
+      count(), uniq(person_id) FROM events
+    WHERE ((event IN ('time_pick_shown', 'time_pick_chosen', 'time_pick_skipped') AND ${P('reask')} = 'true')
+        OR (event IN ('reminder_ask_result', 'native_reminder_on', 'push_denied') AND ${P('from')} = 'time_reask'))
+      AND timestamp >= toDateTime('2026-12-27 00:00:00') AND ${T} AND ${ILP} GROUP BY 1, 2 ORDER BY 1, 2`);
 })().catch((e) => { console.error(e.message); process.exit(1); });

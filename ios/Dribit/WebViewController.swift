@@ -26,6 +26,11 @@ final class WebViewController: UIViewController {
     }
 
     #if DEBUG
+    /// What became of a test's script (AppConfig.debugScript): "none", "waits", "sent", "ran", or "failed: ..." with the page's words.
+    private var scriptNote = "none"
+    /// A report a test's script wrote for the tests that drive the simulator (debug.sign). It is kept here, not in the
+    /// page, so a reload of the page does not wipe it.
+    fileprivate var testSign: String?
     private static let quietAnalytics = """
     (function () {
       var realFetch = window.fetch;
@@ -128,6 +133,7 @@ final class WebViewController: UIViewController {
         view.addSubview(sign)
         let script = """
         (function () {
+          if (window.__testSign) return String(window.__testSign); // a test's own script reports here (QuietTests)
           var tab = document.querySelector('nav [aria-current=page]');
           var name = document.querySelector('.player-top') ? 'lesson' : tab ? tab.getAttribute('data-to') : 'loading';
           return name + (document.querySelector('#sheet') ? ' sheet' : '');
@@ -135,7 +141,8 @@ final class WebViewController: UIViewController {
         """
         Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self, weak sign] timer in
             guard let self = self, let sign = sign else { timer.invalidate(); return }
-            sign.accessibilityValue = Opening.signs
+            sign.accessibilityValue = "\(Opening.signs), script \(self.scriptNote) (\(AppConfig.debugScriptNote))"
+            if let said = self.testSign { sign.accessibilityLabel = said; return }
             self.webView.evaluateJavaScript(script) { value, _ in sign.accessibilityLabel = (value as? String) ?? "loading" }
         }
     }
@@ -213,8 +220,17 @@ final class WebViewController: UIViewController {
             })
         }
         #if DEBUG
-        if let script = AppConfig.debugArgument("-dribitJS") {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 4) { self.webView.evaluateJavaScript(script, completionHandler: nil) }
+        if let script = AppConfig.debugScript {
+            scriptNote = "waits"
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
+                self.scriptNote = "sent"
+                self.webView.evaluateJavaScript(script) { _, error in
+                    guard let error = error as NSError? else { self.scriptNote = "ran"; return }
+                    // a script that ends on a promise is answered with "result of an unsupported type" (WKError 5): it ran all the same
+                    let said = (error.userInfo["WKJavaScriptExceptionMessage"] as? String) ?? error.localizedDescription
+                    self.scriptNote = error.code == 5 ? "ran" : "failed: \(said)"
+                }
+            }
         }
         #endif
     }
@@ -442,9 +458,11 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
             owner?.setChrome(UIColor(red: part("r"), green: part("g"), blue: part("b"), alpha: 1))
             replyHandler(true, nil)
         case "notifications.status":
-            Reminders.shared.status { replyHandler(["permission": $0], nil) }
+            Reminders.shared.status { replyHandler($0, nil) }
         case "notifications.request":
-            Reminders.shared.request { replyHandler(["permission": $0], nil) }
+            Reminders.shared.request { replyHandler($0, nil) }
+        case "notifications.quiet": // 1.0.2: the quiet permission, with no question on screen (Reminders.quiet)
+            Reminders.shared.quiet { replyHandler($0, nil) }
         case "notifications.schedule":
             let items = (args["items"] as? [[String: Any]]) ?? []
             Reminders.shared.schedule(items) { replyHandler(["scheduled": $0], nil) }
@@ -482,6 +500,9 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         #if DEBUG
         case "debug.log": // test builds: the build workflow reads these lines from the simulator
             NSLog("DRIBIT-TEST %@", text("text"))
+            replyHandler(true, nil)
+        case "debug.sign": // test builds: a test's script writes its report on the screen sign (WebViewController.testSign)
+            owner?.testSign = text("text")
             replyHandler(true, nil)
         case "debug.provisional": // test builds: quiet permission with no question, so the workflow can check real planning
             UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .provisional]) { granted, _ in
