@@ -54,5 +54,10 @@ async function hogql(query) {
   await section('By version, browser', [['version', 'toString(properties.app_version)'], first], 'd0 DESC, d1', `${users} AND ${SURF} != 'ios_app'`);
   await section('Before and since the review bank (0.64)', [place, ['bank', `if(toInt(splitByChar('.', toString(properties.app_version))[2]) >= 64, 'since 0.64', 'before')`], first], 'd0, d2, d1', users);
   await section('Source of the open', [place, ['source', 'toString(properties.source)']], 'd0, count() DESC', users);
+  // where the waits pile up: a pile right after 1000 ms is the service worker's one-second wait for the network (sw.js)
+  const step = ['ms from', `toInt(floor(least(${MS}, 4000) / 100) * 100)`];
+  await section('Spread, iPhone app, returns', [step], 'd0', `${users} AND ${SURF} = 'ios_app' AND ${FIRST} = 'return'`);
+  await section('Spread, iPhone app, first opens', [step], 'd0', `${users} AND ${SURF} = 'ios_app' AND ${FIRST} = 'first open'`);
+  if (team.people) await section('Spread, iPhone app, team', [step], 'd0', `NOT (${users}) AND ${SURF} = 'ios_app'`);
   if (team.people) await section('Team devices', [place, first], 'd0, d1', `NOT (${users})`);
 })().catch((e) => { console.error(String(e.message || e)); process.exit(1); });
