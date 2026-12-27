@@ -1,3 +1,4 @@
+import SwiftUI
 import UIKit
 
 final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
@@ -8,9 +9,20 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         let window = UIWindow(windowScene: windowScene)
         window.backgroundColor = AppConfig.brand
         let screen = WebViewController()
+        screen.broughtBack = Opening.look(at: session)
         // the app was closed and an invitation link opened it
         screen.invitation = AppConfig.invitation(link(connectionOptions.userActivities, connectionOptions.urlContexts))
+        // the app was closed and the widget or the icon's menu opened it: kept until the page asks
+        connectionOptions.urlContexts.forEach { PhonePlaces.shared.open($0.url) }
+        PhonePlaces.shared.open(connectionOptions.shortcutItem)
         #if DEBUG
+        if let look = AppConfig.debugArgument("-dribitWidgets") {
+            window.rootViewController = UIHostingController(rootView: WidgetPreview(dark: look == "dark"))
+            window.makeKeyAndVisible()
+            self.window = window
+            return
+        }
+        if let given = AppConfig.debugArgument("-dribitPlace") { PhonePlaces.shared.open(URL(string: given)) }
         if let given = AppConfig.debugArgument("-dribitLink") { screen.invitation = AppConfig.invitation(URL(string: given)) }
         #endif
         window.rootViewController = screen
@@ -23,9 +35,18 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         open(link([userActivity], []))
     }
 
-    /// The same, from the strip Safari shows at the top of the invitation page (apple-itunes-app, app-argument).
+    /// The same, from the strip Safari shows at the top of the invitation page (apple-itunes-app, app-argument), or a tap
+    /// on the widget.
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+        if URLContexts.contains(where: { PhonePlaces.shared.open($0.url) }) { return }
         open(link([], URLContexts))
+    }
+
+    /// A line of the icon's menu, while the app is already running.
+    func windowScene(_ windowScene: UIWindowScene, performActionFor shortcutItem: UIApplicationShortcutItem,
+                     completionHandler: @escaping (Bool) -> Void) {
+        PhonePlaces.shared.open(shortcutItem)
+        completionHandler(true)
     }
 
     private func link(_ activities: Set<NSUserActivity>, _ contexts: Set<UIOpenURLContext>) -> URL? {
@@ -35,6 +56,15 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     private func open(_ url: URL?) {
         guard let page = AppConfig.invitation(url) else { return }
         (window?.rootViewController as? WebViewController)?.openInvitation(page)
+    }
+
+    /// Asked for each time the app goes to the background (see Opening).
+    func stateRestorationActivity(for scene: UIScene) -> NSUserActivity? {
+        let activity = NSUserActivity(activityType: "com.dribit.app.open")
+        activity.isEligibleForSearch = false
+        activity.isEligibleForHandoff = false
+        activity.addUserInfoEntries(from: ["open": true])
+        return activity
     }
 
     func sceneDidBecomeActive(_ scene: UIScene) {

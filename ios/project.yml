@@ -1,7 +1,7 @@
 # The iPhone app: a native shell around the live web app (the same site the Android app opens).
 # XcodeGen turns this file into Dribit.xcodeproj (the workflow runs `xcodegen generate`), so no Xcode project is kept in git.
 #
-# Everything that changes if the app is renamed or moved sits in the five settings right below.
+# Everything that changes if the app is renamed or moved sits in the settings right below.
 name: Dribit
 options:
   bundleIdPrefix: com.dribit
@@ -16,7 +16,9 @@ settings:
     APP_HOST: jonathanriahi.github.io             # the only site the app may show (everything else opens outside)
     APP_START_URL: "https://jonathanriahi.github.io/dribit/?source=ios"
     APP_PATH_PREFIX: /dribit/                     # pages under this path stay in the app
-    MARKETING_VERSION: "1.0.2"                    # the version people see in the App Store (1.0.1: Apple Ads attribution, 1.0.2: invitation links open the app)
+    MARKETING_VERSION: "1.0.2"                    # the version people see in the App Store (1.0.1: Apple Ads attribution, 1.0.2: invitation links open the app, streak widget, icon menu)
+    APP_INFOPLIST: Dribit/Info.plist              # the build workflow puts a copy here for its local test build
+    APP_KEYCHAIN_GROUP: com.dribit.app.shared     # where the app leaves the streak for the widget; the release workflow adds the team id in front
     CURRENT_PROJECT_VERSION: "1"                  # the build number; the release workflow replaces it with the run number
     SWIFT_VERSION: "5.0"
     DEVELOPMENT_TEAM: ""                          # the release workflow passes the team id from a repository secret
@@ -26,6 +28,8 @@ targets:
     platform: iOS
     sources:
       - path: Dribit
+        excludes: [Info.plist] # named through APP_INFOPLIST, so XcodeGen would take it for a file to copy
+      - path: Shared
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)
@@ -34,7 +38,7 @@ targets:
         # iOS app target "1,2" (iPhone and iPad), and that wins over a value set for the whole project. An app that is
         # also an iPad app must support every orientation and needs iPad screenshots in the App Store.
         TARGETED_DEVICE_FAMILY: "1"
-        INFOPLIST_FILE: Dribit/Info.plist
+        INFOPLIST_FILE: $(APP_INFOPLIST)
         # 1.0.2: links of dribit.app that the app opens by itself (which ones: landing/domain/worker.js, appLinks)
         CODE_SIGN_ENTITLEMENTS: Dribit/Dribit.entitlements
         GENERATE_INFOPLIST_FILE: NO
@@ -47,3 +51,59 @@ targets:
       # 1.0.1: Apple's ad attribution (Attribution.swift), weak so nothing breaks where it is missing
       - sdk: AdServices.framework
         weak: true
+      - target: DribitWidget
+  # 1.0.2: the streak widget (home screen and lock screen). A program of its own inside the app.
+  DribitWidget:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: DribitWidget
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).widget
+        PRODUCT_NAME: DribitWidget
+        TARGETED_DEVICE_FAMILY: "1"
+        INFOPLIST_FILE: DribitWidget/Info.plist
+        CODE_SIGN_ENTITLEMENTS: DribitWidget/DribitWidget.entitlements
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_STYLE: Automatic
+        SKIP_INSTALL: YES
+        SWIFT_EMIT_LOC_STRINGS: NO
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"
+    dependencies:
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+  # The build workflow's hand on the simulator: long press on the icon, and putting the widget on the home screen.
+  DribitUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).uitests
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_STYLE: Automatic
+    dependencies:
+      - target: Dribit
+schemes:
+  Dribit:
+    build:
+      targets:
+        Dribit: all
+        DribitWidget: all
+    run:
+      config: Debug
+    archive:
+      config: Release
+  DribitUITests:
+    build:
+      targets:
+        Dribit: all
+        DribitUITests: [test]
+    test:
+      config: Debug
+      targets:
+        - DribitUITests
