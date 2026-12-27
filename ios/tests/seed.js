@@ -24,7 +24,11 @@
   if (mode === 'reminder') await N.call('debug.log', { text: 'seed provisional = ' + JSON.stringify(await N.call('debug.provisional')) });
   var json = JSON.stringify(state);
   localStorage.setItem('dribit.progress.v1', json);
-  window.addEventListener('pagehide', function () { localStorage.setItem('dribit.progress.v1', json); }); // the page leaving must not put its own back
+  // The page leaving must not put its own back. Since 0.76 a new phone opens inside the first lesson, and a lesson is
+  // saved again every time the page is put away (pagehide, and then visibilitychange, which comes after it), so until
+  // the reload nothing else may be written under this key.
+  var put = Storage.prototype.setItem;
+  Storage.prototype.setItem = function (k) { if (k === 'dribit.progress.v1') return; return put.apply(this, arguments); };
   await N.call('debug.log', { text: 'seed ' + mode + ' = saved' });
   location.reload();
 })();
