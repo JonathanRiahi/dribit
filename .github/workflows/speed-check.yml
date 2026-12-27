@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       days:
-        description: 'How many days back. Empty: 14'
+        description: 'How many days back. Empty: 30'
         type: string
         required: false
         default: ''
