@@ -2,7 +2,7 @@
 window.DRIBIT_CONFIG = {
   appName: 'דריבית',
   appNameEn: 'Dribit',
-  version: '0.76.0',
+  version: '0.77.0',
   // 0.66 (יהונתן 19.12: לא אוהב את "הידע מצטבר כמו ריבית דריבית", רוצה סלוגן בסגנון דואולינגו, רק לכסף). מופיע בתמונת ההזמנה לחבר.
   tagline: 'הדרך הכיפית להבין בכסף',
 
@@ -577,7 +577,7 @@ window.DRIBIT_CONFIG = {
   // lessons: רק השיעורים האלה בפורמט החדש (23.12: יהונתן ביקש למזג קודם את מה שעבר עליו: יחידה 1). null = כל השיעורים.
   // 0.76 ("תור למחר", תיקון 2; יהונתן, 27.12: "לבנות עכשיו"): day0: true. גם שיעור 1 ביום הראשון בפורמט הזה, כי 115 מתוך 213
   // חדשים לא סיימו אותו בפורמט הארוך (כ-490 מילים).
-  lessonFlow2: { enabled: true, key: 'flow1', share: 1, day0: true, lessons: ['0.2', '2.1', '0.5', '0.3', '0.1', '0.4', '2.2', '3.1', '3.2', '6.4', '6.3', '6.2'] },
+  lessonFlow2: { enabled: true, key: 'flow1', share: 1, day0: true, lessons: null },
 
   returnBackTest: { enabled: true, key: 'back1', share: 0.5 },
   focusDone: { enabled: true },
