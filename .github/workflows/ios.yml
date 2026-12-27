@@ -20,6 +20,10 @@ on:
         description: 'Upload also when the home screen check (icon menu, widget) did not pass'
         type: boolean
         default: false
+      quiet_only:
+        description: 'Only the quiet permission check (QuietTests), to try it in a quarter of an hour. Nothing is uploaded from such a run'
+        type: boolean
+        default: false
 
 concurrency:
   group: ios-${{ github.ref }}
@@ -101,6 +105,7 @@ jobs:
           xcrun simctl status_bar "$DEVICE" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
 
       - name: The live site inside the app
+        if: ${{ !inputs.quiet_only }}
         run: |
           set -x
           APP=ios/build/Build/Products/Debug-iphonesimulator/Dribit.app
@@ -136,6 +141,7 @@ jobs:
           grep -a -q "DRIBIT-TEST ads.attribution = {" logs/run1.log || { echo "::error::The Apple Ads attribution call did not answer"; exit 1; }
 
       - name: This branch's web app inside the app
+        if: ${{ !inputs.quiet_only }}
         run: |
           set -x
           # the site's files, served from this machine; "serve" waits until it really answers
@@ -250,6 +256,7 @@ jobs:
       # nothing is uploaded to Apple after a miss (unless the run was started with "skip_home_check").
       - name: The icon's menu and the widget on the home screen
         id: home
+        if: ${{ !inputs.quiet_only }}
         continue-on-error: true
         timeout-minutes: 28
         run: |
@@ -280,7 +287,7 @@ jobs:
       - name: The quiet permission, and the real question after it
         id: quiet
         continue-on-error: true
-        timeout-minutes: 15
+        timeout-minutes: 20
         run: |
           python3 ios/tests/serve.py 8765 >> logs/server.log 2>&1 & SERVER=$!
           for try in $(seq 1 40); do curl -sf -o /dev/null http://localhost:8765/config.js && break; sleep 1; done
@@ -328,7 +335,7 @@ jobs:
 
   release:
     name: Sign and upload to App Store Connect
-    if: github.event_name == 'workflow_dispatch' && inputs.upload && (needs.simulator.outputs.home_check == 'success' || inputs.skip_home_check) && needs.simulator.outputs.quiet_check == 'success'
+    if: github.event_name == 'workflow_dispatch' && inputs.upload && !inputs.quiet_only && (needs.simulator.outputs.home_check == 'success' || inputs.skip_home_check) && needs.simulator.outputs.quiet_check == 'success'
     needs: simulator
     runs-on: macos-26
     timeout-minutes: 45

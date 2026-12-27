@@ -62,6 +62,25 @@ enum AppConfig {
         guard let i = args.firstIndex(of: name), i + 1 < args.count else { return nil }
         return args[i + 1]
     }
+
+    /// A script for the page to run once it is up (WebViewController.pageReady). `simctl launch` hands it over as it is
+    /// (`-dribitJS`). The tests that drive the simulator pack it in base64, on the launch line (`-dribitJS64`) and in the
+    /// environment (DRIBIT_JS64): handed over as it is from there, a script of several lines never reached the page
+    /// (27.12.2026, the first run of QuietTests).
+    static var debugScript: String? {
+        if let plain = debugArgument("-dribitJS") { return plain }
+        guard let packed = debugArgument("-dribitJS64") ?? ProcessInfo.processInfo.environment["DRIBIT_JS64"],
+              let data = Data(base64Encoded: packed) else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    /// For the sign the tests read: what of a test's script reached the app (-1 = nothing came that way).
+    static var debugScriptNote: String {
+        let plain = debugArgument("-dribitJS")?.count ?? -1
+        let line = debugArgument("-dribitJS64")?.count ?? -1
+        let env = ProcessInfo.processInfo.environment["DRIBIT_JS64"]?.count ?? -1
+        return "launch words \(ProcessInfo.processInfo.arguments.count), plain \(plain), packed on the line \(line), packed in the environment \(env), script \(debugScript?.count ?? -1)"
+    }
     #endif
 }
 

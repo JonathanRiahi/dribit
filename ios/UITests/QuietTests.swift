@@ -8,8 +8,8 @@ import XCTest
 ///  2. the phone's real question still comes afterwards, when the person picks an hour for the daily reminder, and
 ///     "Allow" there gives the full permission. If it did not, the quiet permission would cost the real reminders,
 ///     so nothing is uploaded to Apple after a miss here.
-/// The page's own code is not part of this: a script given on the launch line talks to the phone side directly and
-/// writes what it heard on the screen sign (ScreenSign, `window.__testSign`).
+/// The page's own code is not part of this: a script handed to the app at launch talks to the phone side directly and
+/// writes what it heard on the screen sign (ScreenSign; `debug.sign` keeps it in the app, so a reload cannot wipe it).
 final class QuietTests: XCTestCase {
     private let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
     private let out = ProcessInfo.processInfo.environment["PLACES_OUT"] ?? "/tmp/places"
@@ -17,10 +17,14 @@ final class QuietTests: XCTestCase {
 
     private static let say = """
     var N = window.DribitNative, said = [];
-    function say(s) { said.push(s); window.__testSign = 'quiet ' + said.join(' | '); }
+    function say(s) {
+      said.push(s); window.__testSign = 'quiet ' + said.join(' | ');
+      try { N.call('debug.sign', { text: window.__testSign }); } catch (e) { /* the page's own sign is left */ }
+    }
     """
 
-    /// Takes the quiet permission and plans one quiet message 20 seconds ahead.
+    /// Takes the quiet permission and plans one quiet message 20 seconds ahead, in the words the page sends
+    /// (config.js, tomorrow.quiet), so that picture r3 shows the message as a person gets it.
     private static let planScript = """
     (async function () {
       \(say)
@@ -28,7 +32,7 @@ final class QuietTests: XCTestCase {
         var a = await N.call('notifications.status'); say('start=' + a.permission);
         var q = await N.call('notifications.quiet'); say('quiet=' + q.permission + ' show=' + q.show);
         var s = await N.call('notifications.schedule', { items: [{ id: 'quiet-test', kind: 'quiet', at: Date.now() + 20000,
-          title: '📍 נשארו לך 2 דקות', body: 'ממשיכים מהשאלה שבה עצרת, ובסוף מגלים כמה יוצא לך בשנה.' }] });
+          title: '📍 עוד 2 דקות וסיימת', body: 'השיעור שמור בדיוק איפה שעצרת. בסוף מגלים כמה הולך לך בשנה על שק"ם וקפה.' }] });
         var p = await N.call('notifications.pending'), it = (p.items || [])[0] || {};
         say('planned=' + s.scheduled + ':' + (it.quiet ? 'quiet' : 'loud') + ':' + it.kind);
       } catch (e) { say('ERROR ' + (e && e.message || e)); }
@@ -52,6 +56,15 @@ final class QuietTests: XCTestCase {
         try? FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true)
     }
 
+    /// Opens the app with a script for its page. The script goes packed in base64, on the launch line and in the
+    /// environment (AppConfig.debugScript): handed over as it is, it never reached the page from here.
+    private func start(_ script: String) {
+        let packed = Data(script.utf8).base64EncodedString()
+        app.launchArguments = ["-dribitJS64", packed]
+        app.launchEnvironment["DRIBIT_JS64"] = packed
+        app.launch()
+    }
+
     private func shoot(_ file: String) {
         try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(out)/\(file).png"))
         try? board.debugDescription.write(toFile: "\(out)/\(file).txt", atomically: true, encoding: .utf8)
@@ -70,10 +83,11 @@ final class QuietTests: XCTestCase {
     }
 
     func test1QuietMessageWithNoQuestion() throws {
-        app.launchArguments = ["-dribitJS", Self.planScript]
-        app.launch()
-        let got = heard(["planned="], 150)
+        start(Self.planScript)
+        let got = heard(["planned="], 90)
         print("QUIET plan: \(got)")
+        print("QUIET app at the plan: \(ScreenSign.note(app))")
+        if !got.contains("planned=") { shoot("r0-plan-not-heard") }
         XCTAssertTrue(got.contains("start=default"), "the phone had already been asked before this test: \(got)")
         XCTAssertTrue(got.contains("quiet=provisional"), "the quiet permission was not given: \(got)")
         XCTAssertTrue(got.contains("planned=1:quiet:quiet"), "the quiet message was not planned as a quiet one: \(got)")
@@ -89,17 +103,26 @@ final class QuietTests: XCTestCase {
                    withVelocity: .default, thenHoldForDuration: 0.3)
         sleep(3)
         shoot("r3-quiet-message-in-the-list")
-        let list = board.debugDescription
-        print("QUIET list: message \(list.contains("נשארו לך 2 דקות") ? "is in the list" : "not found in the list"), keep button \(list.contains("Keep") ? "shown" : "not shown")")
+        var list = board.debugDescription
+        print("QUIET list: message \(list.contains("עוד 2 דקות וסיימת") ? "is in the list" : "not found in the list"), keep button \(list.contains("Keep") ? "shown" : "not shown")")
+        // older messages sit one pull further up, under "Notification Center": a quiet one may be only there
+        board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+            .press(forDuration: 0.1, thenDragTo: board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)),
+                   withVelocity: .default, thenHoldForDuration: 0.3)
+        sleep(2)
+        shoot("r3b-one-pull-further-up")
+        list = board.debugDescription
+        print("QUIET list, one pull further up: message \(list.contains("עוד 2 דקות וסיימת") ? "is in the list" : "not found in the list"), keep button \(list.contains("Keep") ? "shown" : "not shown")")
         XCUIDevice.shared.press(.home)
         sleep(1)
     }
 
     func test2RealQuestionStillComes() throws {
-        app.launchArguments = ["-dribitJS", Self.askScript]
-        app.launch()
-        let before = heard(["asking"], 150)
+        start(Self.askScript)
+        let before = heard(["asking"], 90)
         print("QUIET before the question: \(before)")
+        print("QUIET app at the question: \(ScreenSign.note(app))")
+        if !before.contains("asking") { shoot("r0-question-not-asked") }
         XCTAssertTrue(before.contains("start=provisional"), "the quiet permission was not in place before the question: \(before)")
         let alert = board.alerts.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 30), "with the quiet permission in place the phone did not ask its own question")
