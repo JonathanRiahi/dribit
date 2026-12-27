@@ -2648,7 +2648,7 @@ details.sec-fold[open] summary svg { transform: rotate(90deg); }
 /* ---------- 0.74: the offers as something you earn (config.partner.vip) ----------
    Always dark green and gold, in light and dark mode and in every color: the tokens are set again on the box, so the offer
    cards inside (.otable, .offer) take them without rules of their own. */
-.vip-box, .sheet.vip-sheet {
+:root:not(.vip-plain) .vip-box, :root:not(.vip-plain) .sheet.vip-sheet {
   --surface: #17332C; --surface-2: #1F3E36; --ink: #F8F4E6; --ink-2: #C9D6CF; --ink-3: #A3B7AE; --line: rgba(255, 255, 255, .16);
   --brand: #F2C75C; --brand-deep: #B7820F; --brand-soft: #2A3A24; --on-brand: #2A1E00; --brand-img: none;
   --gold: #F2B630; --gold-deep: #B7820F; --gold-soft: rgba(242, 182, 48, .18); --gold-ink: #FFD873;
@@ -2687,6 +2687,49 @@ details.sec-fold[open] summary svg { transform: rotate(90deg); }
 @media (max-width: 345px) { .vip-card .vc-sum { font-size: 30px; } .vip-card:not(.locked) .vc-sum { font-size: 25px; } }
 @media (max-height: 620px) { .vip-pop:not(.open) .lead { display: none; } .vip-pop { gap: 10px; } .vip-pop .vc-logos { margin-top: 8px; } .vip-pop h3 { font-size: 21px; } }
 
+/* 0.78 (config.partner.vip.plain, Jonathan 27.12): the same boxes in the app's own colors, light and dark and in every skin.
+   The dark tokens above are not set, so the page's own reach the offers; only the fixed golds are answered here. */
+.vip-plain .vip-box { border-color: var(--line); }
+.vip-plain .card.acct-card.vip-box h2, .vip-plain .vip-box .vb-title, .vip-plain .vip-pop h3, .vip-plain .vip-offers h3, .vip-plain .vip-bar .vb-num { color: var(--ink); }
+.vip-plain .vip-bar .bar { background: var(--line); }
+.vip-plain .vip-card { background: var(--brand-deep); border-color: transparent; box-shadow: 0 8px 20px rgba(0, 0, 0, .16); color: #fff; }
+.vip-plain .vc-top, .vip-plain .vc-top svg { color: #fff; }
+.vip-plain .vc-sub { color: rgba(255, 255, 255, .92); }
+
+/* ---------- 0.78: the road to an account (config.partner linkFirst / stand / followup; Jonathan 27.12) ----------
+   1. An open offer starts with its link: the disclosure, a full button, and under it one line on what happens after the
+      tap. The panel keeps the well of the old gate, so the three read as one thing. */
+.offer .offer-note.after { line-height: 1.45; text-wrap: balance; margin-top: 0; }
+details.offer { scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 70px); }
+.sheet details.offer { scroll-margin-top: 10px; }
+.offer .ot-note { margin: 0; color: var(--ink-2); }
+/* 2. the question above the offers. The tokens come from the page or from the gold box, like the offer cards. */
+.stand { align-self: stretch; display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px; border: 2px solid var(--line); border-radius: var(--r-md); background: var(--surface); color: var(--ink); text-align: start; }
+.stand > b { font-family: var(--font-display); font-weight: 600; font-size: 18px; line-height: 1.3; color: var(--ink); }
+.stand > .stand-q2 { font-size: 16.5px; margin-top: 2px; }
+.stand-opts { display: flex; flex-direction: column; gap: 8px; }
+.stand-opts .chip-btn { min-height: 48px; text-align: start; font-weight: 600; }
+.stand-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.stand-chips .chip-btn { min-height: 44px; }
+.stand-chips .chip-btn[aria-pressed="true"] { border-color: var(--brand); background: var(--brand-soft); color: var(--brand); box-shadow: 0 3px 0 var(--brand); }
+.stand-ans { display: flex; align-items: flex-start; gap: 8px; font-size: 16px; font-weight: 700; line-height: 1.4; color: var(--ink); }
+.stand-ans svg { flex: none; width: 20px; height: 20px; margin-top: 2px; color: var(--ok-ink); }
+.stand .stand-p { font-size: 15px; line-height: 1.5; color: var(--ink); }
+.stand .link { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 15px; }
+.stand .link svg { flex: none; width: 18px; height: 18px; }
+.stand .link.quiet { color: var(--ink-2); font-weight: 600; font-size: 14px; }
+.stand > .link { margin-block: -5px; } /* links in a row keep their 44px without the gap of the column on top */
+.ot-row > .offer-body > .offer-act.first:first-child { margin-top: 8px; }
+.vip-offers > .stand, .teaser-sheet > .stand { margin: 0; }
+/* 3. "how did it go?" over home, a day after a tap on a partner's link */
+.follow { display: flex; flex-direction: column; gap: 14px; }
+.follow h3 { margin: 0; text-wrap: balance; }
+.follow h3:focus { outline: none; }
+.follow .lead { margin: 0; }
+.follow .btn.wa { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.follow .btn.wa svg { flex: none; width: 22px; height: 22px; margin: 0; }
+.follow .btn.text { margin-top: -6px; }
+
 /* ---------- 0.76: the turn for tomorrow (config.tomorrow; Jonathan 27.12, the three screens of the 26-27.12 research) ---------- */
 /* 1. the hour for tomorrow, right after the goal: one purpose, three rows, one tap */
 /* #app is a column that is at least as tall as the screen: these screens fill it, so the last button sits at the bottom */
@@ -2695,7 +2738,7 @@ details.sec-fold[open] summary svg { transform: rotate(90deg); }
 .tm-top { text-align: center; margin-top: 18px; }
 .tm-goal { display: inline-flex; align-items: center; gap: 8px; background: var(--brand-soft); color: var(--brand); border-radius: 999px; padding: 7px 14px; font-weight: 700; font-size: 15px; }
 .tm-goal svg { width: 18px; height: 18px; flex: none; }
-.tm-goal.tm-fire { background: var(--flame-soft); color: var(--flame-deep); } /* 0.77: the hour asked once more, with the streak alive */
+.tm-goal.tm-fire { background: var(--flame-soft); color: var(--flame-deep); } /* 0.79: the hour asked once more, with the streak alive */
 .tm-goal.tm-fire { color: color-mix(in srgb, var(--flame) 70%, var(--ink)); }
 .tm-goal.tm-fire svg { color: var(--flame); }
 .tm-top h1 { font-size: 30px; line-height: 1.25; margin-top: 18px; }

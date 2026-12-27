@@ -1,0 +1,26 @@
+# Partner deep check: a closer read of the road to the trading-account offers (since the lock, who reaches the points,
+# the deposit question, who saw the offers). Counts only, team excluded. One-off for the 27.12 research.
+# Section 12 reads the 0.78 events (the question above the offers, link first, "how did it go?").
+# Runs by hand only (Actions > Partner deep check > Run workflow). Same POSTHOG_API_KEY / POSTHOG_PROJECT_ID secrets as the other reports.
+name: Partner deep check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node tools/partner-deep.js
+        env:
+          POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
+          POSTHOG_PROJECT_ID: ${{ secrets.POSTHOG_PROJECT_ID }}
+          TEAM_IDS: ${{ secrets.TEAM_IDS }}
