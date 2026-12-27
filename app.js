@@ -5558,7 +5558,7 @@
     openAsked = true; // no second popup over home in this open
     try { localStorage.setItem(DONE_ASK_KEY, dayKey()); } catch (e) { /* ignore */ } // and no second ask on leaving a done screen today
     track('time_pick_shown', { goal_set: !!g, options: opts.map(function (o) { return o.id; }).join(','), hour_now: new Date().getHours(), reminders_on: on,
-      lesson_id: s.lesson ? s.lesson.id : null, reask: !!s.pa.reask, streak: s.pa.reask ? currentStreak() : null });
+      lesson_id: s.lesson ? s.lesson.id : null, reask: !!s.pa.reask }); // 0.77: reask = the second ask (every event carries the streak)
     // the same funnel as every other reminder ask: push_popup_shown, then reminder_ask_result
     if (!on) track('push_popup_shown', { state: 'off', placement: s.pa.reask ? 'streak' : 'time_pick', n: askCount('notif'), lessons_done: doneCount(), goal_set: !!g, goal: g ? g.id : null });
     if (!quiet) { viewIn = true; render(); window.scrollTo(0, 0); }
