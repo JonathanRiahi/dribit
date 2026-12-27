@@ -32,11 +32,17 @@
 	<string>$(APP_START_URL)</string>
 	<key>DribitHost</key>
 	<string>$(APP_HOST)</string>
+	<key>DribitKeychainGroup</key>
+	<string>$(APP_KEYCHAIN_GROUP)</string>
 	<key>DribitPathPrefix</key>
 	<string>$(APP_PATH_PREFIX)</string>
 	<key>WKAppBoundDomains</key>
 	<array>
 		<string>$(APP_HOST)</string>
+	</array>
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>com.dribit.app.open</string>
 	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>

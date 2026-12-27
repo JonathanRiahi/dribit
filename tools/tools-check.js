@@ -143,6 +143,26 @@ const USED = "event IN ('tool_used', 'tool_completed', 'calculator_used')";
       LEFT JOIN (SELECT person_id, groupUniqArray(toDate(${IL})) AS ds FROM events WHERE ${OPEN} AND ${FROM19} AND ${T} GROUP BY person_id) a ON p.person_id = a.person_id
     ) GROUP BY t0 ORDER BY t0 DESC`);
 
+  // 9. the discharge calculator "כמה יישאר לך בשחרור?" (left_at_discharge) on day 0, iPhone app only, and coming back the next day.
+  //    Split by whether they finished a lesson on day 0, so the calculator is not just a stand-in for "finished lesson 1".
+  const IOS = "(toString(properties.source) = 'ios' OR toString(properties.surface) = 'ios_app')";
+  const LAD = `(event IN ('tool_opened', 'tool_used', 'tool_completed') AND ${P('tool_id')} = 'left_at_discharge')`;
+  await section('9. המחשבון "כמה יישאר לך בשחרור?" ביום הראשון: חדשים מישראל באפליקציה לאייפון מאז 19.11, האם חזרו למחרת (רמז, לא הוכחה)',
+    ['finished a lesson on day 0', 'opened the calculator on day 0', 'people', 'D1 eligible', 'came back on day 1', 'D1 %', 'week-1 eligible', 'back on days 1-7', 'week-1 %'], `
+    SELECT if(g = 0, 'all', if(fin, 'yes', 'no')) AS f, if(calc, 'yes', 'no'), count(), countIf(e1), countIf(e1 AND b1), round(100 * countIf(e1 AND b1) / greatest(countIf(e1), 1)),
+      countIf(e7), countIf(e7 AND b7), round(100 * countIf(e7 AND b7) / greatest(countIf(e7), 1))
+    FROM (
+      SELECT person_id, d0, has(cd, d0) AS calc, fl = d0 AS fin, d0 + 1 < today() AS e1, has(od, d0 + 1) AS b1, d0 + 8 <= today() AS e7,
+        arrayExists(x -> x > d0 AND x <= d0 + 7, od) AS b7
+      FROM (
+        SELECT person_id, toDate(toTimeZone(minIf(timestamp, ${OPEN}), 'Asia/Jerusalem')) AS d0, argMinIf(${CTRY}, timestamp, ${OPEN}) AS c,
+          argMinIf(${IOS}, timestamp, ${OPEN}) AS ios0, minIf(toDate(${IL}), event = 'lesson_completed') AS fl,
+          groupUniqArrayIf(toDate(${IL}), ${LAD}) AS cd, groupUniqArrayIf(toDate(${IL}), ${OPEN}) AS od
+        FROM events WHERE (${OPEN} OR event = 'lesson_completed' OR ${LAD}) AND ${SINCE} AND ${T} GROUP BY person_id HAVING countIf(${OPEN}) > 0
+      ) WHERE c = 'IL' AND ios0 AND d0 >= toDate('2026-11-19')
+    ) ARRAY JOIN [0, 1] AS g
+    GROUP BY f, 2 ORDER BY f, 2 DESC`);
+
   // 8. what people chose inside the tools (ranges only)
   await section('8. מה בחרו בתוך הכלים (טווחים בלבד, בלי סכומים)',
     ['tool', 'choice', 'value', 'times', 'people'], `

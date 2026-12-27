@@ -16,12 +16,21 @@ final class WebViewController: UIViewController {
     private let network = NWPathMonitor()
     private var online = true
     private var patience: DispatchWorkItem?
+    /// The page of an invitation link that opened the app (AppConfig.invitation), until the site answered with it.
+    var invitation: URL?
+    /// The phone closed the app by itself while it was in the background (SceneDelegate); false = the person closed it.
+    var broughtBack = false
 
     override var preferredStatusBarStyle: UIStatusBarStyle {
         chromeColor.isLight ? .darkContent : .lightContent
     }
 
     #if DEBUG
+    /// What became of a test's script (AppConfig.debugScript): "none", "waits", "sent", "ran", or "failed: ..." with the page's words.
+    private var scriptNote = "none"
+    /// A report a test's script wrote for the tests that drive the simulator (debug.sign). It is kept here, not in the
+    /// page, so a reload of the page does not wipe it.
+    fileprivate var testSign: String?
     private static let quietAnalytics = """
     (function () {
       var realFetch = window.fetch;
@@ -51,7 +60,7 @@ final class WebViewController: UIViewController {
         configuration.mediaTypesRequiringUserActionForPlayback = []
         configuration.applicationNameForUserAgent = "Mobile/15E148 DribitApp/\(AppConfig.version)"
         let content = configuration.userContentController
-        content.addUserScript(WKUserScript(source: Bridge.script(), injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        content.addUserScript(WKUserScript(source: Bridge.script(broughtBack: broughtBack), injectionTime: .atDocumentStart, forMainFrameOnly: true))
         content.addScriptMessageHandler(Bridge(owner: self), contentWorld: .page, name: "dribit")
         #if DEBUG
         // test builds never report usage: the build machine is not a person, and must not show up in the numbers
@@ -91,6 +100,7 @@ final class WebViewController: UIViewController {
         ])
 
         Reminders.shared.onOpen = { [weak self] in self?.emit("notification_open") }
+        PhonePlaces.shared.onOpen = { [weak self] in self?.placeOpened() }
 
         network.pathUpdateHandler = { [weak self] path in
             let nowOnline = path.status == .satisfied
@@ -103,7 +113,56 @@ final class WebViewController: UIViewController {
         }
         network.start(queue: DispatchQueue(label: "dribit.network"))
 
+        note("opened \(broughtBack ? "kept" : "closed")")
+        #if DEBUG
+        addScreenSign()
+        #endif
         load()
+    }
+
+    #if DEBUG
+    /// Test builds only: the tests that drive the simulator do not see the words of the page, so the name of the page's
+    /// screen is written, for them alone, on an invisible sign: "home", "profile sheet" (a sheet is open), "lesson".
+    private func addScreenSign() {
+        let sign = UILabel(frame: CGRect(x: 0, y: 0, width: 8, height: 8))
+        sign.textColor = .clear
+        sign.isUserInteractionEnabled = false
+        sign.isAccessibilityElement = true
+        sign.accessibilityIdentifier = "screen-sign"
+        sign.accessibilityLabel = "loading"
+        view.addSubview(sign)
+        let script = """
+        (function () {
+          if (window.__testSign) return String(window.__testSign); // a test's own script reports here (QuietTests)
+          var tab = document.querySelector('nav [aria-current=page]');
+          var name = document.querySelector('.player-top') ? 'lesson' : tab ? tab.getAttribute('data-to') : 'loading';
+          return name + (document.querySelector('#sheet') ? ' sheet' : '');
+        })()
+        """
+        Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self, weak sign] timer in
+            guard let self = self, let sign = sign else { timer.invalidate(); return }
+            sign.accessibilityValue = "\(Opening.signs), script \(self.scriptNote) (\(AppConfig.debugScriptNote))"
+            if let said = self.testSign { sign.accessibilityLabel = said; return }
+            self.webView.evaluateJavaScript(script) { value, _ in sign.accessibilityLabel = (value as? String) ?? "loading" }
+        }
+    }
+    #endif
+
+    /// The person tapped an invitation link while the app was open: its page takes over. What they were doing is kept
+    /// by the web app itself when its page goes away.
+    func openInvitation(_ page: URL) {
+        invitation = page
+        guard isViewLoaded else { return } // viewDidLoad loads it
+        if presentedViewController != nil { dismiss(animated: false) }
+        load()
+    }
+
+    /// The widget or the icon's menu was tapped. A page that is on screen is told now; one that is still loading asks by
+    /// itself what opened the app (launch.info).
+    private func placeOpened() {
+        guard isViewLoaded else { return }
+        if presentedViewController != nil { dismiss(animated: false) }
+        emit("place_open")
     }
 
     deinit {
@@ -113,9 +172,10 @@ final class WebViewController: UIViewController {
     // MARK: Loading
 
     private func load() {
-        var request = URLRequest(url: AppConfig.startURL)
+        let address = invitation ?? AppConfig.startURL
+        var request = URLRequest(url: address)
         request.timeoutInterval = 20
-        note("load \(AppConfig.startURL.absoluteString)")
+        note("load \(address.absoluteString)")
         webView.load(request)
         // the real wait starts when the site is asked (see "asked the site" below); this one is for a load that never starts
         waitForPage(25)
@@ -160,8 +220,17 @@ final class WebViewController: UIViewController {
             })
         }
         #if DEBUG
-        if let script = AppConfig.debugArgument("-dribitJS") {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 4) { self.webView.evaluateJavaScript(script, completionHandler: nil) }
+        if let script = AppConfig.debugScript {
+            scriptNote = "waits"
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
+                self.scriptNote = "sent"
+                self.webView.evaluateJavaScript(script) { _, error in
+                    guard let error = error as NSError? else { self.scriptNote = "ran"; return }
+                    // a script that ends on a promise is answered with "result of an unsupported type" (WKError 5): it ran all the same
+                    let said = (error.userInfo["WKJavaScriptExceptionMessage"] as? String) ?? error.localizedDescription
+                    self.scriptNote = error.code == 5 ? "ran" : "failed: \(said)"
+                }
+            }
         }
         #endif
     }
@@ -286,6 +355,8 @@ extension WebViewController: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         note("the site answered")
+        // this visit is on its way: a later load (after a lost connection) starts from the ordinary first page
+        if let page = invitation, webView.url?.query == page.query { invitation = nil }
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
@@ -355,14 +426,16 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         self.owner = owner
     }
 
-    /// bridge.js with the app's version filled in.
-    static func script() -> String {
+    /// bridge.js with the app's version filled in, and how this opening of the app came about.
+    static func script(broughtBack: Bool) -> String {
         guard let url = Bundle.main.url(forResource: "bridge", withExtension: "js"),
               let source = try? String(contentsOf: url, encoding: .utf8) else { return "" }
         return source
             .replacingOccurrences(of: "%VERSION%", with: AppConfig.version)
             .replacingOccurrences(of: "%BUILD%", with: AppConfig.build)
             .replacingOccurrences(of: "%OS%", with: UIDevice.current.systemVersion)
+            .replacingOccurrences(of: "%OPENING%", with: UUID().uuidString)
+            .replacingOccurrences(of: "%HOW%", with: broughtBack ? "kept" : "closed")
     }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage,
@@ -385,9 +458,11 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
             owner?.setChrome(UIColor(red: part("r"), green: part("g"), blue: part("b"), alpha: 1))
             replyHandler(true, nil)
         case "notifications.status":
-            Reminders.shared.status { replyHandler(["permission": $0], nil) }
+            Reminders.shared.status { replyHandler($0, nil) }
         case "notifications.request":
-            Reminders.shared.request { replyHandler(["permission": $0], nil) }
+            Reminders.shared.request { replyHandler($0, nil) }
+        case "notifications.quiet": // 1.0.2: the quiet permission, with no question on screen (Reminders.quiet)
+            Reminders.shared.quiet { replyHandler($0, nil) }
         case "notifications.schedule":
             let items = (args["items"] as? [[String: Any]]) ?? []
             Reminders.shared.schedule(items) { replyHandler(["scheduled": $0], nil) }
@@ -398,7 +473,13 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
             Reminders.shared.pending { replyHandler(["items": $0], nil) }
         case "launch.info":
             let opened: Any = Reminders.shared.takeOpened() ?? NSNull()
-            replyHandler(["notification": opened], nil)
+            let place: Any = PhonePlaces.shared.takeOpened() ?? NSNull()
+            replyHandler(["notification": opened, "place": place], nil)
+        case "widget.set": // 1.0.2: what the streak widget shows for the next two weeks
+            PhonePlaces.shared.setWidget(text("data")) { replyHandler($0, nil) }
+        case "shortcuts.set": // 1.0.2: the menu of a long press on the app's icon
+            PhonePlaces.shared.setShortcuts((args["items"] as? [[String: Any]]) ?? [])
+            replyHandler(true, nil)
         case "ads.attribution": // 1.0.1: did the install come from an Apple Ads ad (see Attribution.swift)
             Attribution.fetch { replyHandler($0, nil) }
         case "haptic":
@@ -419,6 +500,9 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         #if DEBUG
         case "debug.log": // test builds: the build workflow reads these lines from the simulator
             NSLog("DRIBIT-TEST %@", text("text"))
+            replyHandler(true, nil)
+        case "debug.sign": // test builds: a test's script writes its report on the screen sign (WebViewController.testSign)
+            owner?.testSign = text("text")
             replyHandler(true, nil)
         case "debug.provisional": // test builds: quiet permission with no question, so the workflow can check real planning
             UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .provisional]) { granted, _ in
