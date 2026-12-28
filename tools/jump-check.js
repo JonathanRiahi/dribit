@@ -71,3 +71,4 @@ const DAY = '2026-12-28';
     section('others', async () => print('today, new, Israel, not the iPhone app: opened the app itself, or only saw the dribit.app page', ['opened the app', 'people', 'Android', 'iPhone', 'computer or other'], await hogql(`SELECT n > 0, count(), countIf(an), countIf(NOT an AND ip), countIf(NOT an AND NOT ip) FROM (SELECT person_id, min(${IL}) AS t0, argMin(${P('$geoip_country_code')}, timestamp) AS c, max(${IOS_APP}) AS ia, countIf(${R.OPEN}) AS n, max(${P('$os')} = 'Android' OR ${P('platform')} = 'android') AS an, max(${P('$os')} = 'iOS' OR ${P('platform')} = 'ios') AS ip FROM events WHERE timestamp >= toDateTime('2026-10-01 00:00:00') AND ${T} GROUP BY person_id) WHERE c = 'IL' AND NOT ia AND toDate(t0) = toDate('${DAY}') GROUP BY 1`)))
   ]);
 })().catch((e) => { console.error(e); process.exit(1); });
+// count 11:24
