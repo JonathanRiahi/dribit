@@ -284,10 +284,8 @@
       // at: ms of the tap, n: times the question showed, next: ms from which it may show (null = no more), ans, where,
       // re: "not yet" was already asked again }. Stays on this device: never in transfer codes.
       ptap: null,
-      // 0.81 the plan for the discharge grant (config.calculator.grantAsk): { a: the answer, day, d / m / y: the discharge as
-      // the person set it (null = worked out from the enlistment in S.tools.left), asked: how many of the "did it arrive?"
-      // moments already showed, got: the day they said the money is in }. Stays on this device: never in transfer codes, and
-      // the date is never sent.
+      // 0.81 the plan for the discharge grant (config.calculator.grantAsk): { a: the answer, day }. Stays on this device, never in
+      // transfer codes.
       grant: null
     };
   }
@@ -438,9 +436,8 @@
       at: pt.at, n: Math.floor(num0(pt.n)), next: num0(pt.next) > 1.7e12 ? pt.next : null, ans: okWord(pt.ans) ? pt.ans : null,
       where: okWord(pt.where) ? pt.where : null, re: pt.re === true } : null;
     // 0.81 the plan for the grant
-    var gr = s.grant, grIn = function (v, a, b) { return typeof v === 'number' && v >= a && v <= b ? Math.round(v) : null; };
-    s.grant = isRec(gr) && (gr.a == null || okWord(gr.a)) ? { a: gr.a || null, day: isDayKey(gr.day) ? gr.day : null, d: grIn(gr.d, 1, 31), m: grIn(gr.m, 1, 12), y: grIn(gr.y, 2000, 2100),
-      asked: Math.floor(num0(gr.asked)), got: isDayKey(gr.got) ? gr.got : null } : null;
+    var gr = s.grant;
+    s.grant = isRec(gr) && (gr.a == null || okWord(gr.a)) ? { a: gr.a || null, day: isDayKey(gr.day) ? gr.day : null } : null;
   }
   // 0.50 the personal step: id = which step (config.practicalAction.id), day = the day it was shown, amount = the ₪ a day
   // the person tapped (null = skipped), goal = the goal they picked (null = none), goalDay = the day the goal was set (it
@@ -1179,8 +1176,7 @@
   function picHtml(s) {
     var p = s && s.pic;
     if (typeof p !== 'string' || !/^[a-z0-9-]{1,40}$/.test(p)) return '';
-    var src = (window.DRIBIT_PICS && window.DRIBIT_PICS[p]) || 'assets/pics/' + p + '.svg';
-    return '<div class="pic" aria-hidden="true"><img src="' + esc(src) + '" alt="" draggable="false"></div>';
+    return '<div class="pic" aria-hidden="true"><img src="' + esc(picSrc(p)) + '" alt="" draggable="false"></div>';
   }
 
   function migrateContent() {
@@ -1960,12 +1956,9 @@
     // 0.78 'follow': someone who tapped a partner's link two days or more ago is asked how it went, in place of the lesson
     // card of this open. Yesterday's goal and the day-after landing still come first.
     var fu = ok && !push && !goal && !landDue() && followDue();
-    // 0.81 'grant': around the day the discharge grant should be in the bank, "did it arrive?" takes the lesson card's place
-    var gd = ok && !push && !goal && !landDue() && grantDue();
-    var land = !ok ? 'none' : push ? 'push' : landDue() ? 'full' : goal ? 'goal' : gd ? 'grant' : fu ? 'follow' : ok && paWeeksDue() ? 'weeks' : arm === 'focus' ? 'lesson' : 'base'; // weeks (0.74.1): its own button opens the lesson
+    var land = !ok ? 'none' : push ? 'push' : landDue() ? 'full' : goal ? 'goal' : fu ? 'follow' : ok && paWeeksDue() ? 'weeks' : arm === 'focus' ? 'lesson' : 'base'; // weeks (0.74.1): its own button opens the lesson
     track('return_open', { land: land, eligible: ok, gap_days: r.gap, lessons_done_before: doneCount(), has_lesson_in_progress: !!S.inProgress, goal_due: goal, status_set: !!S.status });
     if (land === 'full') return landOpen('return');
-    if (land === 'grant') return grantLand('open');
     if (land === 'follow') {
       openAsked = true; // nothing else over home in this open
       setTimeout(function () { if (view === 'home' && !sheetOpen && !tour) followSheet(); }, 500);
@@ -7696,7 +7689,6 @@
       var r = evening ? e : own(m) ? m : own(e) ? e : gen(m) ? m : gen(e) ? e : null;
       if (r) plan[key] = { t: r.title, b: r.body, k: r.kind, g: remCopy() };
     });
-    grantItems().forEach(function (r) { plan[dayKey(new Date(r.at))] = { t: r.title, b: r.body, k: r.kind, g: remCopy() }; }); // 0.81: months ahead too; the sender still sends every evening
     metaPut('plan', JSON.stringify(plan));
     remRemember(Object.keys(plan).map(function (key) { var x = plan[key]; return { id: 'daily-' + key, kind: x.k, title: x.t, body: x.b, at: parseDay(key).getTime() + (+RCFG.hour || 18) * 36e5 }; }));
   }
@@ -8043,7 +8035,7 @@
   function nativeReminderPlan() {
     if (!IS_NATIVE) { webReminderPlan(); return; } // 0.56: the web's lines are planned at the same moments
     if (!S.reminder || !S.reminder.on) return;
-    var list = reminderPersonal(nativeReminderItems()).concat(grantItems()); // 0.81: the phone keeps a reminder months ahead too
+    var list = reminderPersonal(nativeReminderItems());
     remRemember(list);
     nativeCall('notifications.schedule', { items: list }).catch(function () { /* ignore */ });
   }
@@ -8103,7 +8095,6 @@
       if (r && r.notification) {
         var tp = remTapProps(r.notification.id); tp.app_open = true; tp.kind = r.notification.kind || 'daily'; track('push_clicked', tp);
         if (tp.kind === 'quiet' && quietOpen()) return; // 0.79: back into the lesson itself
-        if (tp.kind === 'grant' && grantLand('reminder')) return; // 0.81
         reminderLand();
       }
       else if (r && r.place) phonePlace(r.place);
@@ -8580,7 +8571,7 @@
     // 0.74.1: while yesterday's question waits open on home, nothing but a popup of a finished lesson comes over it
     var asked = function () { return openAsked || !!(PRC && paGoalDue() && paLater !== dayKey()); };
     var vk = function () { var k = vipKind(); return k && (k !== 'back' || !asked()) ? k : null; };
-    if ((asked() && !vk()) || view !== 'home' || sheetOpen || tour || tourDue('home') || !doneCount() || !pastStatus() || !(vk() || thanksDue() || socAskDue() || grantDue() || followDue() || toolsIntroDue() || skinsIntroDue() || installAskState() || notifAskState() || fbInviteDue())) return;
+    if ((asked() && !vk()) || view !== 'home' || sheetOpen || tour || tourDue('home') || !doneCount() || !pastStatus() || !(vk() || thanksDue() || socAskDue() || followDue() || toolsIntroDue() || skinsIntroDue() || installAskState() || notifAskState() || fbInviteDue())) return;
     askTimer = setTimeout(function tick() {
       var quiet = Date.now() - lastTouchAt;
       if (quiet < 700) { askTimer = setTimeout(tick, 700 - quiet); return; }
@@ -8589,7 +8580,6 @@
       if (asked()) vipSheet(v);
       else if (thanksDue()) thanksSheet(thanksDue());
       else if (socAskDue()) { openAsked = true; socInviteSheet(S.social.group, null, 'link'); } // 0.31: the group they were invited to comes first
-      else if (grantDue()) { openAsked = true; grantSheet('open'); } // 0.81: around the day the grant should be in the bank
       else if (followDue()) followSheet(); // 0.78: "how did it go?" two days after a tap on a partner's link
       else if (isStandalone() && notifAskState()) notifAskSheet(); // 0.21: in the home-screen app notifications come first
       else if (v) vipSheet(v);
@@ -9323,6 +9313,11 @@
   }
   function monthsBand(m) { return m < 12 ? '<12' : m < 24 ? '12-23' : '24-32'; }
   function money(v) { return 'כ-' + ltr(fmt(v) + ' ₪'); }
+  // 0.80: the result looks like a unit banner: the sum in the middle, and under it what is locked and what is free
+  function picSrc(p) { return (window.DRIBIT_PICS && window.DRIBIT_PICS[p]) || 'assets/pics/' + p + '.svg'; }
+  function calcTile(pic, label, sum, note) {
+    return '<div class="cr-tile"><span><img src="' + picSrc(pic) + '" alt="">' + label + '</span><b>' + money(sum) + '</b><small>' + note + '</small></div>';
+  }
   function calcWidget(ctx, moreOpen) {
     var c = calcState(), M = calcMonths(), est = calcEstimate(c);
     var tiers = (CALC.tiers || []).map(function (t) {
@@ -9339,14 +9334,15 @@
         '<b>' + val + '</b><button data-act="' + act + '" data-d="1" aria-label="עוד"' + (val >= max ? ' disabled' : '') + '>+</button></div>';
     };
     var result = est
-      ? '<div class="calc-result">' +
-          '<div class="calc-row"><span>פיקדון אישי</span><b>' + money(est.pikadon) + '</b><small>נעול לשש מטרות בחמש השנים הראשונות, מהיום ה-14 אחרי השחרור</small></div>' +
-          '<div class="calc-row"><span>מענק שחרור</span><b>' + money(est.grant) + '</b><small>נכנס לחשבון הבנק עד 60 יום מהשחרור, לכל מטרה</small></div>' +
-          '<div class="calc-row total"><span>ביחד</span><b>' + money(est.total) + '</b></div></div>'
+      ? '<div class="calc-result"><div class="cr-top"><span class="cr-ic"><img src="' + picSrc('money-bag') + '" alt=""></span><span>מגיעים לך בשחרור</span>' +
+          '<b class="cr-sum" data-v="' + est.total + '">' + money(est.total) + '</b></div><div class="cr-tiles">' +
+          calcTile('locked', 'פיקדון אישי', est.pikadon, 'רק ל-6 מטרות ב-5 השנים הראשונות, מהיום ה-14') +
+          calcTile('unlocked', 'מענק שחרור', est.grant, 'נכנס לבנק עד 60 יום מהשחרור, לכל מטרה') + '</div></div>'
       : '<div class="calc-result empty"><p>בוחרים סוג שירות, והסכומים יופיעו כאן.</p></div>';
-    // 0.81: the question about the grant comes first. Once it is answered its own button leads on, so the line to the deposit lesson steps aside
+    // 0.81: the question about the grant comes first. Once it is answered its own button leads on, so the line to the deposit lesson steps aside.
+    // Before that, both are on the screen, and only the first one has a filled button
     var ask = ctx === 'sheet' && est ? grantAskHtml(est) : '';
-    var door = ctx === 'sheet' && est && !(ask && grantAnswer()) ? calcDoorHtml(est) : '';
+    var door = ctx === 'sheet' && est && !(ask && grantAnswer()) ? calcDoorHtml(!!ask) : '';
     return '<div class="calc" data-ctx="' + esc(ctx) + '">' +
       '<div class="calc-field"><span class="eyebrow">סוג השירות</span><div class="seg">' + tiers + '</div></div>' +
       '<div class="calc-field"><span class="eyebrow">חודשי שירות</span>' + stepper('calc-months', c.months, M.min, M.max) + '<div class="chips">' + presets + '</div></div>' +
@@ -9394,7 +9390,7 @@
   // ----- 0.80: from the calculator to the lesson on the deposit (config.calculator.lessonDoor) -----
   // On 28.12 a video on the discharge grant brought hundreds of people straight to this calculator. They got a number and
   // left: of 165 who used it before finishing a lesson, 10 started one in the next 10 minutes. So right under the result
-  // there is one line with the person's own sum and one button to the lesson that goes on from it. Only until that
+  // there is one line with three examples and one button to the lesson that goes on from it. Only until that
   // lesson is done, and only in the calculator's own sheet (not in the lesson's calculator card, and not when a tool sent
   // here for a number and waits for it).
   // Events: calc_lesson_shown (on the screen, once per opening), calc_lesson_tapped, lesson_started_from_tool (discharge).
@@ -9407,18 +9403,19 @@
   function calcDoorProps(l) {
     return { lesson_id: l.id, from: calcFrom, resumed: !!(S.inProgress && S.inProgress.lessonId === l.id), lessons_done: doneCount(), first_ever: !doneCount(), service_type: calcState().type };
   }
-  function calcDoorHtml(est) {
+  function calcDoorHtml(quiet) {
     var l = calcDoorLesson();
     if (!l) return '';
     var D = CALC.lessonDoor, on = S.inProgress && S.inProgress.lessonId === l.id;
-    var fill = function (t) { return esc(t || '').replace('{total}', money(est.total)).replace('{pikadon}', money(est.pikadon)); };
-    return '<div class="calc-door"><p class="cd-sum">' + fill(D.title) + '</p><p>' + fill(D.text) + '</p>' +
-      '<button class="btn" data-act="tool-next-lesson" data-id="' + esc(l.id) + '" data-tool="discharge">' + ICON.play + esc(on ? D.resume : D.button) + '</button>' +
+    var picks = (D.picks || []).map(function (x) { return '<li><img src="' + esc(picSrc(x.pic)) + '" alt="">' + esc(x.label) + '</li>'; }).join('');
+    return '<div class="calc-door"><p class="cd-title">' + esc(D.title) + '</p><p class="cd-sub">' + esc(D.text) + '</p>' +
+      (picks ? '<ul class="cd-picks">' + picks + '</ul>' : '') +
+      '<button class="btn' + (quiet ? ' ghost' : '') + '" data-act="tool-next-lesson" data-id="' + esc(l.id) + '" data-tool="discharge">' + ICON.play + esc(on ? D.resume : D.button) + '</button>' +
       '<p class="fine center">' + esc((D.note || '').replace('{min}', lessonMinutes(l))) + '</p></div>';
   }
   // counted once it was really on the screen: it sits under the choices, and a small phone has to scroll to it
   function calcDoorWatch() {
-    var el = document.querySelector('#sheet .calc-door:not(.grant-ask) .btn'), l = calcDoorLesson();
+    var el = document.querySelector('#sheet .calc-door .btn'), l = calcDoorLesson();
     if (calcDoorEye) { calcDoorEye.disconnect(); calcDoorEye = null; }
     if (!el || !l || calcDoorSent || !('IntersectionObserver' in window)) return;
     calcDoorEye = new IntersectionObserver(function (list) {
@@ -9431,100 +9428,61 @@
   }
   // ----- 0.81: "what will you do with the grant?" (config.calculator.grantAsk) -----
   // Jonathan, 28.12: soldiers come for the calculator, get a number and leave, and nobody opens an account. The grant is
-  // the money that fits (the deposit is locked to six uses for five years), so right under the result there is one
-  // question about it. Each answer leads to one lesson. "להשקיע" leads to a short side lesson (2.4), and only after it to
-  // the offers. The answer also opens "when is the discharge?": around the day the money should be in the bank, a reminder
-  // comes back to the plan. The reminder is one more item in the plan the phone already keeps (iPhone), or one more line
-  // in the plan the service worker reads (web), so it needs the reminders to be on, and no server learns the date.
-  // Events: grant_ask_shown, grant_answered, grant_lesson_tapped, grant_lesson_started, grant_date_set (a range only),
-  // grant_money_shown, grant_money_answered; push_clicked with kind 'grant'. Never a sum and never the date.
+  // the only money here that can be invested (the pikadon is locked to six goals for five years), so the question is about
+  // it: investing part of it is the big box, with one round example and the button that opens lesson 2.4. Saving, enjoying
+  // it and "not sure yet" sit under it, each with its own lesson. After 2.4 the same box leads to the offers.
+  // The example is the same for everyone on purpose: a share of the person's own grant would read as advice.
+  // Kept on the device only (S.grant).
+  // Events: grant_ask_shown, grant_answered, grant_lesson_tapped, grant_lesson_started. Never a sum.
   var GA = CALC.grantAsk || { enabled: false }, grantAskSent = false, grantEye = null;
   function grantOn() { return !!(calcEnabled() && GA.enabled && (GA.options || []).length && !IN_FRAME && S.status !== 'civ'); }
   function grantAnswer() { return S.grant && optById(GA.options, S.grant.a); }
   function grantLesson(o) { return (o && o.lessons || []).map(function (id) { return BY_ID[id]; }).filter(function (l) { return shown(l) && !isDone(l.id); })[0] || null; }
-  // the discharge: as the person set it here, else from the enlistment date in "כמה יישאר לך בשחרור?"
-  function grantFields() {
-    var g = S.grant || {};
-    if (g.m || g.y || g.d) return { d: g.d, m: g.m, y: g.y, own: true };
-    var st = leftState();
-    if (!leftSoldier() && S.status !== 'post' || !st.em || !st.ey) return { d: null, m: null, y: null };
-    var n = st.ey * 12 + st.em - 1 + st.service, y = Math.floor(n / 12), m = n % 12 + 1;
-    return { d: st.ed ? Math.min(st.ed, new Date(y, m, 0).getDate()) : null, m: m, y: y };
+  function grantOffers(o) { var side = o && o.offers ? BY_ID[(o.lessons || [])[0]] : null; return side && teaserInfo(side) && !vipLocked() ? side : null; }
+  // one green panel for every state: the picture, what it is, and one filled button
+  function grantPanel(pic, title, sub, body) {
+    return '<div class="grant-big"><div class="grant-head"><img src="' + esc(picSrc(pic)) + '" alt=""><div><b>' + esc(title) + '</b><span>' + esc(sub) + '</span></div></div>' + body + '</div>';
   }
-  // { out: the discharge day (with no day picked, the last of the month), by: the last day the grant should arrive, days: days since the discharge }
-  function grantDates() {
-    var f = grantFields();
-    if (!f.m || !f.y) return null;
-    var last = new Date(f.y, f.m, 0).getDate(), out = new Date(f.y, f.m - 1, Math.min(f.d || last, last));
-    return { out: out, by: addDays(out, GA.withinDays || 60), days: daysBetween(dayKey(out), dayKey()) };
-  }
-  function grantDay(d) { return d.getDate() + ' ב' + LEFT_MONTHS[d.getMonth()] + ' ' + d.getFullYear(); }
-  function grantPhone() { return ltr(esc(GA.phone || '')); }
-  // how many of the moments (config remindDays, days after the discharge) are already behind
-  function grantStage() { var x = grantDates(); return x ? (GA.remindDays || []).filter(function (n) { return x.days >= n; }).length : 0; }
-  function grantDue() {
-    var x = grantOn() && S.grant && S.grant.a && !S.grant.got ? grantDates() : null;
-    return !!x && x.days <= (GA.untilDays || 120) && grantStage() > (S.grant.asked || 0);
-  }
-  // one button that goes on from an answer: its lesson, and for "להשקיע" the offers once the lesson is done
-  function grantNext(o, from) {
-    var l = grantLesson(o), side = BY_ID[(o.lessons || [])[0]];
-    if (l) {
-      var on = S.inProgress && S.inProgress.lessonId === l.id;
-      return '<button class="btn" data-act="grant-lesson" data-id="' + esc(l.id) + '">' + ICON.play + (on ? 'להמשיך את השיעור' : 'לשיעור: ' + esc(l.title.split(':')[0])) + '</button>' +
-        '<p class="fine center">שיעור של ' + lessonMinutes(l) + ' דקות</p>';
-    }
-    return o.offers && teaserInfo(side) && !vipLocked() ? '<button class="btn" data-act="teaser" data-id="' + esc(side.id) + '" data-from="' + from + '">' + esc(GA.offersButton) + '</button>' +
-      '<p class="fine center">' + esc(CFG.partner.doneEyebrow) + '</p>' : '';
+  function grantBtn(act, id, label, note) {
+    return '<button class="btn" data-act="' + act + '"' + (id ? ' data-id="' + esc(id) + '" data-from="calculator"' : '') + '>' + esc(label) + '</button><p class="fine center">' + esc(note) + '</p>';
   }
   function grantAskHtml(est) {
     if (!grantOn() || calcBack || !(est.grant > 0)) return '';
-    var o = grantAnswer(), head = '<p class="cd-sum">' + esc(GA.title).replace('{grant}', money(est.grant)) + '</p>';
-    if (!o) return '<div class="calc-door grant-ask">' + head + '<p>' + esc(GA.text) + '</p><div class="grant-opts">' + GA.options.map(function (x) {
-      return '<button class="chip-btn" data-act="grant-answer" data-v="' + esc(x.id) + '">' + esc(x.label) + '</button>';
-    }).join('') + '</div></div>';
-    return '<div class="calc-door grant-ask done">' + head +
-      '<div class="grant-ans">' + ICON.check + '<b>' + esc(o.label) + '</b><button class="link" data-act="grant-answer" data-v="undo">לשנות</button></div>' +
-      '<p>' + esc(grantLesson(o) || !o.after ? o.text : o.after) + '</p>' + grantNext(o, 'calculator') + grantWhen() + '</div>';
+    var o = grantAnswer(), big = GA.options.filter(function (x) { return x.big; })[0], l = grantLesson(o), side = !l && grantOffers(o);
+    var link = function (act, v, t) { return '<button class="link" data-act="' + act + '" data-v="' + v + '">' + esc(t) + '</button>'; };
+    var wrap = function (title, body) {
+      return '<div class="grant-ask"><div class="grant-top"><p>' + esc(GA.sum).replace('{grant}', money(est.grant)) + '</p><h4>' + esc(title) + '</h4></div>' + body + '</div>';
+    };
+    if (!o) return wrap(GA.title, (big ? grantBig(big) : '') + '<div class="grant-tiles">' + GA.options.map(function (x) {
+      return x.big || !x.pic ? '' : '<button class="opt" data-act="grant-answer" data-v="' + esc(x.id) + '"><img src="' + esc(picSrc(x.pic)) + '" alt=""><b>' + esc(x.label) + '</b><span>' + esc(x.sub) + '</span></button>';
+    }).join('') + '</div>' + GA.options.map(function (x) { return x.big || x.pic ? '' : link('grant-answer', esc(x.id), x.label); }).join(''));
+    var undo = link('grant-answer', 'undo', GA.change), on = l && S.inProgress && S.inProgress.lessonId === l.id, D = o.done;
+    if (side && D) return wrap(D.title, grantPanel(D.pic, D.label, D.sub, '<p>' + esc(o.after) + '</p>' + grantBtn('teaser', side.id, GA.offersButton, CFG.partner.doneEyebrow)) + undo);
+    return wrap(GA.title, grantPanel(o.pic || GA.pic, o.label, l || !o.after ? o.text : o.after,
+      l ? grantBtn('grant-lesson', l.id, on ? 'להמשיך את השיעור' : 'לשיעור: ' + l.title.split(':')[0], 'שיעור של ' + lessonMinutes(l) + ' דקות') : '') +
+      (big && big !== o ? link('grant-start', big.id, GA.alsoInvest) : '') + undo);
   }
-  function grantWhen() {
-    var f = grantFields(), x = grantDates(), now = new Date().getFullYear(), years = [], i, st = pushState(), more = '';
-    for (i = -1; i <= 4; i++) years.push(now + i);
-    if (f.y && years.indexOf(f.y) < 0) years.push(f.y);
-    var sel = function (k, v, first, opts) { return leftSelect(k, v, first, opts).replace('data-act="tool-sel" data-id="left"', 'data-act="grant-sel"'); };
-    if (x && x.days > (GA.withinDays || 60)) more = '<p>' + esc(GA.late).replace('{phone}', grantPhone()) + '</p>';
-    else if (x) {
-      more = '<p>' + esc(GA.by).replace('{date}', '<b>' + grantDay(x.by) + '</b>') + '</p>' +
-        (st === 'on' ? '<p class="grant-bell">' + ICON.bell + '<span>' + esc(GA.remindOn) + '</span></p>'
-          : st === 'off' ? '<button class="btn ghost" data-act="grant-remind">' + ICON.bell + esc(GA.remind) + '</button><p class="fine center">' + esc(IS_NATIVE ? GA.remindNote : GA.remindNoteWeb) +
-            (S.share || IS_NATIVE ? '' : ' ' + esc(GA.remindShare)) + '</p>'
-          : st === 'denied' ? '<p class="fine">' + esc(GA.remindBlocked) + '</p>' : '');
-    }
-    return '<div class="grant-when"><b>' + esc(GA.when) + '</b><div class="left-date">' +
-      sel('d', f.d, 'יום', Array.apply(null, Array(31)).map(function (z, i) { return [i + 1, String(i + 1)]; })) +
-      sel('m', f.m, 'חודש', LEFT_MONTHS.map(function (n, i) { return [i + 1, n]; })) +
-      sel('y', f.y, 'שנה', years.map(function (y) { return [y, String(y)]; })) + '</div>' + more + '</div>';
+  // investing: the example in two boxes like on the partners' cards, and a button that starts right away
+  function grantBig(o) {
+    var l = grantLesson(o), E = o.example;
+    return grantPanel(o.pic, o.label, o.sub, (E ? '<div class="offer-tiles"><div class="offer-tile"><span>' + esc(E.put) + '</span><b>' + esc(E.sum) + '</b></div><div class="offer-tile get"><span>' + esc(E.later) + '</span><b>' + esc(E.got) + '</b></div></div>' +
+      '<p class="fine">' + esc(E.note) + '</p>' : '') +
+      grantBtn('grant-start', '', l || !grantOffers(o) ? o.button : GA.offersButton, l ? o.buttonNote.replace('{min}', lessonMinutes(l)) : CFG.partner.doneEyebrow));
   }
   function grantSet(v) {
-    var g = S.grant || { a: null, d: null, m: null, y: null, asked: 0, got: null }, est = calcEstimate(S.calc && calcState()), prev = g.a;
+    var est = calcEstimate(S.calc && calcState()), prev = S.grant && S.grant.a || null;
     if (v !== 'undo' && !optById(GA.options, v)) return;
-    g.a = v === 'undo' ? null : v; g.day = dayKey();
-    S.grant = g;
-    if (g.a) {
-      g.asked = Math.max(g.asked || 0, grantStage()); // a moment that already passed does not pop up right after the answer
-      track('grant_answered', { answer: v, prev: prev, from: calcFrom, grant_band: est ? calcBand(est.grant) : null, lessons_done: doneCount(), $set: { grant_plan: v } });
-    }
-    save(); sfx.pair(); calcRefresh(); nativeReminderPlan();
+    S.grant = { a: v === 'undo' ? null : v, day: dayKey() };
+    if (S.grant.a) track('grant_answered', { answer: v, prev: prev, from: calcFrom, grant_band: est ? calcBand(est.grant) : null, lessons_done: doneCount(), $set: { grant_plan: v } });
+    save(); sfx.pair(); calcRefresh();
   }
-  function grantDateSet(k, v) {
-    if (!S.grant || !/^[dmy]$/.test(k || '')) return;
-    var f = grantFields(), g = S.grant;
-    g.d = f.d; g.m = f.m; g.y = f.y; g[k] = v;
-    g.asked = 0; g.got = null;
-    g.asked = grantStage();
-    save(); sfx.tap(); calcRefresh(); nativeReminderPlan();
-    var x = grantDates(), mo = x ? -x.days / 30.4 : null;
-    if (x) track('grant_date_set', { months_band: mo < 0 ? 'past' : mo < 6 ? '<6' : mo < 12 ? '6-11' : mo < 18 ? '12-17' : mo < 24 ? '18-23' : '24+', day_set: !!g.d, answer: g.a, reminders_on: pushState() === 'on' });
+  // one tap from the big box: the answer is kept, and the lesson (or, once it is done, the offers) opens
+  function grantStart() {
+    var o = GA.options.filter(function (x) { return x.big; })[0], l = grantLesson(o), side = grantOffers(o);
+    if (!o) return;
+    grantSet(o.id);
+    if (l) grantLessonGo(l.id);
+    else if (side) teaserSheet(side.id, 'calculator');
   }
   // the lesson starts like the one of lessonDoor: the status question may come in between ('pick-status' goes on from calcDoor)
   function grantLessonGo(id) {
@@ -9543,7 +9501,7 @@
     if (view === 'done' && session) { closeSheet(); doneAsk(go); } else go();
   }
   function grantWatch() {
-    var el = document.querySelector('#sheet .grant-opts');
+    var el = document.querySelector('#sheet .grant-big');
     if (grantEye) { grantEye.disconnect(); grantEye = null; }
     if (!el || grantAskSent || !('IntersectionObserver' in window)) return;
     grantEye = new IntersectionObserver(function (list) {
@@ -9554,52 +9512,27 @@
     }, { threshold: .6 });
     grantEye.observe(el);
   }
-  // the reminders around the day the money should arrive, for the phone's plan and for the web's
-  function grantItems() {
-    var o = grantOn() && grantAnswer(), x = o && !S.grant.got ? grantDates() : null, R = GA.reminders || [];
-    if (!x) return [];
-    return (GA.remindDays || []).map(function (n, i) {
-      var d = addDays(x.out, n), at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), GA.hour || 19, 0, 0, 0).getTime(), c = R[i] || {};
-      return { id: 'grant-' + (i + 1), kind: 'grant', at: at, title: c.title || '', body: String(c.body || o.reminder || '').replace('{phone}', '\u2066' + (GA.phone || '') + '\u2069') };
-    }).filter(function (r) { return r.at > Date.now() + 60000 && r.title && r.body; });
-  }
-  // a tap on that reminder, or the first open around that day: did it arrive? Then back to what they said they would do
-  function grantLand(by) {
-    if (!grantOn() || !grantAnswer() || S.grant.got || !grantDates()) return false;
-    openAsked = true;
-    remToHome();
-    // on the iPhone the tap is known a moment after the open, when the open's own card may already be up: this takes its place
-    setTimeout(function () { if (view === 'home' && !tour && !(sheetOpen && (sheetHasText() || document.querySelector('#sheet [data-act^="grant-in"]')))) grantSheet(by); }, 600);
-    return true;
-  }
-  function grantSheet(by) {
-    var x = grantDates(), M = GA.money || {};
-    if (!x || !grantAnswer()) return;
-    S.grant.asked = Math.max(S.grant.asked || 0, grantStage());
-    save();
-    track('grant_money_shown', { by: by, stage: grantStage(), answer: S.grant.a, lessons_done: doneCount() });
-    askOpenedAt = Date.now();
-    openSheet('<div class="ask-ic">' + ICON.coins + '</div><h3>' + esc(M.title) + '</h3><p class="lead">' + esc(x.days > (GA.withinDays || 60) ? M.leadLate : M.lead) + '</p>' +
-      '<button class="btn" data-act="grant-in" data-v="yes">' + esc(M.yes) + '</button><button class="btn ghost" data-act="grant-in" data-v="no">' + esc(M.no) + '</button>' +
-      '<button class="btn text" data-act="close-sheet">אחר כך</button>', 'grant-sheet');
-  }
-  function grantIn(v) {
-    var o = grantAnswer(), x = grantDates(), M = GA.money || {};
-    if (!o || !x) return;
-    track('grant_money_answered', { arrived: v === 'yes', answer: o.id, stage: grantStage(), lessons_done: doneCount() });
-    if (v === 'yes') { S.grant.got = dayKey(); save(); nativeReminderPlan(); }
-    var next = v === 'yes' ? grantNext(o, 'grant_money') : '';
-    openSheet(v === 'yes' ? '<h3>' + esc(M.said).replace('{answer}', esc(o.label)) + '</h3><p class="lead">' + esc(o.now) + '</p>' + next + '<button class="btn' + (next ? ' text' : '') + '" data-act="close-sheet">סגירה</button>'
-      : '<h3>' + esc(x.days > (GA.withinDays || 60) ? M.noTitleLate : M.noTitle) + '</h3><p class="lead">' + (x.days > (GA.withinDays || 60) ? esc(GA.late).replace('{phone}', grantPhone()) : esc(M.wait).replace('{date}', '<b>' + grantDay(x.by) + '</b>')) + '</p>' +
-        '<button class="btn" data-act="close-sheet">הבנתי</button>', 'grant-sheet');
+  // the sum rolls from the last number to the new one; the first result pops in
+  function calcRoll(from) {
+    var el = document.querySelector('.calc .cr-sum'), to = el ? +el.getAttribute('data-v') : 0;
+    if (!el || from === to || reducedMotion()) return;
+    if (from == null) el.closest('.calc-result').classList.add('in');
+    var t0 = performance.now(), a = from || 0;
+    (function frame(t) {
+      var p = Math.min(1, Math.max(0, (t - t0) / 450)), v = a + (to - a) * (1 - Math.pow(1 - p, 3));
+      if (!el.isConnected) return;
+      el.innerHTML = money(p < 1 ? Math.round(v / 100) * 100 : to);
+      if (p < 1) requestAnimationFrame(frame);
+    })(t0);
   }
   // an input change redraws the widget in place (sheet or lesson screen) and, 2.5 seconds after the last change, records one calculator_used
   var calcTimer = null, calcCtx = 'sheet';
   function calcRefresh() {
     var el = document.querySelector('#sheet .calc') || (root && root.querySelector('.calc'));
     if (!el) return;
-    var more = el.querySelector('details');
+    var more = el.querySelector('details'), was = el.querySelector('.cr-sum');
     el.outerHTML = calcWidget(el.getAttribute('data-ctx') || 'sheet', !!(more && more.open));
+    calcRoll(was ? +was.getAttribute('data-v') : null);
     calcDoorWatch();
     grantWatch();
   }
@@ -10924,7 +10857,7 @@
       if (e.data && e.data.type === 'push-click') {
         var km = /[?&]kind=([\w-]+)/.exec(e.data.url || ''), kind = km ? km[1] : null;
         var tp = remTapProps('daily-' + dayKey()); tp.app_open = true; tp.kind = kind; track('push_clicked', tp);
-        if (!(kind === 'grant' && grantLand('reminder')) && !landOpen('reminder')) remToHome(); // 0.76, 0.81
+        if (!landOpen('reminder')) remToHome(); // 0.76
       }
     });
     navigator.serviceWorker.addEventListener('controllerchange', function () {
@@ -11042,8 +10975,7 @@
       // 0.81 the plan for the grant
       case 'grant-answer': grantSet(el.getAttribute('data-v')); break;
       case 'grant-lesson': grantLessonGo(id); break;
-      case 'grant-remind': sfx.tap(); enableReminder('grant', true, calcRefresh); break;
-      case 'grant-in': sfx.pair(); grantIn(el.getAttribute('data-v')); break;
+      case 'grant-start': grantStart(); break;
       // 0.12 colors
       case 'skin': skinTap(id, el.getAttribute('data-from') || 'profile'); break;
       case 'skin-lesson': sfx.tap(); startFrom = el.getAttribute('data-from') === 'intro' ? 'skins_intro' : 'skin_locked'; startLesson(id); startFrom = null; break;
@@ -11980,7 +11912,6 @@
         var sk = e.target.getAttribute('data-k'), sv = +e.target.value || null;
         toolSet('left', function (c) { c[sk] = sv; });
       }
-      else if (ca === 'grant-sel') grantDateSet(e.target.getAttribute('data-k'), +e.target.value || null); // 0.81
     });
     // 0.19 (Daniel: "שאי אפשר יהיה להעתיק טקסט"): no selecting, copying or long-press menu outside the boxes people type
     // in (the transfer code and the message to copy by hand stay copyable). styles.css turns off selection too.
@@ -12157,7 +12088,6 @@
     else if (valueFirstDue() && view === 'home' && !sheetOpen && !carryCode && !exitCode) { openAsked = true; track('value_first_shown', { ref: OPEN_REF, source: OPEN_SOURCE }); openTool('left_at_discharge', 'value_first'); }
     else if (showIntro && view === 'home' && !sheetOpen) { openAsked = true; daysOffIntro(); }
     else if (OPEN_SOURCE !== 'push') { if (!(view === 'home' && !sheetOpen && returnLand())) maybeAsk(); } // 0.60 (E21)
-    else if (OPEN_KIND === 'grant' && grantLand('reminder')) { /* 0.81: "did the grant arrive?" */ }
     else { returnLand(); reminderLand(); }
     retPending = null;
     registerSW();
