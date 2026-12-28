@@ -14,6 +14,10 @@
      D7          = opened on day 0 + 7, that day exactly
      week 1      = opened on any of days 1 to 7 (with few people this one moves first)
      activation  = finished a lesson on day 0
+     later in week 1 = did not open on day 1, but did on one of days 2 to 7 (Jonathan, 28.12: joined on Sunday, nothing on
+                   Monday and Tuesday, back on Wednesday: "a person who does come back"). They are inside week 1 and never
+                   in D1, so D1 back + later in week 1 = week 1 back. Counted once day 7 is over, like week 1.
+     return days = on how many of days 1 to 7 they opened the app
    Who is counted (only matured groups): a person joins the D1 count once their day 1 is over (day 0 is 2+ days ago),
    and the D7 and week 1 counts once their day 7 is over (day 0 is 8+ days ago). So "D1 eligible" is the base of the
    D1 percentage, and it is smaller than "new" while the latest days are still open.
@@ -53,6 +57,8 @@ const can7 = (d0, td) => `${d0} <= addDays(${td}, -8)`;
 const d1 = (d0, ds, td) => `(${can1(d0, td)} AND has(${ds}, addDays(${d0}, 1)))`;
 const d7 = (d0, ds, td) => `(${can7(d0, td)} AND has(${ds}, addDays(${d0}, 7)))`;
 const w1 = (d0, ds, td) => `(${can7(d0, td)} AND arrayExists(x -> x >= addDays(${d0}, 1) AND x <= addDays(${d0}, 7), ${ds}))`;
+const later = (d0, ds, td) => `(${can7(d0, td)} AND NOT has(${ds}, addDays(${d0}, 1)) AND arrayExists(x -> x >= addDays(${d0}, 2) AND x <= addDays(${d0}, 7), ${ds}))`;
+const returnDays = (d0, ds) => `length(arrayFilter(x -> x >= addDays(${d0}, 1) AND x <= addDays(${d0}, 7), ${ds}))`;
 const pct = (num, den) => `if(${den} = 0, NULL, round(100 * ${num} / ${den}))`;
 const can30 = (d0, td) => `${d0} <= addDays(${td}, -31)`;
 const d30 = (d0, ds, td) => `(${can30(d0, td)} AND has(${ds}, addDays(${d0}, 30)))`;
@@ -83,6 +89,7 @@ const LINES = [
   'ההגדרה (אחת לכל הדוחות, tools/retention-def.js; שעון ישראל, בלי מכשירי הצוות):',
   '  פתיחה = app_opened או day_started. יום 0 = היום של הפתיחה הראשונה.',
   '  D1 = פתחו ביום 0 + 1. D7 = פתחו ביום 0 + 7 בדיוק. שבוע 1 = פתחו באחד מהימים 1 עד 7.',
+  '  "חזרו בשבוע, לא למחרת" = לא פתחו ביום 1, אבל פתחו באחד מהימים 2 עד 7. D1 ועוד הם = שבוע 1.',
   '  נספרים רק מי שהיום הזה כבר נגמר אצלם: D1 אחרי יומיים מהיום הראשון, D7 ושבוע 1 אחרי 8 ימים ("eligible").',
   '  לזכור: חלק מההתקנות באייפון הן חברים שהתבקשו להתקין ולדרג, ואי אפשר להפריד אותם. הם מורידים את האחוזים.',
   '  D30 = פתחו ביום 0 + 30 בדיוק. "יום 30 ומעלה" = פתחו ביום 30 או אחריו (רק גדל עם הזמן). נספרים אחרי 31 ימים.',
@@ -91,4 +98,4 @@ const LINES = [
   '  משתמש קבוע = פעולה משמעותית ב-3 ימים שונים בימים 0-13, ולפחות אחד מהם בימים 7-13 (tools/recurring-users.js).'
 ];
 
-module.exports = { RECURRING, OPEN, IL, DAY, TODAY, can1, can7, d1, d7, w1, pct, cols, HEAD, LINES, can30, d30, r30, cols30, HEAD30, MEANINGFUL };
+module.exports = { RECURRING, OPEN, IL, DAY, TODAY, can1, can7, d1, d7, w1, later, returnDays, pct, cols, HEAD, LINES, can30, d30, r30, cols30, HEAD30, MEANINGFUL };

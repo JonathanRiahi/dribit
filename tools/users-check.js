@@ -191,6 +191,32 @@ const V53 = (v) => `match(${v}, '^(0\\\\.(5[3-9]|[6-9][0-9])|[1-9])')`;
       countIf(ia AND fin0), countIf(ia AND fin0 AND has(ds, addDays(d0, 1)))
     FROM (${COH}) WHERE c = 'IL' GROUP BY d0 ORDER BY d0`));
 
+  // ---------- 28.12 (Jonathan): people who came back in the first week, but not the next day ----------
+  // Only opens the app already sends, so past weeks are here too. The weeks are the rows of the gate board in the
+  // experiments sheet: Thursday to Wednesday since 19.11, and Sunday to Saturday from 20.12 (the meeting week; the two
+  // overlap, never add them). lesson = finished a lesson on one of those later days, not only opened the app.
+  const LATER = `
+    SELECT co.d0 AS d0, co.ia AS ia, co.ds AS ds, co.td AS td, le.lds AS lds FROM (
+      SELECT person_id, toDate(toTimeZone(min(timestamp), 'Asia/Jerusalem')) AS d0, argMin(${CTRY}, timestamp) AS c, max(${IOS_APP}) AS ia,
+        groupUniqArray(toDate(${IL})) AS ds, ${R.TODAY} AS td FROM events WHERE ${OPEN} AND ${SINCE} AND ${T} GROUP BY person_id
+    ) co LEFT JOIN (
+      SELECT person_id, groupUniqArray(toDate(${IL})) AS lds FROM events WHERE event = 'lesson_completed' AND ${SINCE} AND ${T} GROUP BY person_id
+    ) le ON co.person_id = le.person_id WHERE co.c = 'IL' AND co.d0 >= toDate('2026-11-19')`;
+  const E7 = `countIf(${R.can7('d0', 'td')})`, LT = R.later('d0', 'ds', 'td'), RD = R.returnDays('d0', 'ds');
+  const laterRows = (by, where) => hogql(`
+    SELECT b, g, count(), ${E7}, countIf(${R.can7('d0', 'td')} AND ${R.d1('d0', 'ds', 'td')}), countIf(${LT}), ${R.pct(`countIf(${LT})`, E7)},
+      countIf(${LT} AND arrayExists(x -> x >= addDays(d0, 2) AND x <= addDays(d0, 7), lds)), countIf(${R.w1('d0', 'ds', 'td')}), ${R.pct(`countIf(${R.w1('d0', 'ds', 'td')})`, E7)},
+      countIf(${R.can7('d0', 'td')} AND ${RD} >= 2), countIf(${LT} AND ${RD} >= 2),
+      countIf(NOT ${R.can7('d0', 'td')} AND ${R.can1('d0', 'td')} AND NOT has(ds, addDays(d0, 1)) AND ${RD} >= 1)
+    FROM (${LATER}) ARRAY JOIN arrayFilter(x -> x != '', ['1 IL all', if(ia, '2 iPhone app', '')]) AS g ARRAY JOIN ${by} AS b WHERE ${where} GROUP BY b, g ORDER BY g, b`);
+  try {
+    print('חזרו בשבוע הראשון, אבל לא למחרת (ימים 2 עד 7). חדשים מישראל, רק מי שהשבוע הראשון שלו כבר נגמר',
+      ['joined', 'segment', 'new', 'first week over', 'back the next day', 'NOT the next day, back on days 2-7', '%', 'of them finished a lesson on days 2-7', 'back at all in week 1', '%',
+        'back on 2+ days of the week', 'of the days 2-7 people: on 2+ days', 'first week not over yet: already back, not the next day'],
+      [].concat(await laterRows("['0 all since 19.11', concat('1 Thu-Wed ', toString(addDays(toDate('2026-11-19'), 7 * intDiv(dateDiff('day', toDate('2026-11-19'), d0), 7))))]", '1 = 1'),
+        await laterRows("[concat('2 Sun-Sat ', toString(addDays(toDate('2026-12-20'), 7 * intDiv(dateDiff('day', toDate('2026-12-20'), d0), 7))))]", "d0 >= toDate('2026-12-20')")));
+  } catch (e) { console.log(`\n=== חזרו בשבוע הראשון, אבל לא למחרת === FAILED: ${String(e.message || e).slice(0, 300)}`); }
+
   // ---------- 0.50: the new events ----------
   const SINCE19 = "timestamp >= toDateTime('2026-11-19 00:00:00', 'Asia/Jerusalem')";
   const ILP = `person_id IN (SELECT person_id FROM (SELECT person_id, argMin(${CTRY}, timestamp) AS c FROM events WHERE ${OPEN} AND ${SINCE} AND ${T} GROUP BY person_id) WHERE c = 'IL')`;
