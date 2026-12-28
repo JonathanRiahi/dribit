@@ -1074,6 +1074,9 @@
         l.n = i + 1;
         l.order = LESSONS.length;
         l.vScreens = l.screens.filter(screenShown).filter(f2Has);
+        // 0.80: before the status question a card written once per status (2.1 "now": in service / discharged) showed twice.
+        // The first one stays: someone with no status counts as a soldier, like in the tools (toolShows).
+        if (!S.status) l.vScreens = l.vScreens.filter(function (sc, i, all) { return !sc.id || !all.slice(0, i).some(function (x) { return x.id === sc.id; }); });
         l.vQuestions = l.questions.filter(visible).filter(f2Has);
         // 0.60 (E22): the short first lesson. The dropped cards and their questions are gone everywhere for this person
         // (the lesson, its points and minutes, practice, reviews), so nothing is ever asked that they were not shown.
@@ -1160,8 +1163,7 @@
   function picHtml(s) {
     var p = s && s.pic;
     if (typeof p !== 'string' || !/^[a-z0-9-]{1,40}$/.test(p)) return '';
-    var src = (window.DRIBIT_PICS && window.DRIBIT_PICS[p]) || 'assets/pics/' + p + '.svg';
-    return '<div class="pic" aria-hidden="true"><img src="' + esc(src) + '" alt="" draggable="false"></div>';
+    return '<div class="pic" aria-hidden="true"><img src="' + esc(picSrc(p)) + '" alt="" draggable="false"></div>';
   }
 
   function migrateContent() {
@@ -1276,6 +1278,7 @@
   function isUnlocked(l) {
     if (allOpen()) return true; // 0.29.1: on a team device (Jonathan and Nehorai, 13.11) every lesson is open; 0.31: also after 3 friends
     if (JUMP && l.id === JUMP) return true; // 0.30: the lesson a ?go= link opened
+    if (S.inProgress && S.inProgress.lessonId === l.id) return true; // 0.80: started from the grant calculator, ahead of the path
     var cur = currentLesson();
     return isDone(l.id) || (cur && cur.id === l.id);
   }
@@ -1406,6 +1409,7 @@
     if (ev === 'push_popup_shown') return p.placement === 'lesson_exit' ? 'exit_offer' : null;
     if (ev === 'vip_popup_shown') return 'benefits';
     if (ev === 'quiet_planned') return 'quiet';
+    if (ev === 'calc_lesson_shown') return 'calc_lesson';
     if (ev === 'lesson_started') return BY_ID[p.lesson_id] && BY_ID[p.lesson_id].f2on ? 'short_lessons' : null;
     // home is drawn for a moment also under the day-after screen or a popup: it counts once it stayed
     if (ev === '$screen' && p.$screen_name === 'home' && calm()) setTimeout(function () { if (view === 'home' && !sheetOpen && !document.hidden && calm()) changeMet('calm_path'); }, 1500);
@@ -2810,7 +2814,7 @@
         '<span class="art' + (img ? ' pic' : '') + '">' + (img ? '<img src="' + esc(img) + '" alt="">' : u.n) + '</span></button>' +
         skipChip(u) + '<div class="path">';
       u.vis.forEach(function (l, i) {
-        var state = isDone(l.id) ? 'done' : (cur && cur.id === l.id ? 'current' : allOpen() || JUMP === l.id ? 'open' : 'locked');
+        var state = isDone(l.id) ? 'done' : (cur && cur.id === l.id ? 'current' : isUnlocked(l) ? 'open' : 'locked');
         var dx = Math.round(Math.sin(i * 1.1) * 70);
         if (slot && slot.before && slot.id === l.id) html += simNode(i - 0.5);
         var icon = state === 'done' ? ICON.check : state === 'current' ? ICON.star : state === 'open' ? ICON.play : ICON.lock;
@@ -4207,6 +4211,9 @@
       energyEmptySheet(startFrom || 'lesson', id); return;
     }
     var steps = lessonSteps(l);
+    // 0.80: from the grant calculator the lesson does not ask for the same calculation again
+    var door = calcDoor && calcDoor.id === id ? calcDoor : null;
+    if (door && l.f2on) steps = steps.filter(function (x) { return !(x.kind === 'screen' && x.s.type === 'calculator'); });
     justMap = null;
     // one review question from an earlier finished lesson, for spaced repetition
     var pool = [];
@@ -9278,6 +9285,11 @@
   }
   function monthsBand(m) { return m < 12 ? '<12' : m < 24 ? '12-23' : '24-32'; }
   function money(v) { return 'כ-' + ltr(fmt(v) + ' ₪'); }
+  // 0.80: the result looks like a unit banner: the sum in the middle, and under it what is locked and what is free
+  function picSrc(p) { return (window.DRIBIT_PICS && window.DRIBIT_PICS[p]) || 'assets/pics/' + p + '.svg'; }
+  function calcTile(pic, label, sum, note) {
+    return '<div class="cr-tile"><span><img src="' + picSrc(pic) + '" alt="">' + label + '</span><b>' + money(sum) + '</b><small>' + note + '</small></div>';
+  }
   function calcWidget(ctx, moreOpen) {
     var c = calcState(), M = calcMonths(), est = calcEstimate(c);
     var tiers = (CALC.tiers || []).map(function (t) {
@@ -9294,11 +9306,12 @@
         '<b>' + val + '</b><button data-act="' + act + '" data-d="1" aria-label="עוד"' + (val >= max ? ' disabled' : '') + '>+</button></div>';
     };
     var result = est
-      ? '<div class="calc-result">' +
-          '<div class="calc-row"><span>פיקדון אישי</span><b>' + money(est.pikadon) + '</b><small>נעול לשש מטרות בחמש השנים הראשונות, מהיום ה-14 אחרי השחרור</small></div>' +
-          '<div class="calc-row"><span>מענק שחרור</span><b>' + money(est.grant) + '</b><small>נכנס לחשבון הבנק עד 60 יום מהשחרור, לכל מטרה</small></div>' +
-          '<div class="calc-row total"><span>ביחד</span><b>' + money(est.total) + '</b></div></div>'
+      ? '<div class="calc-result"><div class="cr-top"><span class="cr-ic"><img src="' + picSrc('money-bag') + '" alt=""></span><span>מגיעים לך בשחרור</span>' +
+          '<b class="cr-sum" data-v="' + est.total + '">' + money(est.total) + '</b></div><div class="cr-tiles">' +
+          calcTile('locked', 'פיקדון אישי', est.pikadon, 'רק ל-6 מטרות ב-5 השנים הראשונות, מהיום ה-14') +
+          calcTile('unlocked', 'מענק שחרור', est.grant, 'נכנס לבנק עד 60 יום מהשחרור, לכל מטרה') + '</div></div>'
       : '<div class="calc-result empty"><p>בוחרים סוג שירות, והסכומים יופיעו כאן.</p></div>';
+    var door = ctx === 'sheet' && est ? calcDoorHtml() : '';
     return '<div class="calc" data-ctx="' + esc(ctx) + '">' +
       '<div class="calc-field"><span class="eyebrow">סוג השירות</span><div class="seg">' + tiers + '</div></div>' +
       '<div class="calc-field"><span class="eyebrow">חודשי שירות</span>' + stepper('calc-months', c.months, M.min, M.max) + '<div class="chips">' + presets + '</div></div>' +
@@ -9310,15 +9323,15 @@
             : '') +
           (CALC.loneSoldier ? '<label class="calc-check"><input type="checkbox" data-act="calc-lone"' + (c.lone ? ' checked' : '') + '><span>' + esc(CALC.loneSoldier.label || 'חייל/ת בודד/ה') + '</span></label>' : '') +
           '</details>'
-        : '') + result +
+        : '') + result + door +
       '<p class="fine">הערכה לפי הסכומים של משרד הביטחון לחודש שירות, נכון ל' + esc(CALC.asOf || '') + ' (נבדקו ב-' + esc(CALC.checked || '') + '). ' +
         'צריך לפחות ' + M.min + ' חודשי שירות, ונספרים עד ' + M.max + ' חודשים לחייל ועד 24 לחיילת. במסלולי הביניים והמפוצל של שירות לאומי-אזרחי הסכומים נמוכים יותר. ' +
         'הסכומים צמודים למדד. גם המחשבון הרשמי נותן הערכה, והסכום המדויק מופיע באזור האישי באתר האגף.</p>' +
-      (ctx === 'sheet' && est ? calcToolLinks() : '') +
+      (ctx === 'sheet' && est ? calcToolLinks(!!door) : '') +
       (CALC.officialUrl ? '<a class="btn ghost" href="' + esc(CALC.officialUrl) + '" target="_blank" rel="noopener" data-act="calc-official">למחשבון הרשמי</a>' : '') +
       (ctx === 'sheet' && calcBack && toolInfo(calcBack)
         ? '<button class="btn" data-act="tool" data-id="' + calcBack + '" data-from="calc"' + (calcBack === 'time_machine' || calcBack === 'fees' ? ' data-src="grant" data-amt="0"' : '') + '>חזרה ' + esc(toolTo(calcBack)) + '</button>'
-        : ctx === 'sheet' ? '<button class="btn" data-act="close-sheet">סגירה</button>' : '') + '</div>';
+        : ctx === 'sheet' ? '<button class="btn' + (door ? ' text' : '') + '" data-act="close-sheet">סגירה</button>' : '') + '</div>';
   }
   // the profile card (on home until 0.9.2; moved by Jonathan, 18.10): for soldiers, after the pikadon lesson; shows the last estimate
   function calcCard() {
@@ -9337,16 +9350,72 @@
   function calcSheet(from, back) {
     if (!calcEnabled()) return;
     calcBack = back || null;
+    calcFrom = from || view; calcDoorSent = false;
     track('calculator_opened', { from: from || view, has_estimate: !!(S.calc && S.calc.type) });
     openSheet(calcSheetInner(), 'tall');
+    calcDoorWatch();
+  }
+  // ----- 0.80: from the calculator to the lesson on the deposit (config.calculator.lessonDoor) -----
+  // On 28.12 a video on the discharge grant brought hundreds of people straight to this calculator. They got a number and
+  // left: of 165 who used it before finishing a lesson, 10 started one in the next 10 minutes. So right under the result
+  // there is one line with three examples and one button to the lesson that goes on from it. Only until that
+  // lesson is done, and only in the calculator's own sheet (not in the lesson's calculator card, and not when a tool sent
+  // here for a number and waits for it).
+  // Events: calc_lesson_shown (on the screen, once per opening), calc_lesson_tapped, lesson_started_from_tool (discharge).
+  var calcFrom = null, calcDoorSent = false, calcDoorEye = null;
+  var calcDoor = null; // tapped, and the lesson has not started yet (the status question can come in between)
+  function calcDoorLesson() {
+    var D = CALC.lessonDoor, l = D && D.enabled ? BY_ID[D.lesson] : null;
+    return l && shown(l) && !isDone(l.id) && !calcBack && !IN_FRAME ? l : null;
+  }
+  function calcDoorProps(l) {
+    return { lesson_id: l.id, from: calcFrom, resumed: !!(S.inProgress && S.inProgress.lessonId === l.id), lessons_done: doneCount(), first_ever: !doneCount(), service_type: calcState().type };
+  }
+  function calcDoorHtml() {
+    var l = calcDoorLesson();
+    if (!l) return '';
+    var D = CALC.lessonDoor, on = S.inProgress && S.inProgress.lessonId === l.id;
+    var picks = (D.picks || []).map(function (x) { return '<li><img src="' + esc(picSrc(x.pic)) + '" alt="">' + esc(x.label) + '</li>'; }).join('');
+    return '<div class="calc-door"><p class="cd-title">' + esc(D.title) + '</p><p class="cd-sub">' + esc(D.text) + '</p>' +
+      (picks ? '<ul class="cd-picks">' + picks + '</ul>' : '') +
+      '<button class="btn" data-act="tool-next-lesson" data-id="' + esc(l.id) + '" data-tool="discharge">' + ICON.play + esc(on ? D.resume : D.button) + '</button>' +
+      '<p class="fine center">' + esc((D.note || '').replace('{min}', lessonMinutes(l))) + '</p></div>';
+  }
+  // counted once it was really on the screen: it sits under the choices, and a small phone has to scroll to it
+  function calcDoorWatch() {
+    var el = document.querySelector('#sheet .calc-door .btn'), l = calcDoorLesson();
+    if (calcDoorEye) { calcDoorEye.disconnect(); calcDoorEye = null; }
+    if (!el || !l || calcDoorSent || !('IntersectionObserver' in window)) return;
+    calcDoorEye = new IntersectionObserver(function (list) {
+      if (calcDoorSent || !list.some(function (x) { return x.isIntersecting; })) return;
+      calcDoorSent = true;
+      calcDoorEye.disconnect(); calcDoorEye = null;
+      track('calc_lesson_shown', calcDoorProps(l));
+    }, { threshold: .6 });
+    calcDoorEye.observe(el);
+  }
+  // the sum rolls from the last number to the new one; the first result pops in
+  function calcRoll(from) {
+    var el = document.querySelector('.calc .cr-sum'), to = el ? +el.getAttribute('data-v') : 0;
+    if (!el || from === to || reducedMotion()) return;
+    if (from == null) el.closest('.calc-result').classList.add('in');
+    var t0 = performance.now(), a = from || 0;
+    (function frame(t) {
+      var p = Math.min(1, Math.max(0, (t - t0) / 450)), v = a + (to - a) * (1 - Math.pow(1 - p, 3));
+      if (!el.isConnected) return;
+      el.innerHTML = money(p < 1 ? Math.round(v / 100) * 100 : to);
+      if (p < 1) requestAnimationFrame(frame);
+    })(t0);
   }
   // an input change redraws the widget in place (sheet or lesson screen) and, 2.5 seconds after the last change, records one calculator_used
   var calcTimer = null, calcCtx = 'sheet';
   function calcRefresh() {
     var el = document.querySelector('#sheet .calc') || (root && root.querySelector('.calc'));
     if (!el) return;
-    var more = el.querySelector('details');
+    var more = el.querySelector('details'), was = el.querySelector('.cr-sum');
     el.outerHTML = calcWidget(el.getAttribute('data-ctx') || 'sheet', !!(more && more.open));
+    calcRoll(was ? +was.getAttribute('data-v') : null);
+    calcDoorWatch();
   }
   function calcSet(fn) {
     var c = calcState(), M = calcMonths();
@@ -9762,8 +9831,9 @@
       (src ? ' data-src="' + src + '" data-amt="' + (Math.round(amt) || 0) + '"' : '') + '><span class="u">' + label + '</span>' +
       (t.open ? '' : ' <span class="chip lvl">' + ICON.lock + 'שלב ' + t.level + '</span>') + '</button>';
   }
-  function calcToolLinks() {
-    var a = toolLink('pikadon_check', 'מה מותר לעשות עם הפיקדון?', 'calc'), b = toolLink('time_machine', 'מה הזמן עושה למענק? מכונת הזמן', 'calc', 'grant', 0);
+  // door: the lesson button above already asks what the money may be used for
+  function calcToolLinks(door) {
+    var a = door ? '' : toolLink('pikadon_check', 'מה מותר לעשות עם הפיקדון?', 'calc'), b = toolLink('time_machine', 'מה הזמן עושה למענק? מכונת הזמן', 'calc', 'grant', 0);
     if (!a && !b) return '';
     return '<div class="tool-links">' + a + b + '</div><p class="fine">הכלי מחשב לפי מה שבחרת. ' + esc(CFG.disclaimer) + '.</p>';
   }
@@ -10763,10 +10833,20 @@
         var nlTool = el.getAttribute('data-tool'), nlWas = !!(S.inProgress && S.inProgress.lessonId === id), nlFirst = !doneCount() && !S.lessonStartedOnce;
         if (!BY_ID[id] || TOOL_IDS.indexOf(nlTool) < 0) break;
         sfx.tap();
+        var nlFrom = leftFrom;
+        if (nlTool === 'discharge') {
+          nlFrom = calcFrom;
+          calcDoor = { id: id, send: function () { calcDoor = null; nlSend(); } };
+          track('calc_lesson_tapped', calcDoorProps(BY_ID[id]));
+        }
+        var nlSend = function () {
+          if (view === 'lesson' && session && session.lesson && session.lesson.id === id)
+            track('lesson_started_from_tool', { tool_id: nlTool, lesson_id: id, resumed: nlWas, first_ever: nlFirst, lessons_done: doneCount(), tool_from: nlFrom });
+        };
         var nlGo = function () {
           startFrom = 'tool'; startLesson(id); startFrom = null;
-          if (view === 'lesson' && session && session.lesson && session.lesson.id === id)
-            track('lesson_started_from_tool', { tool_id: nlTool, lesson_id: id, resumed: nlWas, first_ever: nlFirst, lessons_done: doneCount(), tool_from: leftFrom });
+          if (nlTool !== 'discharge') nlSend();
+          else if (view !== 'status' && calcDoor) calcDoor.send(); // the status question first: 'pick-status' goes on from here
         };
         // 0.51: over a done screen (the entry from lesson 1) the lesson starts through the screen's own exit, so the
         // one reminder ask of lesson 1 is not skipped
@@ -11093,10 +11173,12 @@
           chainPending = false;
           var want = statusWant; statusWant = null;
           // a lesson a link asked for (?go=) is still the one that starts, when the new status shows it
-          if (want && want === JUMP && shown(BY_ID[want]) && !isDone(want)) {
+          // (0.80: and so is the one the grant calculator led to)
+          if (want && (want === JUMP || (calcDoor && calcDoor.id === want)) && shown(BY_ID[want]) && !isDone(want)) {
             startFrom = 'after_status'; startLesson(want); startFrom = null;
             if (view !== 'lesson') setView('home');
           } else chainStart('after_status');
+          if (calcDoor) calcDoor.send();
           break;
         }
         setView('home');
