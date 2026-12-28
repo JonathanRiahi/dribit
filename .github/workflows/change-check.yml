@@ -25,4 +25,3 @@ jobs:
           POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
           POSTHOG_PROJECT_ID: ${{ secrets.POSTHOG_PROJECT_ID }}
           TEAM_IDS: ${{ secrets.TEAM_IDS }}
-          PROBE: '1'

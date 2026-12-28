@@ -130,9 +130,14 @@ const WAVES = {
         SELECT ds, d0, arrayJoin(arrayMap(i -> addDays(d0, i), range(1, 15))) AS day FROM (${PEOPLE}) WHERE c = 'IL' AND ios AND d0 >= toDate('2026-11-19')
       ) WHERE day >= toDate('2026-12-10') AND day < ${TD} GROUP BY dd ORDER BY dd`);
     print('iPhone: of the people who joined 1 to 14 days earlier, how many opened the app that day', ['day', 'joined 1-14 days earlier', 'opened', '%'], rows.map((r) => [r[0], r[1], r[2], (100 * r[2] / r[1]).toFixed(1)]));
-    const sum = (f, t) => rows.filter((r) => r[0] >= f && r[0] <= t).reduce((x, r) => [x[0] + Number(r[1]), x[1] + Number(r[2])], [0, 0]);
-    const x = sum('2026-12-10', '2026-12-24'), y = sum('2026-12-25', '2026-12-31');
-    console.log(`  10-24.12: ${(100 * x[1] / x[0]).toFixed(1)}% a day (${x[1]} of ${x[0]} person-days). From 25.12: ${y[0] ? (100 * y[1] / y[0]).toFixed(1) : '-'}% (${y[1]} of ${y[0]}).`);
+    // the later days hold people of other ages (days since joining), so the expected number uses the rate of each age before 25.12
+    const age = await hogql(`SELECT n, countIf(day < toDate('2026-12-25')), countIf(day < toDate('2026-12-25') AND has(ds, day)), countIf(day >= toDate('2026-12-25')), countIf(day >= toDate('2026-12-25') AND has(ds, day)) FROM (
+        SELECT ds, n, addDays(d0, n) AS day FROM (SELECT ds, d0, arrayJoin(range(1, 15)) AS n FROM (${PEOPLE}) WHERE c = 'IL' AND ios AND d0 >= toDate('2026-11-19'))
+      ) WHERE day < ${TD} GROUP BY n ORDER BY n`);
+    let exp = 0, got = 0, base = 0;
+    for (const r of age.map((x) => x.map(Number))) { if (r[1]) exp += r[3] * r[2] / r[1]; got += r[4]; base += r[3]; }
+    let below = 0; for (let k = 0, q = Math.exp(-exp); k <= got; k++) { below += q; q *= exp / (k + 1); }
+    console.log(`  from 25.12: ${got} openings in ${base} person-days; ${exp.toFixed(1)} expected at the rates before 25.12. Chance of ${got} or fewer with no change at all: ${luck(below)}`);
   });
 
   await section('saw it', async () => print('iPhone, joined on 0.74+: which new screens they met on day 0, and D1 (whoever got further saw more, so this is not proof)', ['met on day 0', 'people', 'finished day 0', 'D1 eligible', 'D1 back'],
@@ -144,9 +149,22 @@ const WAVES = {
       FROM events e INNER JOIN (SELECT person_id, d0, ${WAVE} AS w FROM (${PEOPLE}) WHERE c = 'IL' AND ios AND d0 >= toDate('2026-11-19') AND ${R.d1('d0', 'ds', TD)}) p ON e.person_id = p.person_id
       WHERE e.timestamp >= toDateTime('2026-11-15 00:00:00') AND toDate(toTimeZone(e.timestamp, 'Asia/Jerusalem')) = addDays(p.d0, 1) GROUP BY p.w ORDER BY p.w`)));
 
-  if (process.env.PROBE === '1') { // may this key also write release notes on the charts?
-    for (const path of [`/api/projects/${PROJECT}/annotations/?limit=5`, `/api/projects/${PROJECT}/insights/?limit=1&basic=true`, `/api/projects/${PROJECT}/dashboards/?limit=1`]) {
-      try { const j = await api(path); console.log(`\nPROBE ${path.split('/')[4]}: can read, count ${j.count}`); } catch (e) { console.log(`\nPROBE ${path.split('/')[4]}: ${String(e.message).slice(0, 220)}`); }
-    }
-  }
+  // The low stretch began before the new versions? The same people, split finer by the version of their first open.
+  await section('when', async () => {
+    const G = `multiIf(${WAVE} != 'a', '4 0.74+ (from 25.12)', match(v0, '^0\\\\.(6[2-9]|7[0-3])'), '3 0.62-0.73 (evening of 19.12 to 25.12)', match(v0, '^0\\\\.(5[89]|6[01])'), '2 0.58-0.61 (10.12 to 19.12)', '1 up to 0.57 (19.11 to 10.12)')`;
+    const rows = await hogql(`SELECT ${G} AS g, count(), countIf(fin0), countIf(${R.can1('d0', TD)}), countIf(${R.d1('d0', 'ds', TD)}) FROM (${PEOPLE}) WHERE c = 'IL' AND ios AND d0 >= toDate('2026-11-19') GROUP BY g ORDER BY g`);
+    print('iPhone: when did the next-day return go down? By the version of the first open', ['joined on', 'people', 'finished a lesson on day 0', 'D1'], rows.map((r) => [r[0], r[1], rate(Number(r[2]), Number(r[1])), rate(Number(r[4]), Number(r[3]))]));
+    const x = rows.filter((r) => /^1/.test(r[0]))[0], y = rows.filter((r) => /^[23]/.test(r[0])).reduce((q, r) => [q[0] + Number(r[4]), q[1] + Number(r[3])], [0, 0]);
+    if (x) console.log(`  up to 0.57 against 0.58-0.73, D1: ${rate(Number(x[4]), Number(x[3]))} against ${rate(y[0], y[1])}; a gap like this by luck: ${luck(fisher(y[0], y[1], Number(x[4]), Number(x[3])))}`);
+  });
+
+  // from 0.79.2: what the app itself says (join_wave, change_met, came_back; config.changes)
+  await section('came back', async () => print('came_back (0.79.2+, Israel): what brought people on a later day, by the wave they joined on', ['joined on', 'brought by', 'on day', 'returns', 'people', 'then finished a lesson that day'],
+    await hogql(`SELECT ${P('join_wave')} AS w, ${P('by')} AS b, multiIf(toFloat(${P('day_n')}) = 1, '1', toFloat(${P('day_n')}) <= 7, '2-7', '8+') AS n, count(), uniq(person_id),
+        uniqIf(person_id, (person_id, toDate(${IL})) IN (SELECT person_id, toDate(${IL}) FROM events WHERE event = 'lesson_completed' AND timestamp >= toDateTime('2026-12-28 00:00:00')))
+      FROM events WHERE event = 'came_back' AND timestamp >= toDateTime('2026-12-28 00:00:00') AND ${CTRY} = 'IL' AND ${T} GROUP BY w, b, n ORDER BY w, b, n`)));
+  await section('met', async () => print('change_met (0.79.2+, Israel, people who joined on 0.79.2+): the change was in front of them on day 0, and D1', ['change', 'people', 'D1 eligible', 'D1 back'],
+    await hogql(`SELECT m.ch, uniq(m.person_id), uniqIf(m.person_id, ${R.can1('p.d0', TD)}), uniqIf(m.person_id, ${R.d1('p.d0', 'p.ds', TD)})
+      FROM (SELECT person_id, ${P('change')} AS ch FROM events WHERE event = 'change_met' AND timestamp >= toDateTime('2026-12-28 00:00:00') AND toFloat(${P('day_n')}) = 0 AND ${T}) m
+      INNER JOIN (SELECT person_id, d0, ds FROM (${PEOPLE}) WHERE c = 'IL') p ON m.person_id = p.person_id GROUP BY m.ch ORDER BY m.ch`)));
 })().catch((e) => { console.error(e.message); process.exit(1); });

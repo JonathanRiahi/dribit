@@ -201,6 +201,7 @@
       // 0.53 the moment of the first open (ms), for "time to first value" and "first lesson within 24 hours". Only for
       // people who start on 0.53+: for everyone before it stays null (unknown is never guessed). Not in transfer codes.
       firstAt: Date.now(),
+      met: {},           // 0.79.2: change id (config.changes) -> the day it was first in front of this person. Stays on this device.
       xp: 0, streak: 0, bestStreak: 0, lastDay: null,
       lostStreak: null,  // { value, lastDay } when a long streak broke and can still be rescued
       days: {},          // 'YYYY-MM-DD' -> points that day
@@ -371,6 +372,7 @@
     // 0.41 usage-data counters (visits, days the app was open, lessons today)
     ['opens', 'seenDays', 'lessonsDayN'].forEach(function (k) { s[k] = Math.floor(num0(s[k])); });
     if (!isDayKey(s.seenLast)) s.seenLast = null;
+    s.met = cleanMap(s.met, function (d) { return isDayKey(d) ? d : null; }); // 0.79.2
     if (!isDayKey(s.lessonsDay)) s.lessonsDay = null;
     s.lessonStartedOnce = s.lessonStartedOnce === true;
     s.obHeld = s.obHeld === true;
@@ -1377,6 +1379,74 @@
     clearTimeout(flushTimer);
     flushTimer = setTimeout(flush, 2000);
     if (mean) noteMeaningful();
+    try { changeNote(event, props || {}); } catch (e) { /* measurement never stops the app */ }
+  }
+  // ---------- 0.79.2: is it the new changes? (Jonathan, 28.12: "תוסיף נתונים בפוסטהוג כדי לבדוק אם זה קשור לשינויים החדשים") ----------
+  // The versions of 25.12 and 27.12 went to everyone, so there is no test group to compare with. Three things make the
+  // comparison possible in PostHog itself (config.changes; measurement only, nothing on the screen changes):
+  //   join_wave    on every event and on the person: which group of versions was live at the person's first open.
+  //   change_met   once per change on this device: the first time that change was really in front of them. The person
+  //                keeps met_<change> = the day_n it happened on (0 = the first day).
+  //   came_back    once on every later day: what brought them (a reminder, the quiet message, the widget, the icon's
+  //                menu, a link, or by themselves) and which changes they had met on the days before.
+  var CHG = CFG.changes && CFG.changes.enabled ? CFG.changes : null;
+  function joinWave() {
+    if (!CHG || !Array.isArray(CHG.waves)) return null;
+    var w = CHG.before || 'before';
+    // known to the minute for people from 0.53 (3.12) and later; anyone older joined before every wave
+    if (S.firstAt) CHG.waves.forEach(function (x) { if (S.firstAt >= Date.parse(x.at)) w = x.id; });
+    return w;
+  }
+  function changeOf(ev, p) {
+    if (ev === 'first_open_lesson') return 'first_lesson';
+    if (ev === 'time_pick_shown') return p.reask ? 'reask' : 'tomorrow';
+    if (ev === 'see_you_shown' || ev === 'land_shown') return 'tomorrow';
+    if (ev === 'practical_goal_shown') return /^land_/.test(p.card || '') ? null : 'return_card';
+    if (ev === 'four_weeks_shown') return p.place === 'land' ? null : 'return_card';
+    if (ev === 'push_popup_shown') return p.placement === 'lesson_exit' ? 'exit_offer' : null;
+    if (ev === 'vip_popup_shown') return 'benefits';
+    if (ev === 'quiet_planned') return 'quiet';
+    if (ev === 'lesson_started') return BY_ID[p.lesson_id] && BY_ID[p.lesson_id].f2on ? 'short_lessons' : null;
+    // home is drawn for a moment also under the day-after screen or a popup: it counts once it stayed
+    if (ev === '$screen' && p.$screen_name === 'home' && calm()) setTimeout(function () { if (view === 'home' && !sheetOpen && !document.hidden && calm()) changeMet('calm_path'); }, 1500);
+    return null;
+  }
+  function changeNote(ev, p) {
+    if (!CHG) return;
+    if (cameBackT && (ev === 'push_clicked' || ev === 'widget_opened' || ev === 'shortcut_opened')) {
+      cameBackBy = ev === 'push_clicked' ? (p.kind === 'quiet' ? 'quiet' : 'reminder') : ev === 'widget_opened' ? 'widget' : 'icon_menu';
+      cameBackSend();
+    }
+    var id = changeOf(ev, p);
+    if (id) changeMet(id);
+  }
+  function changeMet(id) {
+    var m = S.met = isRec(S.met) ? S.met : {};
+    if (m[id]) return;
+    m[id] = dayKey(); save();
+    var dn = isDayKey(S.firstDay) ? daysBetween(S.firstDay, m[id]) : null, set = { changes_met: Object.keys(m).sort().join(',') };
+    set['met_' + id] = dn;
+    track('change_met', { change: id, met_n: Object.keys(m).length, $set: set });
+  }
+  // The phone tells which reminder or widget was tapped a moment after the app opens, so came_back waits a few seconds
+  // (or until the app is put away, whichever comes first).
+  var cameBackT = null, cameBackBy = null, cameBackP = null;
+  function cameBackStart(gap, source) {
+    if (!CHG) return;
+    var today = dayKey(), m = isRec(S.met) ? S.met : {};
+    cameBackP = { gap_days: gap, source: source, changes_before: Object.keys(m).filter(function (k) { return m[k] < today; }).sort().join(',') || 'none',
+      lessons_done_before: DATA ? doneCount() : null, reminder_was_on: !!(S.reminder && S.reminder.on) };
+    cameBackBy = source === 'push' ? 'reminder' : OPEN.r || OPEN.g || OPEN.go ? 'link' : 'self';
+    clearTimeout(cameBackT);
+    cameBackT = setTimeout(cameBackSend, 6000);
+  }
+  function cameBackSend() {
+    if (!cameBackT) return;
+    clearTimeout(cameBackT); cameBackT = null;
+    var p = cameBackP; cameBackP = null;
+    p.by = cameBackBy;
+    p.$set = { last_back_by: cameBackBy };
+    track('came_back', p);
   }
   // ---------- 0.54 meaningful days, the recurring user and the feedback invitation ----------
   // Jonathan, 3.12: find 20 people who choose to come back without being asked. The same list as MEANINGFUL in
@@ -1681,6 +1751,7 @@
     p.path_id = S.startUnit != null ? S.startUnit : null;
     if (DATA) p.energy_left = enOn() && !enFree() ? enNow() : null;
     p.reminders_on = !!(S.reminder && S.reminder.on);
+    if (CHG) p.join_wave = joinWave(); // 0.79.2: which versions were live at the first open
     p.fx = fxGroup(); // 0.59: the answer-effects test group
     try { p.rem_ask = remAskGroup(); } catch (e) { /* 0.60: the reminder-ask test group; never stops an event */ }
     try { ['ret', 'val', 'short', 'back', 'flow'].forEach(function (n) { var a = abArm(n); if (a) p[n] = a; }); } catch (e) { /* 0.60: the other tests' groups */ }
@@ -1841,6 +1912,7 @@
       streak_alive: currentStreak() > 0, reminders: !!(S.reminder && S.reminder.on), has_lesson_in_progress: !!S.inProgress,
       goal_due: !!(DATA && paGoalDue()), // 0.53: a goal from the personal step is waiting for its answer today
       $set: { active_days: S.seenDays, last_active_day: today, last_day_n: dn } });
+    if (S.seenDays > 1) cameBackStart(gap, source); // 0.79.2
     // 0.60 (E21): the first open of a later day is a "return"; returnLand() picks it up once home is on the screen
     if (S.seenDays > 1) { retPending = { gap: gap, day: today }; try { sessionStorage.setItem(RET_KEY, today); } catch (e) { /* ignore */ } }
   }
@@ -1916,6 +1988,7 @@
     if (S.acq) { o.acquisition_source = S.acq.s; o.acquisition_detail = S.acq.d || null; }
     if (skinList().length) { o.skin = activeSkin(); o.skins_open = skinsOpenCount(); }
     o.dark_mode = darkMode(); o.time_zone = timeZone();
+    if (CHG) o.join_wave = joinWave(); // 0.79.2
     return o;
   }
   // screens people move between: PostHog's Paths and "screen views" read $screen and $screen_name
@@ -11463,6 +11536,7 @@
   }
   // 0.41: each time the app goes to the background: how long this stretch and the whole visit were, and what was done
   function sessionHidden(how) {
+    cameBackSend(); // 0.79.2: put away within the first seconds of a return: send what is known
     if (!SESS || !SESS.shownAt) return;
     var stretch = Date.now() - SESS.shownAt;
     SESS.visibleMs += stretch; SESS.shownAt = 0;
