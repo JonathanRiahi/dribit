@@ -3231,12 +3231,13 @@
         '<button class="link quiet" data-act="partner-check" data-v="undo" ' + d + '>' + esc(c.undo) + '</button></div></div>';
     }
     // 0.78: after = one line on what happens after the tap (what the partner's page asks for), in place of "opens in the browser"
-    var after = lf && o.after;
+    // 0.81.1: with "what it takes to open" right under the button, that line said the same thing twice
+    var after = lf && !openingOn(p) && o.after, quiet = lf && openingOn(p);
     return '<div class="offer-gate offer-act' + (lf ? ' first' : '') + '" ' + d + '>' +
       '<p class="offer-disc">' + ICON.user + '<span>' + offerFill(p, o.disclosure) + '</span></p>' +
       '<a class="btn' + (lf ? '' : ' ghost') + '" href="' + esc(p.url) + '" target="_blank" rel="noopener sponsored" data-act="partner-link" ' + d + '>' +
         '<span>' + offerFill(p, o.cta) + '</span>' + ICON.ext + '<span class="sr-only"> (' + offerFill(p, o.ctaNote) + ')</span></a>' +
-      (after ? '<p class="offer-note after">' + offerFill(p, o.after) + '</p>' : '<p class="offer-note" aria-hidden="true">' + offerFill(p, o.ctaNote) + '</p>') +
+      (after ? '<p class="offer-note after">' + offerFill(p, o.after) + '</p>' : quiet ? '' : '<p class="offer-note" aria-hidden="true">' + offerFill(p, o.ctaNote) + '</p>') +
       offerOpening(p) +
       (c ? '<button class="link quiet" data-act="partner-check" data-v="undo" ' + d + '>' + esc(c.undo) + '</button>' : '') + '</div>';
   }
@@ -3264,9 +3265,10 @@
     var terms = (o.terms || []).length ? '<ul class="offer-terms">' + o.terms.map(function (t) { return '<li>' + offerFill(p, t) + '</li>'; }).join('') + '</ul>' : '';
     var caution = o.caution && (lf || !o.check || !selfCheck()) ? '<p class="offer-caution">' + ICON.info + '<span>' + offerFill(p, o.caution) + '</span></p>' : '';
     var gate = offerGate(p, optionId, place);
+    // 0.81.1 (Jonathan, 28.12: "יש הרבה טקסט"): what is needed to open stays in sight, the steps and the terms of the benefit wait behind one line
     // 0.78 link first: the disclosure and the link open the offer, the warning right under them, then the steps and the terms
     var body = '<div class="offer-body">' +
-      (lf ? tiles + gate + caution + steps + terms : tiles + steps + terms + caution + gate) +
+      (lf ? tiles + gate + caution + (openingOn(p) && steps + terms ? '<details class="offer-more offer-all"><summary><span>' + esc(CFG.partner.opening.all) + '</span>' + ICON.chevron + '</summary>' + steps + terms + '</details>' : steps + terms) : tiles + steps + terms + caution + gate) +
       (/^https:\/\//.test(p.termsUrl || '') ? '<div class="offer-foot">' +
         (p.termsChecked ? '<p>התנאים נבדקו ב-' + ltr(esc(p.termsChecked)) + '.' + (o.change ? ' ' + offerFill(p, o.change) : '') + '</p>' : '') +
         '<a class="offer-link" href="' + esc(p.termsUrl) + '" target="_blank" rel="noopener" data-act="partner-terms" ' + d + '>' + offerFill(p, o.termsLink || 'התנאים המלאים') + ICON.ext + '</a></div>' : '') +
@@ -3678,7 +3680,7 @@
     openSheet('<div class="compare on-done teaser-sheet"><h3>' + esc(t.C.sheetTitle || t.C.title) + '</h3>' +
       '<div class="eyebrow">' + esc(P.doneEyebrow || 'לא המלצה') + '</div>' +
       '<p class="lead">' + esc(t.ps.length > 1 ? P.doneLeadMany : P.doneLead) + '</p>' +
-      (t.C.first ? '<p class="offer-caution">' + ICON.info + '<span>' + esc(t.C.first) + '</span></p>' : '') +
+      (t.C.first && !(linkFirst() && t.ps.every(openingOn)) ? '<p class="offer-caution">' + ICON.info + '<span>' + esc(t.C.first) + '</span></p>' : '') +
       standCard('done_teaser') + offerList(t.ps, 'done_teaser', true) +
       '<p class="fine">' + esc(P.notRanking) + '</p>' +
       '<button class="link" data-act="unit" data-id="' + esc(P.unitId) + '">' + esc(P.doneBack) + '</button>' +
@@ -9407,8 +9409,8 @@
     var result = est
       ? '<div class="calc-result"><div class="cr-top"><span class="cr-ic"><img src="' + picSrc('money-bag') + '" alt=""></span><span>מגיעים לך בשחרור</span>' +
           '<b class="cr-sum" data-v="' + est.total + '">' + money(est.total) + '</b></div><div class="cr-tiles">' +
-          calcTile('locked', 'פיקדון אישי', est.pikadon, 'רק ל-6 מטרות ב-5 השנים הראשונות, מהיום ה-14') +
-          calcTile('unlocked', 'מענק שחרור', est.grant, 'נכנס לבנק עד 60 יום מהשחרור, לכל מטרה') + '</div></div>'
+          calcTile('locked', 'פיקדון אישי', est.pikadon, 'נעול 5 שנים, חוץ מ-6 מטרות') +
+          calcTile('unlocked', 'מענק שחרור', est.grant, 'נכנס תוך 60&nbsp;יום, לכל מטרה') + '</div></div>'
       : '<div class="calc-result empty"><p>בוחרים סוג שירות, והסכומים יופיעו כאן.</p></div>';
     // 0.81: the question about the grant comes first. Once it is answered its own button leads on, so the line to the deposit lesson steps aside.
     // Before that, both are on the screen, and only the first one has a filled button
@@ -9426,9 +9428,11 @@
           (CALC.loneSoldier ? '<label class="calc-check"><input type="checkbox" data-act="calc-lone"' + (c.lone ? ' checked' : '') + '><span>' + esc(CALC.loneSoldier.label || 'חייל/ת בודד/ה') + '</span></label>' : '') +
           '</details>'
         : '') + result + ask + door +
+      // 0.81.1 (Jonathan, 28.12: "הרבה אותיות קטנות"): in the sheet the small print waits behind one line
+      (ctx === 'sheet' ? '<details class="calc-more calc-how"><summary>זו הערכה. איך חישבנו?</summary>' : '') +
       '<p class="fine">הערכה לפי הסכומים של משרד הביטחון לחודש שירות, נכון ל' + esc(CALC.asOf || '') + ' (נבדקו ב-' + esc(CALC.checked || '') + '). ' +
         'צריך לפחות ' + M.min + ' חודשי שירות, ונספרים עד ' + M.max + ' חודשים לחייל ועד 24 לחיילת. במסלולי הביניים והמפוצל של שירות לאומי-אזרחי הסכומים נמוכים יותר. ' +
-        'הסכומים צמודים למדד. גם המחשבון הרשמי נותן הערכה, והסכום המדויק מופיע באזור האישי באתר האגף.</p>' +
+        'הסכומים צמודים למדד. גם המחשבון הרשמי נותן הערכה, והסכום המדויק מופיע באזור האישי באתר האגף.</p>' + (ctx === 'sheet' ? '</details>' : '') +
       (ctx === 'sheet' && est ? calcToolLinks(!!door) : '') +
       (CALC.officialUrl ? '<a class="btn ghost" href="' + esc(CALC.officialUrl) + '" target="_blank" rel="noopener" data-act="calc-official">למחשבון הרשמי</a>' : '') +
       (ctx === 'sheet' && calcBack && toolInfo(calcBack)
@@ -9445,14 +9449,14 @@
       '<button class="btn' + (est ? ' ghost' : '') + '" data-act="calc-open" data-from="profile">' + (est ? 'לעדכן' : 'לחשב') + '</button></div>';
   }
   function calcSheetInner() {
-    return '<h3>מענק ופיקדון: כמה יהיה לך?</h3><p class="lead">מענק השחרור והפיקדון, משוערים לפי סוג השירות והחודשים. האפליקציה מחשבת, לא אתם.</p>' + calcWidget('sheet');
+    return '<h3>מענק ופיקדון: כמה יהיה לך?</h3>' + calcWidget('sheet');
   }
   // back: a tool that sent here for the estimate (0.10); the sheet's main button returns to it
   var calcBack = null;
   function calcSheet(from, back) {
     if (!calcEnabled()) return;
     calcBack = back || null;
-    calcFrom = from || view; calcDoorSent = false; grantAskSent = false;
+    calcFrom = from || view; calcDoorSent = false; grantAskSent = false; grantPart = null; grantPartSent = false;
     track('calculator_opened', { from: from || view, has_estimate: !!(S.calc && S.calc.type) });
     openSheet(calcSheetInner(), 'tall');
     calcDoorWatch();
@@ -9482,7 +9486,7 @@
     return '<div class="calc-door"><p class="cd-title">' + esc(D.title) + '</p><p class="cd-sub">' + esc(D.text) + '</p>' +
       (picks ? '<ul class="cd-picks">' + picks + '</ul>' : '') +
       '<button class="btn' + (quiet ? ' ghost' : '') + '" data-act="tool-next-lesson" data-id="' + esc(l.id) + '" data-tool="discharge">' + ICON.play + esc(on ? D.resume : D.button) + '</button>' +
-      '<p class="fine center">' + esc((D.note || '').replace('{min}', lessonMinutes(l))) + '</p></div>';
+      (D.note ? '<p class="fine center">' + esc(D.note.replace('{min}', lessonMinutes(l))) + '</p>' : '') + '</div>';
   }
   // counted once it was really on the screen: it sits under the choices, and a small phone has to scroll to it
   function calcDoorWatch() {
@@ -9502,30 +9506,31 @@
   // the only money here that can be invested (the pikadon is locked to six goals for five years), so the question is about
   // it: investing part of it is the big box, with one round example and the button that opens lesson 2.4. Saving, enjoying
   // it and "not sure yet" sit under it, each with its own lesson. After 2.4 the same box leads to the offers.
-  // The example is the same for everyone on purpose: a share of the person's own grant would read as advice.
+  // 0.81.1: the example comes from the person's own grant (Jonathan, 28.12: "אם המענק שלי זה 17,800, למה אני צריך להשקיע
+  // רק 3,000?"). A slider picks how much of it, from nothing to all of it, so the app never says what share is right.
   // Kept on the device only (S.grant).
   // Events: grant_ask_shown, grant_answered, grant_lesson_tapped, grant_lesson_started. Never a sum.
-  var GA = CALC.grantAsk || { enabled: false }, grantAskSent = false, grantEye = null;
+  var GA = CALC.grantAsk || { enabled: false }, grantAskSent = false, grantEye = null, grantPart = null, grantPartSent = false, GRANT_STEP = 100;
   function grantOn() { return !!(calcEnabled() && GA.enabled && (GA.options || []).length && !IN_FRAME && S.status !== 'civ'); }
   function grantAnswer() { return S.grant && optById(GA.options, S.grant.a); }
   function grantLesson(o) { return (o && o.lessons || []).map(function (id) { return BY_ID[id]; }).filter(function (l) { return shown(l) && !isDone(l.id); })[0] || null; }
   function grantOffers(o) { var side = o && o.offers ? BY_ID[(o.lessons || [])[0]] : null; return side && teaserInfo(side) && !vipLocked() ? side : null; }
   // one green panel for every state: the picture, what it is, and one filled button
   function grantPanel(pic, title, sub, body) {
-    return '<div class="grant-big"><div class="grant-head"><img src="' + esc(picSrc(pic)) + '" alt=""><div><b>' + esc(title) + '</b><span>' + esc(sub) + '</span></div></div>' + body + '</div>';
+    return '<div class="grant-big"><div class="grant-head"><img src="' + esc(picSrc(pic)) + '" alt=""><div><b>' + esc(title) + '</b>' + (sub ? '<span>' + esc(sub) + '</span>' : '') + '</div></div>' + body + '</div>';
   }
   function grantBtn(act, id, label, note) {
-    return '<button class="btn" data-act="' + act + '"' + (id ? ' data-id="' + esc(id) + '" data-from="calculator"' : '') + '>' + esc(label) + '</button><p class="fine center">' + esc(note) + '</p>';
+    return '<button class="btn" data-act="' + act + '"' + (id ? ' data-id="' + esc(id) + '" data-from="calculator"' : '') + '>' + esc(label) + '</button>' + (note ? '<p class="fine center">' + esc(note) + '</p>' : '');
   }
   function grantAskHtml(est) {
     if (!grantOn() || calcBack || !(est.grant > 0)) return '';
     var o = grantAnswer(), big = GA.options.filter(function (x) { return x.big; })[0], l = grantLesson(o), side = !l && grantOffers(o);
     var link = function (act, v, t) { return '<button class="link" data-act="' + act + '" data-v="' + v + '">' + esc(t) + '</button>'; };
     var wrap = function (title, body) {
-      return '<div class="grant-ask"><div class="grant-top"><p>' + esc(GA.sum).replace('{grant}', money(est.grant)) + '</p><h4>' + esc(title) + '</h4></div>' + body + '</div>';
+      return '<div class="grant-ask"><h4>' + esc(title) + '</h4>' + body + '</div>';
     };
-    if (!o) return wrap(GA.title, (big ? grantBig(big) : '') + '<div class="grant-tiles">' + GA.options.map(function (x) {
-      return x.big || !x.pic ? '' : '<button class="opt" data-act="grant-answer" data-v="' + esc(x.id) + '"><img src="' + esc(picSrc(x.pic)) + '" alt=""><b>' + esc(x.label) + '</b><span>' + esc(x.sub) + '</span></button>';
+    if (!o) return wrap(GA.title, (big ? grantBig(big, est.grant) : '') + '<div class="grant-tiles">' + GA.options.map(function (x) {
+      return x.big || !x.pic ? '' : '<button class="opt" data-act="grant-answer" data-v="' + esc(x.id) + '"><img src="' + esc(picSrc(x.pic)) + '" alt=""><b>' + esc(x.label) + '</b></button>';
     }).join('') + '</div>' + GA.options.map(function (x) { return x.big || x.pic ? '' : link('grant-answer', esc(x.id), x.label); }).join(''));
     var undo = link('grant-answer', 'undo', GA.change), on = l && S.inProgress && S.inProgress.lessonId === l.id, D = o.done;
     if (side && D) return wrap(D.title, grantPanel(D.pic, D.label, D.sub, '<p>' + esc(o.after) + '</p>' + grantBtn('teaser', side.id, GA.offersButton, CFG.partner.doneEyebrow)) + undo);
@@ -9533,12 +9538,27 @@
       l ? grantBtn('grant-lesson', l.id, on ? 'להמשיך את השיעור' : 'לשיעור: ' + l.title.split(':')[0], 'שיעור של ' + lessonMinutes(l) + ' דקות') : '') +
       (big && big !== o ? link('grant-start', big.id, GA.alsoInvest) : '') + undo);
   }
-  // investing: the example in two boxes like on the partners' cards, and a button that starts right away
-  function grantBig(o) {
-    var l = grantLesson(o), E = o.example;
-    return grantPanel(o.pic, o.label, o.sub, (E ? '<div class="offer-tiles"><div class="offer-tile"><span>' + esc(E.put) + '</span><b>' + esc(E.sum) + '</b></div><div class="offer-tile get"><span>' + esc(E.later) + '</span><b>' + esc(E.got) + '</b></div></div>' +
-      '<p class="fine">' + esc(E.note) + '</p>' : '') +
+  // investing: how much of the grant (a slider), what it could be in ten years, and a button that starts right away
+  function grantPartNow(grant) { return Math.max(GRANT_STEP, Math.min(grant, Math.round(grant * (grantPart == null ? .5 : grantPart) / GRANT_STEP) * GRANT_STEP)); }
+  function grantLater(v) { var E = GA.example; return money(Math.round(v * Math.pow(1 + E.rate, E.years) / 100) * 100); }
+  function grantBig(o, grant) {
+    var l = grantLesson(o), E = GA.example, v = grantPartNow(grant);
+    return grantPanel(o.pic, o.label, '', (E ? '<div class="grant-ex"><div class="offer-tiles"><div class="offer-tile"><span>' + esc(E.put) + '</span><b data-g="put">' + leftShek(v) + '</b></div>' +
+      '<div class="offer-tile get"><span>' + esc(E.later) + '</span><b data-g="got">' + grantLater(v) + '</b></div></div>' +
+      '<input type="range" class="left-range" dir="rtl" min="' + GRANT_STEP + '" max="' + grant + '" step="' + GRANT_STEP + '" value="' + v + '" data-act="grant-range" aria-label="' + esc(E.label) + '" aria-valuetext="' + v + ' שקלים" style="--p:' + leftPct(v, GRANT_STEP, grant) + '">' +
+      '<p>' + esc(E.note) + '</p></div>' : '') +
       grantBtn('grant-start', '', l || !grantOffers(o) ? o.button : GA.offersButton, l ? o.buttonNote.replace('{min}', lessonMinutes(l)) : CFG.partner.doneEyebrow));
+  }
+  // only the two sums and the bar move, nothing is drawn again under the thumb. The sum itself is never sent
+  function grantRanged(el, final) {
+    var v = Math.round(+el.value), max = +el.max, box = el.closest('.grant-ex');
+    if (!isFinite(v) || !box || !(max > 0)) return;
+    grantPart = v / max;
+    el.style.setProperty('--p', leftPct(v, +el.min, max));
+    el.setAttribute('aria-valuetext', v + ' שקלים');
+    box.querySelector('[data-g="put"]').innerHTML = leftShek(v);
+    box.querySelector('[data-g="got"]').innerHTML = grantLater(v);
+    if (final && !grantPartSent) { grantPartSent = true; track('grant_example_moved', { share: grantPart > .75 ? 'most' : grantPart > .5 ? 'over_half' : grantPart > .25 ? 'under_half' : 'little', lessons_done: doneCount() }); }
   }
   function grantSet(v) {
     var est = calcEstimate(S.calc && calcState()), prev = S.grant && S.grant.a || null;
@@ -9601,7 +9621,7 @@
   function calcRefresh() {
     var el = document.querySelector('#sheet .calc') || (root && root.querySelector('.calc'));
     if (!el) return;
-    var more = el.querySelector('details'), was = el.querySelector('.cr-sum');
+    var more = el.querySelector('.calc-more:not(.calc-how)'), was = el.querySelector('.cr-sum');
     el.outerHTML = calcWidget(el.getAttribute('data-ctx') || 'sheet', !!(more && more.open));
     calcRoll(was ? +was.getAttribute('data-v') : null);
     calcDoorWatch();
@@ -11630,6 +11650,7 @@
   function onInput(e) {
     if (e.target.getAttribute && e.target.getAttribute('data-act') === 'tool-num') { toolTyped(e.target, false); return; }
     if (e.target.getAttribute && e.target.getAttribute('data-act') === 'tool-range') { leftRanged(e.target, false); return; }
+    if (e.target.getAttribute && e.target.getAttribute('data-act') === 'grant-range') { grantRanged(e.target, false); return; }
     if (e.target.classList && e.target.classList.contains('num') && session) {
       var st = step();
       st.input = e.target.value;
@@ -11983,6 +12004,7 @@
       var ca = e.target.getAttribute && e.target.getAttribute('data-act');
       if (ca === 'tool-num') toolTyped(e.target, true);
       else if (ca === 'tool-range') leftRanged(e.target, true);
+      else if (ca === 'grant-range') grantRanged(e.target, true);
       // 0.49: the enlistment month and year are plain <select>s (the phone's own wheel)
       else if (ca === 'tool-sel' && e.target.getAttribute('data-id') === 'left' && /^(ed|em|ey)$/.test(e.target.getAttribute('data-k') || '')) {
         var sk = e.target.getAttribute('data-k'), sv = +e.target.value || null;
