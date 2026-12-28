@@ -62,6 +62,22 @@ const USED = "event IN ('tool_used', 'tool_completed', 'calculator_used')";
   const ILP = `person_id IN (SELECT person_id FROM (${PPL}))`;
   const NEWP = `person_id IN (SELECT person_id FROM (${PPL}) WHERE d0 >= toDate('2026-11-19'))`;
 
+  // 0. from the grant calculator to the lesson on the deposit (0.80, config.calculator.lessonDoor). Within 24 hours of seeing the line.
+  await section('0. מהמחשבון לשיעור על הפיקדון (0.80): מי שראה את השורה, לפי מה שהיה לו באותו רגע',
+    ['had finished a lesson', 'iPhone app', 'people', 'tapped', '% tapped', 'started the lesson', '% started', 'finished it', '% finished'], `
+    SELECT if(before > 0, 'yes', 'no') AS b, app, count(), countIf(tp), round(100 * countIf(tp) / count()), countIf(st), round(100 * countIf(st) / count()), countIf(fn), round(100 * countIf(fn) / count())
+    FROM (
+      SELECT s.person_id AS pid, any(s.before) AS before, any(s.app) AS app,
+        countIf(e.event = 'calc_lesson_tapped' AND e.timestamp >= s.t0 AND e.timestamp < s.t0 + INTERVAL 1 DAY) > 0 AS tp,
+        countIf(e.event = 'lesson_started_from_tool' AND e.timestamp >= s.t0 AND e.timestamp < s.t0 + INTERVAL 1 DAY) > 0 AS st,
+        countIf(e.event = 'lesson_completed' AND e.timestamp >= s.t0 AND e.timestamp < s.t0 + INTERVAL 1 DAY) > 0 AS fn
+      FROM (SELECT person_id, min(timestamp) AS t0, argMin(toFloat(properties.lessons_done), timestamp) AS before, argMin(${P('native')}, timestamp) = 'ios' AS app
+        FROM events WHERE event = 'calc_lesson_shown' AND ${FROM19} AND ${T} AND ${ILP} GROUP BY person_id) s
+      LEFT JOIN (SELECT person_id, event, timestamp FROM events WHERE ${FROM19} AND ${T} AND (event = 'calc_lesson_tapped'
+        OR (event = 'lesson_started_from_tool' AND ${P('tool_id')} = 'discharge') OR (event = 'lesson_completed' AND ${P('lesson_id')} = '2.1'))) e ON e.person_id = s.person_id
+      GROUP BY s.person_id
+    ) GROUP BY b, app ORDER BY b, app`);
+
   // 1. how many reach the tools page at all
   await section('1. מי מגיע לעמוד הכלים: חדשים מישראל מאז 19.11 (כמה מהם ראו את העמוד אי פעם, פתחו כלי, השתמשו בכלי)',
     ['group', 'people', 'saw the tools page', '% saw', 'opened a tool (any way)', '% opened', 'used a tool (got a result)', '% used', 'came back to a tool on another day', 'went from a tool to a lesson'], `

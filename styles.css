@@ -834,6 +834,12 @@ details.calc-more > :not(summary) { margin-top: 10px; }
 .calc-row small { grid-column: 1 / -1; color: var(--ink-3); font-size: 13px; line-height: 1.4; }
 .calc-row.total { border-top: 1px solid var(--line); padding-top: 8px; }
 .calc-row.total b { font-size: 24px; color: var(--brand); }
+/* 0.80: from the result to the lesson on the deposit */
+.calc-door { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: var(--r-md); background: var(--surface); border: 2px solid var(--line); }
+.calc-door p { font-size: 15.5px; line-height: 1.45; color: var(--ink-2); }
+.calc-door .cd-sum { font-family: var(--font-display); font-weight: 600; font-size: 20px; color: var(--ink); }
+.calc-door .btn { margin-top: 4px; }
+.calc-door .fine { font-size: 13px; color: var(--ink-3); }
 .calc-card .rc-ic { background: var(--gold-soft); color: var(--gold-ink); }
 .page > .calc-card { margin-top: 0; }
 .explain-card .calc { margin-top: 4px; }
