@@ -208,7 +208,9 @@ const V53 = (v) => `match(${v}, '^(0\\\\.(5[3-9]|[6-9][0-9])|[1-9])')`;
       countIf(${LT} AND arrayExists(x -> x >= addDays(d0, 2) AND x <= addDays(d0, 7), lds)), countIf(${R.w1('d0', 'ds', 'td')}), ${R.pct(`countIf(${R.w1('d0', 'ds', 'td')})`, E7)},
       countIf(${R.can7('d0', 'td')} AND ${RD} >= 2), countIf(${LT} AND ${RD} >= 2),
       countIf(NOT ${R.can7('d0', 'td')} AND ${R.can1('d0', 'td')} AND NOT has(ds, addDays(d0, 1)) AND ${RD} >= 1)
-    FROM (${LATER}) ARRAY JOIN arrayFilter(x -> x != '', ['1 IL all', if(ia, '2 iPhone app', '')]) AS g ARRAY JOIN ${by} AS b WHERE ${where} GROUP BY b, g ORDER BY g, b`);
+    FROM (
+      SELECT d0, ds, td, lds, ia, b FROM (SELECT d0, ds, td, lds, ia FROM (${LATER}) WHERE ${where}) ARRAY JOIN ${by} AS b
+    ) ARRAY JOIN arrayFilter(x -> x != '', ['1 IL all', if(ia, '2 iPhone app', '')]) AS g GROUP BY b, g ORDER BY g, b`);
   try {
     print('חזרו בשבוע הראשון, אבל לא למחרת (ימים 2 עד 7). חדשים מישראל, רק מי שהשבוע הראשון שלו כבר נגמר',
       ['joined', 'segment', 'new', 'first week over', 'back the next day', 'NOT the next day, back on days 2-7', '%', 'of them finished a lesson on days 2-7', 'back at all in week 1', '%',
