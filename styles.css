@@ -826,20 +826,38 @@ details.calc-more summary { cursor: pointer; font-weight: 700; color: var(--ink-
 details.calc-more > :not(summary) { margin-top: 10px; }
 .calc-check { display: flex; align-items: center; gap: 10px; font-weight: 600; }
 .calc-check input { width: 22px; height: 22px; accent-color: var(--brand); }
-.calc-result { background: var(--example-bg); border-radius: var(--r-md); padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; border-inline-start: 4px solid var(--brand); }
-.calc-result.empty p { color: var(--ink-3); font-size: 15px; }
-.calc-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: baseline; }
-.calc-row span { font-weight: 700; font-size: 16px; }
-.calc-row b { font-family: var(--font-display); font-weight: 600; font-size: 20px; font-variant-numeric: tabular-nums; }
-.calc-row small { grid-column: 1 / -1; color: var(--ink-3); font-size: 13px; line-height: 1.4; }
-.calc-row.total { border-top: 1px solid var(--line); padding-top: 8px; }
-.calc-row.total b { font-size: 24px; color: var(--brand); }
+/* 0.80: the result is a green banner like the unit banners: the sum in the middle, two tiles under it */
+.calc-result { border-radius: var(--r-lg); padding: 18px 12px 12px; display: flex; flex-direction: column; gap: 14px; background: #0E6E58; color: #fff; box-shadow: 0 4px 0 #08503F; }
+.calc-result.in { animation: verdict-in .35s cubic-bezier(.2, .9, .3, 1.2); }
+.calc-result.in .cr-ic { animation: pop .5s .1s backwards cubic-bezier(.2, .9, .3, 1.4); }
+.calc-result.empty { padding: 14px; background: var(--example-bg); box-shadow: none; }
+.calc-result.empty p { color: var(--ink-3); font-size: 15px; text-align: center; }
+.cr-top { display: flex; flex-direction: column; align-items: center; text-align: center; font-size: 17px; font-weight: 700; }
+.cr-ic { width: 72px; height: 72px; margin-bottom: 8px; border-radius: 50%; display: grid; place-items: center; background: #FCEFC7; }
+.cr-ic img { width: 46px; height: 46px; }
+.cr-sum { font-family: var(--font-display); font-weight: 600; font-size: clamp(42px, 14vw, 54px); line-height: 1.1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cr-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.cr-tile { display: flex; flex-direction: column; gap: 3px; padding: 12px; border-radius: var(--r-md); background: var(--surface); color: var(--ink); }
+.cr-tile span { display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 700; }
+.cr-tile img { width: 20px; height: 20px; }
+.cr-tile b { font-family: var(--font-display); font-weight: 600; font-size: clamp(19px, 5.6vw, 22px); line-height: 1.25; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cr-tile small { font-size: 13.5px; line-height: 1.4; color: var(--ink-2); }
+/* 0.80: from the result to the lesson on the deposit */
+.calc-door { display: flex; flex-direction: column; gap: 12px; padding: 16px 14px 14px; border-radius: var(--r-lg); background: var(--surface); border: 2px solid var(--line); }
+.calc-door p { font-size: 15.5px; line-height: 1.4; color: var(--ink-2); }
+.calc-door .cd-title { font-family: var(--font-display); font-weight: 600; font-size: 22px; line-height: 1.3; color: var(--ink); text-align: center; }
+.calc-door .cd-sub { margin-top: -10px; text-align: center; }
+.cd-picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.cd-picks li { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 4px 10px; border-radius: var(--r-md); background: var(--q-coral-soft); font-family: var(--font-display); font-weight: 600; font-size: 16px; line-height: 1.2; text-align: center; }
+.cd-picks li:nth-child(2) { background: var(--q-blue-soft); }
+.cd-picks li:nth-child(3) { background: var(--gold-soft); }
+.cd-picks img { width: 38px; height: 38px; }
+.calc-door .fine { margin-top: 2px; font-size: 14px; color: var(--ink-2); }
 .calc-card .rc-ic { background: var(--gold-soft); color: var(--gold-ink); }
 .page > .calc-card { margin-top: 0; }
 .explain-card .calc { margin-top: 4px; }
 .explain-card .calc p, .explain-card .calc .fine { font-size: 13.5px; line-height: 1.5; color: var(--ink-3); }
 .explain-card .calc-result.empty p { font-size: 15px; }
-.explain-card .calc-row small { font-size: 13px; }
 
 /* ---------- v0.5: points box in the lesson preview ---------- */
 .pts-box { background: var(--gold-soft); border-radius: var(--r-md); padding: 12px 14px 6px; display: flex; flex-direction: column; gap: 4px; }
@@ -2849,6 +2867,42 @@ p.land-again svg { width: 20px; height: 20px; flex: none; }
   .sy-txt b { font-size: 15.5px; } .tm-top h1 { font-size: 23px; } .tm-top p { font-size: 15.5px; } .tm-note { margin-top: 12px; }
   .land-wrap { gap: 10px; } .land-num { padding: 12px; }
 }
+
+/* ---------- 0.81: the question about the grant under the calculator, and what it takes to open an account ---------- */
+.grant-ask { display: flex; flex-direction: column; gap: 12px; padding-top: 6px; }
+.grant-top { text-align: center; }
+.grant-top p { font-size: 15.5px; line-height: 1.4; color: var(--ink-2); }
+.grant-top h4 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 24px; line-height: 1.3; color: var(--ink); }
+.grant-big { display: flex; flex-direction: column; gap: 12px; padding: 16px 14px 14px; border-radius: var(--r-lg); background: var(--brand-soft); }
+.grant-big p { font-size: 15.5px; line-height: 1.45; color: var(--ink-2); }
+.grant-big .fine { text-wrap: balance; font-size: 14px; line-height: 1.4; color: var(--ink-2); }
+.grant-big .btn + .fine { margin-top: -2px; }
+.grant-head { display: flex; align-items: center; gap: 12px; }
+.grant-head img { flex: none; width: 60px; height: 60px; }
+.grant-head div { display: flex; flex-direction: column; gap: 2px; }
+.grant-head b { font-family: var(--font-display); font-weight: 600; font-size: 20px; line-height: 1.3; color: var(--ink); }
+.grant-head span { text-wrap: balance; font-size: 15.5px; line-height: 1.4; color: var(--ink-2); }
+.grant-big .offer-tile { background: var(--surface); }
+.grant-big .offer-tile.get { background: var(--gold-soft); }
+.grant-big .offer-tile span { font-size: 14px; line-height: 1.35; color: var(--ink-2); }
+.grant-big .offer-tile b { font-family: var(--font-display); font-size: 24px; font-weight: 600; line-height: 1.2; color: var(--ink); }
+.grant-big .offer-tile.get b, .grant-big .offer-tile.get span { color: var(--gold-ink); }
+.grant-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.grant-tiles .opt { flex-direction: column; justify-content: flex-start; text-align: center; gap: 2px; padding: 14px 8px 12px; }
+.grant-tiles img { width: 48px; height: 48px; margin-bottom: 6px; }
+.grant-tiles b { font-family: var(--font-display); font-weight: 600; font-size: 18px; color: var(--ink); }
+.grant-tiles span { font-size: 14.5px; line-height: 1.35; color: var(--ink-2); }
+.grant-ask .link { align-self: center; min-height: 44px; font-size: 16px; }
+.grant-ask .link + .link { margin-top: -12px; }
+.offer-opening { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 2px solid var(--line); border-radius: var(--r-md); background: var(--surface); text-align: start; }
+.offer-opening > b { font-size: 16.5px; color: var(--ink); }
+.offer-opening dl { margin: 0; display: flex; flex-direction: column; }
+.offer-opening dt { font-size: 14px; font-weight: 700; color: var(--ink); }
+.offer-opening dd { margin: 1px 0 10px; font-size: 15px; line-height: 1.45; color: var(--ink-2); }
+.offer-opening dd:last-child { margin-bottom: 0; }
+.offer-opening p { display: flex; gap: 8px; margin: 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 14.5px; line-height: 1.45; color: var(--ink); }
+.offer-opening p svg { width: 18px; height: 18px; flex: none; margin-top: 2px; color: var(--ink-3); }
+.sy-foot .btn.ghost { margin-top: 10px; }
 
 /* ---------- 0.82: the popup that offers the iPhone's streak widget (config.widgetAsk) ----------
    The picture is the real widget (ios/Shared/StreakViews.swift) with today's own numbers, beside the app's icon. */
