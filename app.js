@@ -283,7 +283,12 @@
       // 0.78 the last tap on a partner's link, for "how did it go?" (config.partner.followup): { id: the partner, place,
       // at: ms of the tap, n: times the question showed, next: ms from which it may show (null = no more), ans, where,
       // re: "not yet" was already asked again }. Stays on this device: never in transfer codes.
-      ptap: null
+      ptap: null,
+      // 0.81 the plan for the discharge grant (config.calculator.grantAsk): { a: the answer, day, d / m / y: the discharge as
+      // the person set it (null = worked out from the enlistment in S.tools.left), asked: how many of the "did it arrive?"
+      // moments already showed, got: the day they said the money is in }. Stays on this device: never in transfer codes, and
+      // the date is never sent.
+      grant: null
     };
   }
   // what a transfer code carries to another browser or phone. Never the reminder (it belongs to this browser),
@@ -432,6 +437,10 @@
     s.ptap = isRec(pt) && okWord(pt.id) && num0(pt.at) > 1.7e12 && pt.at <= Date.now() + 864e5 ? { id: pt.id, place: okWord(pt.place) ? pt.place : null,
       at: pt.at, n: Math.floor(num0(pt.n)), next: num0(pt.next) > 1.7e12 ? pt.next : null, ans: okWord(pt.ans) ? pt.ans : null,
       where: okWord(pt.where) ? pt.where : null, re: pt.re === true } : null;
+    // 0.81 the plan for the grant
+    var gr = s.grant, grIn = function (v, a, b) { return typeof v === 'number' && v >= a && v <= b ? Math.round(v) : null; };
+    s.grant = isRec(gr) && (gr.a == null || okWord(gr.a)) ? { a: gr.a || null, day: isDayKey(gr.day) ? gr.day : null, d: grIn(gr.d, 1, 31), m: grIn(gr.m, 1, 12), y: grIn(gr.y, 2000, 2100),
+      asked: Math.floor(num0(gr.asked)), got: isDayKey(gr.got) ? gr.got : null } : null;
   }
   // 0.50 the personal step: id = which step (config.practicalAction.id), day = the day it was shown, amount = the ₪ a day
   // the person tapped (null = skipped), goal = the goal they picked (null = none), goalDay = the day the goal was set (it
@@ -968,7 +977,7 @@
     var aud = function (x) { return !x.audience || x.audience.indexOf(status) >= 0; };
     var units = orderedUnits(CFG.startUnit && CFG.startUnit[status] != null ? CFG.startUnit[status] : null);
     for (var i = 0; i < units.length; i++) {
-      var ls = units[i].lessons.filter(aud);
+      var ls = units[i].lessons.filter(aud).filter(function (x) { return !x.side; });
       if (!ls.length) continue;
       var l = ls[0];
       var scr = l.screens.filter(function (s) { return aud(s) && f2Has(s) && (s.type !== 'calculator' || calcEnabled()); });
@@ -1065,13 +1074,18 @@
         });
         BY_ID[l.id] = l;
       });
-      var vis = u.lessons.filter(visible);
+      var vis = u.lessons.filter(visible).filter(function (l) { return !l.side; });
       if (!vis.length) return;
       u.vis = vis;
       u.n = UNITS.length + 1;
       UNITS.push(u);
-      vis.forEach(function (l, i) {
-        l.n = i + 1;
+      vis.forEach(function (l, i) { l.n = i + 1; addLesson(l); });
+    });
+    // 0.81: a side lesson ("side": true in lessons.json) is not a circle on the path and never "the next lesson". It opens
+    // only from the place that offers it (2.4: the grant calculator, "להשקיע"). It comes last here, so nothing on the path
+    // moves; its points, its review questions and "done" work like in any other lesson.
+    UNITS.forEach(function (u) { u.lessons.filter(visible).forEach(function (l) { if (l.side) { l.n = 0; addLesson(l); } }); });
+    function addLesson(l) {
         l.order = LESSONS.length;
         l.vScreens = l.screens.filter(screenShown).filter(f2Has);
         // 0.80: before the status question a card written once per status (2.1 "now": in service / discharged) showed twice.
@@ -1090,13 +1104,15 @@
         l.rQuestions = (RB.questions[l.id] || []).filter(function (q) { return !QUESTIONS[q.id] && visible(q) && (!q.at || cards[q.at]); });
         l.rQuestions.forEach(function (q) { q.lessonId = l.id; q.bank = true; });
         LESSONS.push(l);
-      });
-    });
+    }
     LESSONS.forEach(function (l) {
       l.rQuestions = l.rQuestions.filter(function (q) { if (QUESTIONS[q.id]) return false; QUESTIONS[q.id] = q; return true; });
     });
   }
   function shown(l) { return !!l && LESSONS.indexOf(l) >= 0; }
+  function pathLessons() { return LESSONS.filter(function (l) { return !l.side; }); }
+  // "יחידה 2 · שיעור 1"; a side lesson has no number on the path
+  function lessonWhere(l) { return l.side ? 'שיעור קצר' : 'יחידה ' + l.unit.n + ' · שיעור ' + l.n; }
 
   // ---------- Glossary (0.19) ----------
   // Daniel (1.11): "בשאלות הוא ישר קופץ לקרן כספית, אשראי מתגלגל... אבל לא מסביר מה זה". Every term in lessons.json
@@ -1273,7 +1289,7 @@
   }
   function isDone(id) { return !!(S.lessons[id] && S.lessons[id].done); }
   function currentLesson() {
-    for (var i = 0; i < LESSONS.length; i++) if (!isDone(LESSONS[i].id)) return LESSONS[i];
+    for (var i = 0; i < LESSONS.length; i++) if (!LESSONS[i].side && !isDone(LESSONS[i].id)) return LESSONS[i];
     return null;
   }
   function isUnlocked(l) {
@@ -1411,6 +1427,7 @@
     if (ev === 'vip_popup_shown') return 'benefits';
     if (ev === 'quiet_planned') return 'quiet';
     if (ev === 'calc_lesson_shown') return 'calc_lesson';
+    if (ev === 'grant_ask_shown') return 'grant_ask';
     if (ev === 'lesson_started') return BY_ID[p.lesson_id] && BY_ID[p.lesson_id].f2on ? 'short_lessons' : null;
     // home is drawn for a moment also under the day-after screen or a popup: it counts once it stayed
     if (ev === '$screen' && p.$screen_name === 'home' && calm()) setTimeout(function () { if (view === 'home' && !sheetOpen && !document.hidden && calm()) changeMet('calm_path'); }, 1500);
@@ -1943,9 +1960,12 @@
     // 0.78 'follow': someone who tapped a partner's link a day or more ago is asked how it went, in place of the lesson
     // card of this open. Yesterday's goal and the day-after landing still come first.
     var fu = ok && !push && !goal && !landDue() && followDue();
-    var land = !ok ? 'none' : push ? 'push' : landDue() ? 'full' : goal ? 'goal' : fu ? 'follow' : ok && paWeeksDue() ? 'weeks' : arm === 'focus' ? 'lesson' : 'base'; // weeks (0.74.1): its own button opens the lesson
+    // 0.81 'grant': around the day the discharge grant should be in the bank, "did it arrive?" takes the lesson card's place
+    var gd = ok && !push && !goal && !landDue() && grantDue();
+    var land = !ok ? 'none' : push ? 'push' : landDue() ? 'full' : goal ? 'goal' : gd ? 'grant' : fu ? 'follow' : ok && paWeeksDue() ? 'weeks' : arm === 'focus' ? 'lesson' : 'base'; // weeks (0.74.1): its own button opens the lesson
     track('return_open', { land: land, eligible: ok, gap_days: r.gap, lessons_done_before: doneCount(), has_lesson_in_progress: !!S.inProgress, goal_due: goal, status_set: !!S.status });
     if (land === 'full') return landOpen('return');
+    if (land === 'grant') return grantLand('open');
     if (land === 'follow') {
       openAsked = true; // nothing else over home in this open
       setTimeout(function () { if (view === 'home' && !sheetOpen && !tour) followSheet(); }, 500);
@@ -2831,7 +2851,7 @@
       html += '<div class="unit-end' + (unitDone ? ' won' : '') + '">' + ICON.trophy + '<span>' + (unitDone ? 'סיימת את היחידה' : 'סוף יחידה ' + u.n) + '</span></div>';
       html += '</div></section>';
     });
-    html += '<p class="course-end">' + (cur ? 'עוד ' + (LESSONS.length - doneCount()) + ' שיעורים עד סוף הקורס' : 'סיימת את כל הקורס. כל הכבוד!') + '</p>';
+    html += '<p class="course-end">' + (cur ? 'עוד ' + pathLessons().filter(function (l) { return !isDone(l.id); }).length + ' שיעורים עד סוף הקורס' : 'סיימת את כל הקורס. כל הכבוד!') + '</p>';
     if (CFG.about) html += '<p class="fine center about-link"><button class="legal-line" data-act="about" data-from="home_bottom">' + ICON.user + esc(CFG.about.link) + '</button></p>';
     return html;
   }
@@ -2944,7 +2964,7 @@
         : '<button class="btn' + (replay ? ' gold' : '') + '" data-act="start" data-id="' + esc(l.id) + '">' + (replay ? (rec && rec.skipped ? 'ללמוד את השיעור' : 'לעשות שוב') : 'התחל שיעור') + '</button>';
     var enChip = !enOn() || enHidden() ? '' : enFree() ? '<span class="chip">' + batteryIcon(1, 1, true) + 'בלי סוללה ' + (EN.freeFirstDay && S.firstDay === dayKey() ? 'היום' : 'בינתיים') + '</span>'
       : ip || !enNow() ? '' : '<span class="chip">' + batteryIcon(1, 1) + 'צורך פס אחד (יש לך ' + enNow() + ')</span>';
-    openSheet('<div class="eyebrow">' + (from === 'return' ? (ip ? 'טוב שחזרת · השיעור שהתחלת מחכה לך' : 'טוב שחזרת · השיעור הבא שלך') : 'יחידה ' + l.unit.n + ' · שיעור ' + l.n) + '</div>' +
+    openSheet('<div class="eyebrow">' + (from === 'return' ? (ip ? 'טוב שחזרת · השיעור שהתחלת מחכה לך' : 'טוב שחזרת · השיעור הבא שלך') : lessonWhere(l)) + '</div>' +
       '<h3>' + esc(l.title) + '</h3>' +
       '<p class="lead">' + esc(l.what) + '</p>' +
       '<div class="chips"><span class="chip">' + ICON.clock + 'כ-' + lessonMinutes(l) + ' דקות</span>' +
@@ -3222,7 +3242,19 @@
       '<a class="btn' + (lf ? '' : ' ghost') + '" href="' + esc(p.url) + '" target="_blank" rel="noopener sponsored" data-act="partner-link" ' + d + '>' +
         '<span>' + offerFill(p, o.cta) + '</span>' + ICON.ext + '<span class="sr-only"> (' + offerFill(p, o.ctaNote) + ')</span></a>' +
       (after ? '<p class="offer-note after">' + offerFill(p, o.after) + '</p>' : '<p class="offer-note" aria-hidden="true">' + offerFill(p, o.ctaNote) + '</p>') +
+      offerOpening(p) +
       (c ? '<button class="link quiet" data-act="partner-check" data-v="undo" ' + d + '>' + esc(c.undo) + '</button>' : '') + '</div>';
+  }
+  // 0.81 (config.partner.opening): right under the button, what it takes to open there: how long, what to prepare, how much
+  // to deposit, and what if I change my mind. A friend of Jonathan's opened an account during his service and got stuck
+  // because his ID card was at home: the last line is about that.
+  function openingOn(p) { var O = CFG.partner && CFG.partner.opening; return !!(O && O.enabled && p && p.offer && (p.offer.opening || []).length); }
+  function offerOpening(p) {
+    if (!openingOn(p)) return '';
+    var O = CFG.partner.opening;
+    return '<div class="offer-opening"><b>' + offerFill(p, O.title) + '</b><dl>' + p.offer.opening.map(function (x) {
+      return '<dt>' + esc((O.labels || {})[x.id] || '') + '</dt><dd>' + offerFill(p, x.text) + '</dd>';
+    }).join('') + '</dl>' + (O.tip ? '<p>' + ICON.info + '<span>' + offerFill(p, O.tip) + '</span></p>' : '') + '</div>';
   }
   // the open part of an offer: what it takes, the steps, the terms, the self-check and the link, the official terms, regulation
   function offerBody(p, optionId, place, noTiles) {
@@ -3644,10 +3676,10 @@
       '<b>' + esc(t.C.title) + '</b>' + big + pts +
       '<button class="btn' + (big ? '' : ' ghost') + '" data-act="teaser" data-id="' + esc(l.id) + '">' + ICON.coins + '<span>' + esc(t.C.cta) + '</span></button></div>';
   }
-  function teaserSheet(id) {
+  function teaserSheet(id, from) {
     var l = BY_ID[id], t = teaserInfo(l), P = CFG.partner;
     if (!t) return;
-    track('partner_teaser_tapped', { lesson_id: l.id, place: 'done_teaser', partners: t.ps.length, lessons_done: doneCount() });
+    track('partner_teaser_tapped', { lesson_id: l.id, place: 'done_teaser', from: from || 'done', partners: t.ps.length, lessons_done: doneCount() });
     openSheet('<div class="compare on-done teaser-sheet"><h3>' + esc(t.C.sheetTitle || t.C.title) + '</h3>' +
       '<div class="eyebrow">' + esc(P.doneEyebrow || 'לא המלצה') + '</div>' +
       '<p class="lead">' + esc(t.ps.length > 1 ? P.doneLeadMany : P.doneLead) + '</p>' +
@@ -3692,7 +3724,7 @@
     from = from || 'home_bottom';
     track('about_opened', { from: from, lessons_done: doneCount(), reviewer_named: !!rv.name, partner_enabled: !!(CFG.partner && CFG.partner.enabled), $set: { about_seen: true } });
     var paras = function (list) { return (list || []).map(function (t) { return '<p class="lead">' + esc(t) + '</p>'; }).join(''); };
-    var nums = { lessons: LESSONS.length, units: UNITS.length };
+    var nums = { lessons: pathLessons().length, units: UNITS.length };
     var who = (a.who || []).map(function (t) { return '<p class="lead">' + fillIn(t, nums) + '</p>'; }).join('');
     var reviewed = rv.name ? fillIn(a.reviewedBy, { name: rv.name, role: rv.role || '' }) : esc(a.notReviewed);
     var names = live.map(function (p) { return p.name; });
@@ -4830,7 +4862,7 @@
       : 'בחרו את התשובה הנכונה';
     var peek = session.lesson && !st.review && !q.guess && seenScreens().length ? '<button class="peek" data-act="peek">' + ICON.book + 'להציץ בהסבר</button>' : '';
     // 0.71 (Jonathan 23.12): which unit and lesson this is, so a question that opens a lesson has a context. New flow only
-    var where = q.f2on && session.mode === 'lesson' && !st.review ? '<div class="q-where">יחידה ' + session.lesson.unit.n + ' · שיעור ' + session.lesson.n + ' · ' + esc(session.lesson.title) + '</div>' : '';
+    var where = q.f2on && session.mode === 'lesson' && !st.review ? '<div class="q-where">' + lessonWhere(session.lesson) + ' · ' + esc(session.lesson.title) + '</div>' : '';
     return where + '<div class="q-head"><div class="kicker' + (st.review || st.retry ? ' review' : '') + '">' + label + '</div>' + peek + '</div>' +
       (qStem(q).scenario ? '<div class="scenario"><span class="sc-ic">' + ICON.user + '</span><p>' + gl(qStem(q).scenario, seen) + '</p></div>' : '') +
       '<h2 class="q-prompt">' + gl(qStem(q).prompt, seen) + '</h2>';
@@ -6035,6 +6067,8 @@
       '<p class="sy-pts">' + ICON.coin + '<span><b dir="ltr" data-count="' + s.xp + '">+0</b> נקודות על השיעור הראשון</span></p>' +
       '<div class="spacer"></div>' +
       '<div class="done-foot sy-foot"><button class="btn flame" data-act="sy-go">אני בפנים, נתראה מחר</button>' +
+        // 0.81: the lesson on investing the grant was the first one ever: this screen has no offers card, so a link leads to them
+        (l.side && teaserInfo(l) && !vipLocked() ? '<button class="btn ghost" data-act="teaser" data-id="' + esc(l.id) + '" data-from="see_you">' + esc(GA.offersButton || '') + '</button>' : '') +
         (more ? '<button class="btn text" data-act="sy-more">עוד שיעור עכשיו</button>' : '') + '</div></div>';
   }
   function tmSeeSec(s) { return s && s.syAt ? Math.round((Date.now() - s.syAt) / 1000) : null; }
@@ -6876,7 +6910,7 @@
           : screenBox(s, seen)) + '</article>';
     }).join('');
     return '<div class="notes u' + l.unit.id + '"><div class="player-top gutter"><button class="icon-btn" data-act="notes-close" aria-label="חזרה">' + ICON.back + '</button>' +
-      '<div class="notes-title"><span class="eyebrow">יחידה ' + l.unit.n + ' · שיעור ' + l.n + '</span><b>' + esc(l.title) + '</b></div></div>' +
+      '<div class="notes-title"><span class="eyebrow">' + lessonWhere(l) + '</span><b>' + esc(l.title) + '</b></div></div>' +
       '<div class="stage gutter">' + screens +
       '<div class="takeaway remember"><div class="eyebrow">משפט לזכור</div><p>' + esc(l.remember) + '</p></div>' +
       (MISSIONS_ON ? missionCard(l, true) : '') + notesSources(l) +
@@ -7303,7 +7337,7 @@
         '<div class="stat-strip' + (glow ? ' n3' : '') + '">' +
           (glow ? '' : statTile(ICON.flame, 'var(--flame)', currentStreak(), 'ימים ברצף')) +
           statTile(ICON.coin, 'var(--gold)', fmt(S.xp), 'נקודות') +
-          statTile(ICON.book, 'var(--brand)', ltr(doneCount() + '/' + LESSONS.length), 'שיעורים') +
+          statTile(ICON.book, 'var(--brand)', ltr(pathLessons().filter(function (l) { return isDone(l.id); }).length + '/' + pathLessons().length), 'שיעורים') +
           (glow ? statTile(ICON.trophy || ICON.flame, 'var(--flame)', plural(Math.max(S.bestStreak, currentStreak()), 'יום', 'ימים'), 'שיא רצף')
             : MISSIONS_ON ? statTile(ICON.target, 'var(--brand)', missionsDone, 'משימות') : statTile(ICON.check, 'var(--ok)', ltr(acc + '%'), 'נכונות')) +
         '</div></div>' +
@@ -7662,6 +7696,7 @@
       var r = evening ? e : own(m) ? m : own(e) ? e : gen(m) ? m : gen(e) ? e : null;
       if (r) plan[key] = { t: r.title, b: r.body, k: r.kind, g: remCopy() };
     });
+    grantItems().forEach(function (r) { plan[dayKey(new Date(r.at))] = { t: r.title, b: r.body, k: r.kind, g: remCopy() }; }); // 0.81: months ahead too; the sender still sends every evening
     metaPut('plan', JSON.stringify(plan));
     remRemember(Object.keys(plan).map(function (key) { var x = plan[key]; return { id: 'daily-' + key, kind: x.k, title: x.t, body: x.b, at: parseDay(key).getTime() + (+RCFG.hour || 18) * 36e5 }; }));
   }
@@ -8008,7 +8043,7 @@
   function nativeReminderPlan() {
     if (!IS_NATIVE) { webReminderPlan(); return; } // 0.56: the web's lines are planned at the same moments
     if (!S.reminder || !S.reminder.on) return;
-    var list = reminderPersonal(nativeReminderItems());
+    var list = reminderPersonal(nativeReminderItems()).concat(grantItems()); // 0.81: the phone keeps a reminder months ahead too
     remRemember(list);
     nativeCall('notifications.schedule', { items: list }).catch(function () { /* ignore */ });
   }
@@ -8068,6 +8103,7 @@
       if (r && r.notification) {
         var tp = remTapProps(r.notification.id); tp.app_open = true; tp.kind = r.notification.kind || 'daily'; track('push_clicked', tp);
         if (tp.kind === 'quiet' && quietOpen()) return; // 0.79: back into the lesson itself
+        if (tp.kind === 'grant' && grantLand('reminder')) return; // 0.81
         reminderLand();
       }
       else if (r && r.place) phonePlace(r.place);
@@ -8544,7 +8580,7 @@
     // 0.74.1: while yesterday's question waits open on home, nothing but a popup of a finished lesson comes over it
     var asked = function () { return openAsked || !!(PRC && paGoalDue() && paLater !== dayKey()); };
     var vk = function () { var k = vipKind(); return k && (k !== 'back' || !asked()) ? k : null; };
-    if ((asked() && !vk()) || view !== 'home' || sheetOpen || tour || tourDue('home') || !doneCount() || !pastStatus() || !(vk() || thanksDue() || socAskDue() || followDue() || toolsIntroDue() || skinsIntroDue() || installAskState() || notifAskState() || fbInviteDue())) return;
+    if ((asked() && !vk()) || view !== 'home' || sheetOpen || tour || tourDue('home') || !doneCount() || !pastStatus() || !(vk() || thanksDue() || socAskDue() || grantDue() || followDue() || toolsIntroDue() || skinsIntroDue() || installAskState() || notifAskState() || fbInviteDue())) return;
     askTimer = setTimeout(function tick() {
       var quiet = Date.now() - lastTouchAt;
       if (quiet < 700) { askTimer = setTimeout(tick, 700 - quiet); return; }
@@ -8553,6 +8589,7 @@
       if (asked()) vipSheet(v);
       else if (thanksDue()) thanksSheet(thanksDue());
       else if (socAskDue()) { openAsked = true; socInviteSheet(S.social.group, null, 'link'); } // 0.31: the group they were invited to comes first
+      else if (grantDue()) { openAsked = true; grantSheet('open'); } // 0.81: around the day the grant should be in the bank
       else if (followDue()) followSheet(); // 0.78: "how did it go?" a day after a tap on a partner's link
       else if (isStandalone() && notifAskState()) notifAskSheet(); // 0.21: in the home-screen app notifications come first
       else if (v) vipSheet(v);
@@ -9307,7 +9344,9 @@
           '<div class="calc-row"><span>מענק שחרור</span><b>' + money(est.grant) + '</b><small>נכנס לחשבון הבנק עד 60 יום מהשחרור, לכל מטרה</small></div>' +
           '<div class="calc-row total"><span>ביחד</span><b>' + money(est.total) + '</b></div></div>'
       : '<div class="calc-result empty"><p>בוחרים סוג שירות, והסכומים יופיעו כאן.</p></div>';
-    var door = ctx === 'sheet' && est ? calcDoorHtml(est) : '';
+    // 0.81: the question about the grant comes first. Once it is answered its own button leads on, so the line to the deposit lesson steps aside
+    var ask = ctx === 'sheet' && est ? grantAskHtml(est) : '';
+    var door = ctx === 'sheet' && est && !(ask && grantAnswer()) ? calcDoorHtml(est) : '';
     return '<div class="calc" data-ctx="' + esc(ctx) + '">' +
       '<div class="calc-field"><span class="eyebrow">סוג השירות</span><div class="seg">' + tiers + '</div></div>' +
       '<div class="calc-field"><span class="eyebrow">חודשי שירות</span>' + stepper('calc-months', c.months, M.min, M.max) + '<div class="chips">' + presets + '</div></div>' +
@@ -9319,7 +9358,7 @@
             : '') +
           (CALC.loneSoldier ? '<label class="calc-check"><input type="checkbox" data-act="calc-lone"' + (c.lone ? ' checked' : '') + '><span>' + esc(CALC.loneSoldier.label || 'חייל/ת בודד/ה') + '</span></label>' : '') +
           '</details>'
-        : '') + result + door +
+        : '') + result + ask + door +
       '<p class="fine">הערכה לפי הסכומים של משרד הביטחון לחודש שירות, נכון ל' + esc(CALC.asOf || '') + ' (נבדקו ב-' + esc(CALC.checked || '') + '). ' +
         'צריך לפחות ' + M.min + ' חודשי שירות, ונספרים עד ' + M.max + ' חודשים לחייל ועד 24 לחיילת. במסלולי הביניים והמפוצל של שירות לאומי-אזרחי הסכומים נמוכים יותר. ' +
         'הסכומים צמודים למדד. גם המחשבון הרשמי נותן הערכה, והסכום המדויק מופיע באזור האישי באתר האגף.</p>' +
@@ -9327,7 +9366,7 @@
       (CALC.officialUrl ? '<a class="btn ghost" href="' + esc(CALC.officialUrl) + '" target="_blank" rel="noopener" data-act="calc-official">למחשבון הרשמי</a>' : '') +
       (ctx === 'sheet' && calcBack && toolInfo(calcBack)
         ? '<button class="btn" data-act="tool" data-id="' + calcBack + '" data-from="calc"' + (calcBack === 'time_machine' || calcBack === 'fees' ? ' data-src="grant" data-amt="0"' : '') + '>חזרה ' + esc(toolTo(calcBack)) + '</button>'
-        : ctx === 'sheet' ? '<button class="btn' + (door ? ' text' : '') + '" data-act="close-sheet">סגירה</button>' : '') + '</div>';
+        : ctx === 'sheet' ? '<button class="btn' + (door || ask ? ' text' : '') + '" data-act="close-sheet">סגירה</button>' : '') + '</div>';
   }
   // the profile card (on home until 0.9.2; moved by Jonathan, 18.10): for soldiers, after the pikadon lesson; shows the last estimate
   function calcCard() {
@@ -9346,10 +9385,11 @@
   function calcSheet(from, back) {
     if (!calcEnabled()) return;
     calcBack = back || null;
-    calcFrom = from || view; calcDoorSent = false;
+    calcFrom = from || view; calcDoorSent = false; grantAskSent = false;
     track('calculator_opened', { from: from || view, has_estimate: !!(S.calc && S.calc.type) });
     openSheet(calcSheetInner(), 'tall');
     calcDoorWatch();
+    grantWatch();
   }
   // ----- 0.80: from the calculator to the lesson on the deposit (config.calculator.lessonDoor) -----
   // On 28.12 a video on the discharge grant brought hundreds of people straight to this calculator. They got a number and
@@ -9378,7 +9418,7 @@
   }
   // counted once it was really on the screen: it sits under the choices, and a small phone has to scroll to it
   function calcDoorWatch() {
-    var el = document.querySelector('#sheet .calc-door .btn'), l = calcDoorLesson();
+    var el = document.querySelector('#sheet .calc-door:not(.grant-ask) .btn'), l = calcDoorLesson();
     if (calcDoorEye) { calcDoorEye.disconnect(); calcDoorEye = null; }
     if (!el || !l || calcDoorSent || !('IntersectionObserver' in window)) return;
     calcDoorEye = new IntersectionObserver(function (list) {
@@ -9389,6 +9429,170 @@
     }, { threshold: .6 });
     calcDoorEye.observe(el);
   }
+  // ----- 0.81: "what will you do with the grant?" (config.calculator.grantAsk) -----
+  // Jonathan, 28.12: soldiers come for the calculator, get a number and leave, and nobody opens an account. The grant is
+  // the money that fits (the deposit is locked to six uses for five years), so right under the result there is one
+  // question about it. Each answer leads to one lesson. "להשקיע" leads to a short side lesson (2.4), and only after it to
+  // the offers. The answer also opens "when is the discharge?": around the day the money should be in the bank, a reminder
+  // comes back to the plan. The reminder is one more item in the plan the phone already keeps (iPhone), or one more line
+  // in the plan the service worker reads (web), so it needs the reminders to be on, and no server learns the date.
+  // Events: grant_ask_shown, grant_answered, grant_lesson_tapped, grant_lesson_started, grant_date_set (a range only),
+  // grant_money_shown, grant_money_answered; push_clicked with kind 'grant'. Never a sum and never the date.
+  var GA = CALC.grantAsk || { enabled: false }, grantAskSent = false, grantEye = null;
+  function grantOn() { return !!(calcEnabled() && GA.enabled && (GA.options || []).length && !IN_FRAME && S.status !== 'civ'); }
+  function grantAnswer() { return S.grant && optById(GA.options, S.grant.a); }
+  function grantLesson(o) { return (o && o.lessons || []).map(function (id) { return BY_ID[id]; }).filter(function (l) { return shown(l) && !isDone(l.id); })[0] || null; }
+  // the discharge: as the person set it here, else from the enlistment date in "כמה יישאר לך בשחרור?"
+  function grantFields() {
+    var g = S.grant || {};
+    if (g.m || g.y || g.d) return { d: g.d, m: g.m, y: g.y, own: true };
+    var st = leftState();
+    if (!leftSoldier() && S.status !== 'post' || !st.em || !st.ey) return { d: null, m: null, y: null };
+    var n = st.ey * 12 + st.em - 1 + st.service, y = Math.floor(n / 12), m = n % 12 + 1;
+    return { d: st.ed ? Math.min(st.ed, new Date(y, m, 0).getDate()) : null, m: m, y: y };
+  }
+  // { out: the discharge day (with no day picked, the last of the month), by: the last day the grant should arrive, days: days since the discharge }
+  function grantDates() {
+    var f = grantFields();
+    if (!f.m || !f.y) return null;
+    var last = new Date(f.y, f.m, 0).getDate(), out = new Date(f.y, f.m - 1, Math.min(f.d || last, last));
+    return { out: out, by: addDays(out, GA.withinDays || 60), days: daysBetween(dayKey(out), dayKey()) };
+  }
+  function grantDay(d) { return d.getDate() + ' ב' + LEFT_MONTHS[d.getMonth()] + ' ' + d.getFullYear(); }
+  function grantPhone() { return ltr(esc(GA.phone || '')); }
+  // how many of the moments (config remindDays, days after the discharge) are already behind
+  function grantStage() { var x = grantDates(); return x ? (GA.remindDays || []).filter(function (n) { return x.days >= n; }).length : 0; }
+  function grantDue() {
+    var x = grantOn() && S.grant && S.grant.a && !S.grant.got ? grantDates() : null;
+    return !!x && x.days <= (GA.untilDays || 120) && grantStage() > (S.grant.asked || 0);
+  }
+  // one button that goes on from an answer: its lesson, and for "להשקיע" the offers once the lesson is done
+  function grantNext(o, from) {
+    var l = grantLesson(o), side = BY_ID[(o.lessons || [])[0]];
+    if (l) {
+      var on = S.inProgress && S.inProgress.lessonId === l.id;
+      return '<button class="btn" data-act="grant-lesson" data-id="' + esc(l.id) + '">' + ICON.play + (on ? 'להמשיך את השיעור' : 'לשיעור: ' + esc(l.title.split(':')[0])) + '</button>' +
+        '<p class="fine center">שיעור של ' + lessonMinutes(l) + ' דקות</p>';
+    }
+    return o.offers && teaserInfo(side) && !vipLocked() ? '<button class="btn" data-act="teaser" data-id="' + esc(side.id) + '" data-from="' + from + '">' + esc(GA.offersButton) + '</button>' +
+      '<p class="fine center">' + esc(CFG.partner.doneEyebrow) + '</p>' : '';
+  }
+  function grantAskHtml(est) {
+    if (!grantOn() || calcBack || !(est.grant > 0)) return '';
+    var o = grantAnswer(), head = '<p class="cd-sum">' + esc(GA.title).replace('{grant}', money(est.grant)) + '</p>';
+    if (!o) return '<div class="calc-door grant-ask">' + head + '<p>' + esc(GA.text) + '</p><div class="grant-opts">' + GA.options.map(function (x) {
+      return '<button class="chip-btn" data-act="grant-answer" data-v="' + esc(x.id) + '">' + esc(x.label) + '</button>';
+    }).join('') + '</div></div>';
+    return '<div class="calc-door grant-ask done">' + head +
+      '<div class="grant-ans">' + ICON.check + '<b>' + esc(o.label) + '</b><button class="link" data-act="grant-answer" data-v="undo">לשנות</button></div>' +
+      '<p>' + esc(grantLesson(o) || !o.after ? o.text : o.after) + '</p>' + grantNext(o, 'calculator') + grantWhen() + '</div>';
+  }
+  function grantWhen() {
+    var f = grantFields(), x = grantDates(), now = new Date().getFullYear(), years = [], i, st = pushState(), more = '';
+    for (i = -1; i <= 4; i++) years.push(now + i);
+    if (f.y && years.indexOf(f.y) < 0) years.push(f.y);
+    var sel = function (k, v, first, opts) { return leftSelect(k, v, first, opts).replace('data-act="tool-sel" data-id="left"', 'data-act="grant-sel"'); };
+    if (x && x.days > (GA.withinDays || 60)) more = '<p>' + esc(GA.late).replace('{phone}', grantPhone()) + '</p>';
+    else if (x) {
+      more = '<p>' + esc(GA.by).replace('{date}', '<b>' + grantDay(x.by) + '</b>') + '</p>' +
+        (st === 'on' ? '<p class="grant-bell">' + ICON.bell + '<span>' + esc(GA.remindOn) + '</span></p>'
+          : st === 'off' ? '<button class="btn ghost" data-act="grant-remind">' + ICON.bell + esc(GA.remind) + '</button><p class="fine center">' + esc(IS_NATIVE ? GA.remindNote : GA.remindNoteWeb) +
+            (S.share || IS_NATIVE ? '' : ' ' + esc(GA.remindShare)) + '</p>'
+          : st === 'denied' ? '<p class="fine">' + esc(GA.remindBlocked) + '</p>' : '');
+    }
+    return '<div class="grant-when"><b>' + esc(GA.when) + '</b><div class="left-date">' +
+      sel('d', f.d, 'יום', Array.apply(null, Array(31)).map(function (z, i) { return [i + 1, String(i + 1)]; })) +
+      sel('m', f.m, 'חודש', LEFT_MONTHS.map(function (n, i) { return [i + 1, n]; })) +
+      sel('y', f.y, 'שנה', years.map(function (y) { return [y, String(y)]; })) + '</div>' + more + '</div>';
+  }
+  function grantSet(v) {
+    var g = S.grant || { a: null, d: null, m: null, y: null, asked: 0, got: null }, est = calcEstimate(S.calc && calcState()), prev = g.a;
+    if (v !== 'undo' && !optById(GA.options, v)) return;
+    g.a = v === 'undo' ? null : v; g.day = dayKey();
+    S.grant = g;
+    if (g.a) {
+      g.asked = Math.max(g.asked || 0, grantStage()); // a moment that already passed does not pop up right after the answer
+      track('grant_answered', { answer: v, prev: prev, from: calcFrom, grant_band: est ? calcBand(est.grant) : null, lessons_done: doneCount(), $set: { grant_plan: v } });
+    }
+    save(); sfx.pair(); calcRefresh(); nativeReminderPlan();
+  }
+  function grantDateSet(k, v) {
+    if (!S.grant || !/^[dmy]$/.test(k || '')) return;
+    var f = grantFields(), g = S.grant;
+    g.d = f.d; g.m = f.m; g.y = f.y; g[k] = v;
+    g.asked = 0; g.got = null;
+    g.asked = grantStage();
+    save(); sfx.tap(); calcRefresh(); nativeReminderPlan();
+    var x = grantDates(), mo = x ? -x.days / 30.4 : null;
+    if (x) track('grant_date_set', { months_band: mo < 0 ? 'past' : mo < 6 ? '<6' : mo < 12 ? '6-11' : mo < 18 ? '12-17' : mo < 24 ? '18-23' : '24+', day_set: !!g.d, answer: g.a, reminders_on: pushState() === 'on' });
+  }
+  // the lesson starts like the one of lessonDoor: the status question may come in between ('pick-status' goes on from calcDoor)
+  function grantLessonGo(id) {
+    var l = BY_ID[id], a = S.grant && S.grant.a;
+    if (!shown(l)) return;
+    sfx.tap();
+    track('grant_lesson_tapped', { lesson_id: id, answer: a, lessons_done: doneCount() });
+    calcDoor = { id: id, send: function () {
+      calcDoor = null;
+      if (view === 'lesson' && session && session.lesson && session.lesson.id === id) track('grant_lesson_started', { lesson_id: id, answer: a, lessons_done: doneCount() });
+    } };
+    var go = function () {
+      startFrom = 'grant'; startLesson(id); startFrom = null;
+      if (view !== 'status' && calcDoor) calcDoor.send();
+    };
+    if (view === 'done' && session) { closeSheet(); doneAsk(go); } else go();
+  }
+  function grantWatch() {
+    var el = document.querySelector('#sheet .grant-opts');
+    if (grantEye) { grantEye.disconnect(); grantEye = null; }
+    if (!el || grantAskSent || !('IntersectionObserver' in window)) return;
+    grantEye = new IntersectionObserver(function (list) {
+      if (grantAskSent || !list.some(function (x) { return x.isIntersecting; })) return;
+      grantAskSent = true;
+      grantEye.disconnect(); grantEye = null;
+      track('grant_ask_shown', { from: calcFrom, lessons_done: doneCount(), service_type: calcState().type });
+    }, { threshold: .6 });
+    grantEye.observe(el);
+  }
+  // the reminders around the day the money should arrive, for the phone's plan and for the web's
+  function grantItems() {
+    var o = grantOn() && grantAnswer(), x = o && !S.grant.got ? grantDates() : null, R = GA.reminders || [];
+    if (!x) return [];
+    return (GA.remindDays || []).map(function (n, i) {
+      var d = addDays(x.out, n), at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), GA.hour || 19, 0, 0, 0).getTime(), c = R[i] || {};
+      return { id: 'grant-' + (i + 1), kind: 'grant', at: at, title: c.title || '', body: String(c.body || o.reminder || '').replace('{phone}', '\u2066' + (GA.phone || '') + '\u2069') };
+    }).filter(function (r) { return r.at > Date.now() + 60000 && r.title && r.body; });
+  }
+  // a tap on that reminder, or the first open around that day: did it arrive? Then back to what they said they would do
+  function grantLand(by) {
+    if (!grantOn() || !grantAnswer() || S.grant.got || !grantDates()) return false;
+    openAsked = true;
+    remToHome();
+    // on the iPhone the tap is known a moment after the open, when the open's own card may already be up: this takes its place
+    setTimeout(function () { if (view === 'home' && !tour && !(sheetOpen && (sheetHasText() || document.querySelector('#sheet [data-act^="grant-in"]')))) grantSheet(by); }, 600);
+    return true;
+  }
+  function grantSheet(by) {
+    var x = grantDates(), M = GA.money || {};
+    if (!x || !grantAnswer()) return;
+    S.grant.asked = Math.max(S.grant.asked || 0, grantStage());
+    save();
+    track('grant_money_shown', { by: by, stage: grantStage(), answer: S.grant.a, lessons_done: doneCount() });
+    askOpenedAt = Date.now();
+    openSheet('<div class="ask-ic">' + ICON.coins + '</div><h3>' + esc(M.title) + '</h3><p class="lead">' + esc(x.days > (GA.withinDays || 60) ? M.leadLate : M.lead) + '</p>' +
+      '<button class="btn" data-act="grant-in" data-v="yes">' + esc(M.yes) + '</button><button class="btn ghost" data-act="grant-in" data-v="no">' + esc(M.no) + '</button>' +
+      '<button class="btn text" data-act="close-sheet">אחר כך</button>', 'grant-sheet');
+  }
+  function grantIn(v) {
+    var o = grantAnswer(), x = grantDates(), M = GA.money || {};
+    if (!o || !x) return;
+    track('grant_money_answered', { arrived: v === 'yes', answer: o.id, stage: grantStage(), lessons_done: doneCount() });
+    if (v === 'yes') { S.grant.got = dayKey(); save(); nativeReminderPlan(); }
+    var next = v === 'yes' ? grantNext(o, 'grant_money') : '';
+    openSheet(v === 'yes' ? '<h3>' + esc(M.said).replace('{answer}', esc(o.label)) + '</h3><p class="lead">' + esc(o.now) + '</p>' + next + '<button class="btn' + (next ? ' text' : '') + '" data-act="close-sheet">סגירה</button>'
+      : '<h3>' + esc(x.days > (GA.withinDays || 60) ? M.noTitleLate : M.noTitle) + '</h3><p class="lead">' + (x.days > (GA.withinDays || 60) ? esc(GA.late).replace('{phone}', grantPhone()) : esc(M.wait).replace('{date}', '<b>' + grantDay(x.by) + '</b>')) + '</p>' +
+        '<button class="btn" data-act="close-sheet">הבנתי</button>', 'grant-sheet');
+  }
   // an input change redraws the widget in place (sheet or lesson screen) and, 2.5 seconds after the last change, records one calculator_used
   var calcTimer = null, calcCtx = 'sheet';
   function calcRefresh() {
@@ -9397,6 +9601,7 @@
     var more = el.querySelector('details');
     el.outerHTML = calcWidget(el.getAttribute('data-ctx') || 'sheet', !!(more && more.open));
     calcDoorWatch();
+    grantWatch();
   }
   function calcSet(fn) {
     var c = calcState(), M = calcMonths();
@@ -10719,7 +10924,7 @@
       if (e.data && e.data.type === 'push-click') {
         var km = /[?&]kind=([\w-]+)/.exec(e.data.url || ''), kind = km ? km[1] : null;
         var tp = remTapProps('daily-' + dayKey()); tp.app_open = true; tp.kind = kind; track('push_clicked', tp);
-        if (!landOpen('reminder')) remToHome(); // 0.76
+        if (!(kind === 'grant' && grantLand('reminder')) && !landOpen('reminder')) remToHome(); // 0.76, 0.81
       }
     });
     navigator.serviceWorker.addEventListener('controllerchange', function () {
@@ -10834,6 +11039,11 @@
         if (view === 'done' && session) { closeSheet(); doneAsk(nlGo); } else nlGo();
         break;
       }
+      // 0.81 the plan for the grant
+      case 'grant-answer': grantSet(el.getAttribute('data-v')); break;
+      case 'grant-lesson': grantLessonGo(id); break;
+      case 'grant-remind': sfx.tap(); enableReminder('grant', true, calcRefresh); break;
+      case 'grant-in': sfx.pair(); grantIn(el.getAttribute('data-v')); break;
       // 0.12 colors
       case 'skin': skinTap(id, el.getAttribute('data-from') || 'profile'); break;
       case 'skin-lesson': sfx.tap(); startFrom = el.getAttribute('data-from') === 'intro' ? 'skins_intro' : 'skin_locked'; startLesson(id); startFrom = null; break;
@@ -10901,7 +11111,7 @@
         else closeSheet();
         break;
       }
-      case 'teaser': sfx.tap(); teaserSheet(id); break;
+      case 'teaser': sfx.tap(); teaserSheet(id, el.getAttribute('data-from')); break;
       case 'unit': unitSheet(id); break;
       case 'explain': explainSheet(el.getAttribute('data-what')); break;
       case 'src': {
@@ -11335,7 +11545,7 @@
       case 'partner-link': {
         var pp = partnerById(id);
         // 0.78: stand = the answer to the question above the offers at the tap (null = not answered), link_first = the layout
-        track('partner_link_clicked', { option_id: el.getAttribute('data-option'), partner_id: id, partner: pp ? pp.name : null, place: el.getAttribute('data-place') || null, referral: !!(pp && pp.friendReferral), selfcheck: offerCheckAns[id] || null, stand: S.stand ? S.stand.a : null, link_first: linkFirst(), unit_id: CFG.partner && CFG.partner.unitId, lesson_id: view === 'done' && session && session.lesson ? session.lesson.id : null, $set: { partner_link_clicked: true } });
+        track('partner_link_clicked', { option_id: el.getAttribute('data-option'), partner_id: id, partner: pp ? pp.name : null, place: el.getAttribute('data-place') || null, referral: !!(pp && pp.friendReferral), selfcheck: offerCheckAns[id] || null, stand: S.stand ? S.stand.a : null, link_first: linkFirst(), opening: openingOn(pp), unit_id: CFG.partner && CFG.partner.unitId, lesson_id: view === 'done' && session && session.lesson ? session.lesson.id : null, $set: { partner_link_clicked: true } });
         partnerOut = { id: id, place: el.getAttribute('data-place') || null, at: Date.now() }; // 0.53: partner_link_returned when the person is back
         followTapped(id, el.getAttribute('data-place')); // 0.78: kept on the device, for "how did it go?"
         flush();
@@ -11349,7 +11559,7 @@
       case 'partner-more': {
         var dt = el.parentNode;
         if (dt && !dt.open) {
-          track(act === 'partner-more' ? 'partner_more_opened' : 'partner_offer_opened', { partner_id: id, place: el.getAttribute('data-place') || null });
+          track(act === 'partner-more' ? 'partner_more_opened' : 'partner_offer_opened', { partner_id: id, place: el.getAttribute('data-place') || null, opening: openingOn(partnerById(id)) });
           // 0.78: once it is open, the link is brought into sight
           if (act === 'partner-offer-open' && linkFirst()) setTimeout(function () { offerReveal(dt); }, 60);
         }
@@ -11770,6 +11980,7 @@
         var sk = e.target.getAttribute('data-k'), sv = +e.target.value || null;
         toolSet('left', function (c) { c[sk] = sv; });
       }
+      else if (ca === 'grant-sel') grantDateSet(e.target.getAttribute('data-k'), +e.target.value || null); // 0.81
     });
     // 0.19 (Daniel: "שאי אפשר יהיה להעתיק טקסט"): no selecting, copying or long-press menu outside the boxes people type
     // in (the transfer code and the message to copy by hand stay copyable). styles.css turns off selection too.
@@ -11946,6 +12157,7 @@
     else if (valueFirstDue() && view === 'home' && !sheetOpen && !carryCode && !exitCode) { openAsked = true; track('value_first_shown', { ref: OPEN_REF, source: OPEN_SOURCE }); openTool('left_at_discharge', 'value_first'); }
     else if (showIntro && view === 'home' && !sheetOpen) { openAsked = true; daysOffIntro(); }
     else if (OPEN_SOURCE !== 'push') { if (!(view === 'home' && !sheetOpen && returnLand())) maybeAsk(); } // 0.60 (E21)
+    else if (OPEN_KIND === 'grant' && grantLand('reminder')) { /* 0.81: "did the grant arrive?" */ }
     else { returnLand(); reminderLand(); }
     retPending = null;
     registerSW();

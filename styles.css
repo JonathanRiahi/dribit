@@ -2855,3 +2855,24 @@ p.land-again svg { width: 20px; height: 20px; flex: none; }
   .sy-txt b { font-size: 15.5px; } .tm-top h1 { font-size: 23px; } .tm-top p { font-size: 15.5px; } .tm-note { margin-top: 12px; }
   .land-wrap { gap: 10px; } .land-num { padding: 12px; }
 }
+
+/* ---------- 0.81: the question about the grant under the calculator, and what it takes to open an account ---------- */
+.grant-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+.grant-opts .chip-btn { min-height: 48px; font-weight: 700; }
+.grant-ans { display: flex; align-items: center; gap: 8px; font-size: 17px; color: var(--ink); }
+.grant-ans svg { width: 20px; height: 20px; flex: none; color: var(--ok); }
+.grant-ans .link { margin-inline-start: auto; min-height: 44px; }
+.grant-when { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; padding-top: 14px; border-top: 2px solid var(--line); }
+.grant-when > b { font-size: 16.5px; color: var(--ink); }
+.grant-when p b { color: var(--ink); }
+.grant-bell { display: flex; align-items: center; gap: 8px; }
+.grant-bell svg { width: 18px; height: 18px; flex: none; color: var(--gold); }
+.offer-opening { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 2px solid var(--line); border-radius: var(--r-md); background: var(--surface); text-align: start; }
+.offer-opening > b { font-size: 16.5px; color: var(--ink); }
+.offer-opening dl { margin: 0; display: flex; flex-direction: column; }
+.offer-opening dt { font-size: 14px; font-weight: 700; color: var(--ink); }
+.offer-opening dd { margin: 1px 0 10px; font-size: 15px; line-height: 1.45; color: var(--ink-2); }
+.offer-opening dd:last-child { margin-bottom: 0; }
+.offer-opening p { display: flex; gap: 8px; margin: 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 14.5px; line-height: 1.45; color: var(--ink); }
+.offer-opening p svg { width: 18px; height: 18px; flex: none; margin-top: 2px; color: var(--ink-3); }
+.sy-foot .btn.ghost { margin-top: 10px; }
