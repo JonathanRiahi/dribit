@@ -61,9 +61,8 @@ const DAY = '2026-12-28';
       countIf(e.event = 'install_attribution') AS ap, uniq(${P('$geoip_city_name')}) AS cities, countIf(e.event = 'tool_opened' AND ${P('tool_id')} = 'discharge') AS gr
     FROM ${J('1 = 1')} GROUP BY 1, 2, 3, 4`;
   await Promise.all([
-    section('ip', async () => print('does PostHog keep the network address at all (events of today)', ['events', 'with an address'], await hogql(`SELECT count(), countIf(position(coalesce(${PIP}, ''), '.') > 0 OR position(coalesce(${PIP}, ''), ':') > 0) FROM events WHERE timestamp >= toDateTime('2026-12-27 22:00:00')`))),
     section('pairs', async () => {
-      const r = await hogql(`SELECT w, toUnixTimestamp(t0), scr, coalesce(lang, ''), coalesce(dark, ''), city, ev, sec, lc, tl, qa, ap FROM (${BASE}) ORDER BY t0`);
+      const r = await hogql(`SELECT w, toUnixTimestamp(t0), scr, coalesce(lang, ''), coalesce(dark, ''), city, ev, sec, lc, tl, qa, ap FROM (${BASE}) ORDER BY t0 LIMIT 2000`);
       for (const w of ['today', '20-27.12', '19.11-19.12']) {
         const x = r.filter((y) => y[0] === w); let near = 0, twin = 0, thin = 0, app = 0; const inPair = new Set();
         for (let i = 1; i < x.length; i++) if (x[i][1] - x[i - 1][1] < 5) { near++; inPair.add(i); inPair.add(i - 1); if ([2, 3, 4, 5].every((k) => x[i][k] === x[i - 1][k])) twin++; }
@@ -74,12 +73,7 @@ const DAY = '2026-12-28';
         print('arrivals less than 5 seconds apart: ' + w, ['people', 'pairs', 'pairs expected by chance', 'pairs with the same screen, language, colours and city', 'people in pairs', 'of them under 10 events', 'of them Apple answered'], [[x.length, near, (exp / T).toFixed(1), twin, inPair.size, thin, app]]);
       }
     }),
-    section('city', async () => print('people with and without a city', ['when', 'city known', 'people', 'finished a lesson', 'opened a tool', 'answers', '% right', 'median sec in the app', 'median events', 'Hebrew', 'Apple answered', 'under 10 events'], await hogql(`SELECT w, city NOT IN ('', 'null') AS k, count(), countIf(lc > 0), countIf(tl > 0), sum(qa), round(100 * sum(ok) / sum(qa)), median(sec), median(ev), countIf(startsWith(lang, 'he')), countIf(ap > 0), countIf(ev < 10) FROM (${BASE}) GROUP BY w, k ORDER BY w DESC, k`))),
-    section('city days', async () => print('share without a city by joining day (all devices, Israel)', ['day', 'people', 'no city'], await hogql(`SELECT d0, count(), countIf(coalesce(city, '') IN ('', 'null')) FROM (${PP}) WHERE c = 'IL' AND d0 >= toDate('2026-12-12') GROUP BY 1 ORDER BY 1`))),
-    section('regulars', async () => print('older iPhone people active today: city known or not', ['people', 'no city'], await hogql(`SELECT count(), countIf(cn = '' OR cn = 'null') FROM (SELECT person_id, argMax(coalesce(${P('$geoip_city_name')}, ''), timestamp) AS cn, argMax(${P('$geoip_country_code')}, timestamp) AS cc FROM events WHERE timestamp >= toDateTime('2026-12-27 22:00:00') AND ${IOS_APP} AND ${T} AND person_id IN (SELECT person_id FROM (${PP}) WHERE d0 < toDate('${DAY}')) GROUP BY person_id) WHERE cc = 'IL'`))),
-    section('thin', async () => print('today: people who did almost nothing', ['under 10 events', 'of them no city', 'of them Apple answered', 'joined in the last 10 minutes'], await hogql(`SELECT countIf(ev < 10), countIf(ev < 10 AND city IN ('', 'null')), countIf(ev < 10 AND ap > 0), countIf(ev < 10 AND t0 > toTimeZone(now(), 'Asia/Jerusalem') - INTERVAL 10 MINUTE) FROM (${BASE}) WHERE w = 'today'`))),
-    section('web', async () => print('dribit.app and web today against earlier days: who sent them', ['day', 'referrer', 'people'], await hogql(`SELECT toDate(${IL}) AS d, coalesce(nullIf(${P('$referring_domain')}, ''), '?') AS rf, uniq(person_id) AS n FROM events WHERE timestamp >= toDateTime('2026-12-24 22:00:00') AND ${T} AND NOT ${IOS_APP} AND ${P('$geoip_country_code')} = 'IL' GROUP BY d, rf HAVING n >= 2 ORDER BY d, n DESC`))),
-    section('first', async () => print('today: first tool they opened, before and after the video went up (07:08)', ['after 07:08', 'people', 'opened the grant tool', 'other tool only', 'no tool'], await hogql(`SELECT t0 >= toDateTime('2026-12-28 07:08:00', 'Asia/Jerusalem'), count(), countIf(gr > 0), countIf(gr = 0 AND tl > 0), countIf(tl = 0) FROM (${BASE}) WHERE w = 'today' GROUP BY 1 ORDER BY 1`))),
-    section('after0837', async () => print('today: joined before and after 08:37 (496 views then)', ['after 08:37', 'people'], await hogql(`SELECT t0 >= toDateTime('2026-12-28 08:37:56', 'Asia/Jerusalem'), count() FROM (${BASE}) WHERE w = 'today' GROUP BY 1 ORDER BY 1`)))
+    section('now', async () => print('now: new today from Israel', ['iPhone app', 'people', 'finished a lesson', 'opened the grant tool', 'Apple answered'], await hogql(`SELECT 'yes', count(), countIf(lc > 0), countIf(gr > 0), countIf(ap > 0) FROM (${BASE}) WHERE w = 'today'`))),
+    section('all', async () => print('all devices', ['iPhone app', 'people'], await hogql(`SELECT ia, count() FROM (${PP}) WHERE c = 'IL' AND d0 = toDate('${DAY}') GROUP BY 1`)))
   ]);
 })().catch((e) => { console.error(e); process.exit(1); });
