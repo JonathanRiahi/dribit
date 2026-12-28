@@ -65,12 +65,12 @@ const USED = "event IN ('tool_used', 'tool_completed', 'calculator_used')";
   // 0. from the grant calculator to the lesson on the deposit (0.80, config.calculator.lessonDoor). Within 24 hours of seeing the line.
   await section('0. מהמחשבון לשיעור על הפיקדון (0.80): מי שראה את השורה, לפי מה שהיה לו באותו רגע',
     ['had finished a lesson', 'iPhone app', 'people', 'tapped', '% tapped', 'started the lesson', '% started', 'finished it', '% finished'], `
-    SELECT if(before > 0, 'yes', 'no') AS b, app, count(), countIf(tp), round(100 * countIf(tp) / count()), countIf(st), round(100 * countIf(st) / count()), countIf(fn), round(100 * countIf(fn) / count())
+    SELECT if(before > 0, 'yes', 'no') AS b, app, count(), countIf(tp), round(100 * countIf(tp) / count()), countIf(st), round(100 * countIf(st) / count()), countIf(fin), round(100 * countIf(fin) / count())
     FROM (
       SELECT s.person_id AS pid, any(s.before) AS before, any(s.app) AS app,
         countIf(e.event = 'calc_lesson_tapped' AND e.timestamp >= s.t0 AND e.timestamp < s.t0 + INTERVAL 1 DAY) > 0 AS tp,
         countIf(e.event = 'lesson_started_from_tool' AND e.timestamp >= s.t0 AND e.timestamp < s.t0 + INTERVAL 1 DAY) > 0 AS st,
-        countIf(e.event = 'lesson_completed' AND e.timestamp >= s.t0 AND e.timestamp < s.t0 + INTERVAL 1 DAY) > 0 AS fn
+        countIf(e.event = 'lesson_completed' AND e.timestamp >= s.t0 AND e.timestamp < s.t0 + INTERVAL 1 DAY) > 0 AS fin
       FROM (SELECT person_id, min(timestamp) AS t0, argMin(toFloat(properties.lessons_done), timestamp) AS before, argMin(${P('native')}, timestamp) = 'ios' AS app
         FROM events WHERE event = 'calc_lesson_shown' AND ${FROM19} AND ${T} AND ${ILP} GROUP BY person_id) s
       LEFT JOIN (SELECT person_id, event, timestamp FROM events WHERE ${FROM19} AND ${T} AND (event = 'calc_lesson_tapped'
