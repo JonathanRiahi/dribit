@@ -47,6 +47,9 @@ const ANDROID_WEB = `(toString(properties.$os) = 'Android' AND NOT ${ANDROID_APP
 const OPEN = R.OPEN; // the one definition of an open (tools/retention-def.js)
 const SINCE = "timestamp >= toDateTime('2026-10-01 00:00:00')";
 const P = (k) => `toString(properties.${k})`;
+// the goal id of the personal step: PostHog answers null for properties.goal although the events carry it (28.12), so it
+// is read from the event's JSON
+const GOAL = "JSONExtractString(toString(properties), 'goal')";
 // app 0.50 and later (the version that added the personal step and the new events)
 const V50 = (v) => `match(${v}, '^(0\\\\.[5-9][0-9]|[1-9])')`;
 // app 0.52 and later (the card at the end of lesson 1 that opens the release calculator)
@@ -261,7 +264,7 @@ const V53 = (v) => `match(${v}, '^(0\\\\.(5[3-9]|[6-9][0-9])|[1-9])')`;
         countIf(event = 'practical_action_completed') > 0 AS done, countIf(event = 'practical_action_skipped') > 0 AS skip,
         countIf(event = 'practical_goal_shown') > 0 AS gshown, countIf(event = 'practical_goal_checked') > 0 AS gcheck,
         countIf(event = 'practical_goal_checked' AND ${P('ok')} = 'true') > 0 AS gok, countIf(event = 'practical_goal_again') > 0 AS again,
-        argMaxIf(${P('goal')}, timestamp, event = 'practical_action_completed') AS goal, countIf(event = 'lesson_completed') > 0 AS fin
+        argMaxIf(${GOAL}, timestamp, event = 'practical_action_completed') AS goal, countIf(event = 'lesson_completed') > 0 AS fin
       FROM events WHERE ${SINCE19} AND ${T} AND event IN ('lesson_completed', 'practical_action_shown', 'practical_action_answered', 'practical_action_completed',
         'practical_action_skipped', 'practical_goal_shown', 'practical_goal_checked', 'practical_goal_again') GROUP BY person_id
     ) e ON p.person_id = e.person_id
@@ -282,8 +285,8 @@ const V53 = (v) => `match(${v}, '^(0\\\\.(5[3-9]|[6-9][0-9])|[1-9])')`;
   await section('כרטיס החזרה (מ-0.74.1, 25.12, ישראל), אנשים לפי פלטפורמה. "עוד לא קניתי" הוא לא תשובה סופית',
     ['platform', 'goal up-to-X set', 'opened other goals', 'saw the question', 'final answer', 'no purchase', 'within the goal', 'over', 'only "not yet"', 'late offer seen', 'late offer yes', 'four weeks seen', 'four weeks tapped'], `
     SELECT if(ia, 'iPhone app', 'web'), countIf(cap), countIf(chg), countIf(q), countIf(fin), countIf(a0), countIf(a1), countIf(a2), countIf(ny AND NOT fin), countIf(late), countIf(lyes), countIf(w), countIf(wt) FROM (
-      SELECT person_id, max(${IOS_APP}) AS ia, countIf(event = 'practical_action_completed' AND ${P('goal')} = 'cap') > 0 AS cap, countIf(event = 'practical_goal_change') > 0 AS chg,
-        countIf(event = 'practical_goal_shown' AND ${P('card')} = 'amount') > 0 AS q, countIf(event = 'practical_goal_checked' AND ${P('answer')} IN ('none', 'under', 'over')) > 0 AS fin,
+      SELECT person_id, max(${IOS_APP}) AS ia, countIf(event = 'practical_action_completed' AND ${GOAL} = 'cap') > 0 AS cap, countIf(event = 'practical_goal_change') > 0 AS chg,
+        countIf(event = 'practical_goal_shown' AND ${P('card')} IN ('amount', 'land_amount')) > 0 AS q, countIf(event = 'practical_goal_checked' AND ${P('answer')} IN ('none', 'under', 'over')) > 0 AS fin,
         countIf(event = 'practical_goal_checked' AND ${P('answer')} = 'none') > 0 AS a0, countIf(event = 'practical_goal_checked' AND ${P('answer')} = 'under') > 0 AS a1,
         countIf(event = 'practical_goal_checked' AND ${P('answer')} = 'over') > 0 AS a2, countIf(event = 'practical_goal_not_yet') > 0 AS ny,
         countIf(event = 'practical_goal_shown' AND ${P('card')} = 'late') > 0 AS late, countIf(event = 'practical_goal_late' AND ${P('yes')} = 'true') > 0 AS lyes,
