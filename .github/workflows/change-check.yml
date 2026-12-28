@@ -1,0 +1,28 @@
+# Change check: did the numbers move since the versions of 25.12 and 27.12? Counts only, team excluded.
+# Actions > Change check > Run workflow, or a push to its branch that touches these files.
+name: Change check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/project-thread-ihde3l']
+    paths: ['tools/change-check.js', '.github/workflows/change-check.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node tools/change-check.js
+        env:
+          POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
+          POSTHOG_PROJECT_ID: ${{ secrets.POSTHOG_PROJECT_ID }}
+          TEAM_IDS: ${{ secrets.TEAM_IDS }}
+          PROBE: '1'
