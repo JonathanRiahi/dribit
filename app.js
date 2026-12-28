@@ -1163,8 +1163,7 @@
   function picHtml(s) {
     var p = s && s.pic;
     if (typeof p !== 'string' || !/^[a-z0-9-]{1,40}$/.test(p)) return '';
-    var src = (window.DRIBIT_PICS && window.DRIBIT_PICS[p]) || 'assets/pics/' + p + '.svg';
-    return '<div class="pic" aria-hidden="true"><img src="' + esc(src) + '" alt="" draggable="false"></div>';
+    return '<div class="pic" aria-hidden="true"><img src="' + esc(picSrc(p)) + '" alt="" draggable="false"></div>';
   }
 
   function migrateContent() {
@@ -9286,6 +9285,11 @@
   }
   function monthsBand(m) { return m < 12 ? '<12' : m < 24 ? '12-23' : '24-32'; }
   function money(v) { return 'כ-' + ltr(fmt(v) + ' ₪'); }
+  // 0.80: the result looks like a unit banner: the sum in the middle, and under it what is locked and what is free
+  function picSrc(p) { return (window.DRIBIT_PICS && window.DRIBIT_PICS[p]) || 'assets/pics/' + p + '.svg'; }
+  function calcTile(pic, label, sum, note) {
+    return '<div class="cr-tile"><span><img src="' + picSrc(pic) + '" alt="">' + label + '</span><b>' + money(sum) + '</b><small>' + note + '</small></div>';
+  }
   function calcWidget(ctx, moreOpen) {
     var c = calcState(), M = calcMonths(), est = calcEstimate(c);
     var tiers = (CALC.tiers || []).map(function (t) {
@@ -9302,12 +9306,12 @@
         '<b>' + val + '</b><button data-act="' + act + '" data-d="1" aria-label="עוד"' + (val >= max ? ' disabled' : '') + '>+</button></div>';
     };
     var result = est
-      ? '<div class="calc-result">' +
-          '<div class="calc-row"><span>פיקדון אישי</span><b>' + money(est.pikadon) + '</b><small>נעול לשש מטרות בחמש השנים הראשונות, מהיום ה-14 אחרי השחרור</small></div>' +
-          '<div class="calc-row"><span>מענק שחרור</span><b>' + money(est.grant) + '</b><small>נכנס לחשבון הבנק עד 60 יום מהשחרור, לכל מטרה</small></div>' +
-          '<div class="calc-row total"><span>ביחד</span><b>' + money(est.total) + '</b></div></div>'
+      ? '<div class="calc-result"><div class="cr-top"><span class="cr-ic"><img src="' + picSrc('money-bag') + '" alt=""></span><span>מגיעים לך בשחרור</span>' +
+          '<b class="cr-sum" data-v="' + est.total + '">' + money(est.total) + '</b></div><div class="cr-tiles">' +
+          calcTile('locked', 'פיקדון אישי', est.pikadon, 'רק ל-6 מטרות ב-5 השנים הראשונות, מהיום ה-14') +
+          calcTile('unlocked', 'מענק שחרור', est.grant, 'נכנס לבנק עד 60 יום מהשחרור, לכל מטרה') + '</div></div>'
       : '<div class="calc-result empty"><p>בוחרים סוג שירות, והסכומים יופיעו כאן.</p></div>';
-    var door = ctx === 'sheet' && est ? calcDoorHtml(est) : '';
+    var door = ctx === 'sheet' && est ? calcDoorHtml() : '';
     return '<div class="calc" data-ctx="' + esc(ctx) + '">' +
       '<div class="calc-field"><span class="eyebrow">סוג השירות</span><div class="seg">' + tiers + '</div></div>' +
       '<div class="calc-field"><span class="eyebrow">חודשי שירות</span>' + stepper('calc-months', c.months, M.min, M.max) + '<div class="chips">' + presets + '</div></div>' +
@@ -9354,7 +9358,7 @@
   // ----- 0.80: from the calculator to the lesson on the deposit (config.calculator.lessonDoor) -----
   // On 28.12 a video on the discharge grant brought hundreds of people straight to this calculator. They got a number and
   // left: of 165 who used it before finishing a lesson, 10 started one in the next 10 minutes. So right under the result
-  // there is one line with the person's own sum and one button to the lesson that goes on from it. Only until that
+  // there is one line with three examples and one button to the lesson that goes on from it. Only until that
   // lesson is done, and only in the calculator's own sheet (not in the lesson's calculator card, and not when a tool sent
   // here for a number and waits for it).
   // Events: calc_lesson_shown (on the screen, once per opening), calc_lesson_tapped, lesson_started_from_tool (discharge).
@@ -9367,12 +9371,13 @@
   function calcDoorProps(l) {
     return { lesson_id: l.id, from: calcFrom, resumed: !!(S.inProgress && S.inProgress.lessonId === l.id), lessons_done: doneCount(), first_ever: !doneCount(), service_type: calcState().type };
   }
-  function calcDoorHtml(est) {
+  function calcDoorHtml() {
     var l = calcDoorLesson();
     if (!l) return '';
     var D = CALC.lessonDoor, on = S.inProgress && S.inProgress.lessonId === l.id;
-    var fill = function (t) { return esc(t || '').replace('{total}', money(est.total)).replace('{pikadon}', money(est.pikadon)); };
-    return '<div class="calc-door"><p class="cd-sum">' + fill(D.title) + '</p><p>' + fill(D.text) + '</p>' +
+    var picks = (D.picks || []).map(function (x) { return '<li><img src="' + esc(picSrc(x.pic)) + '" alt="">' + esc(x.label) + '</li>'; }).join('');
+    return '<div class="calc-door"><p class="cd-title">' + esc(D.title) + '</p><p class="cd-sub">' + esc(D.text) + '</p>' +
+      (picks ? '<ul class="cd-picks">' + picks + '</ul>' : '') +
       '<button class="btn" data-act="tool-next-lesson" data-id="' + esc(l.id) + '" data-tool="discharge">' + ICON.play + esc(on ? D.resume : D.button) + '</button>' +
       '<p class="fine center">' + esc((D.note || '').replace('{min}', lessonMinutes(l))) + '</p></div>';
   }
@@ -9389,13 +9394,27 @@
     }, { threshold: .6 });
     calcDoorEye.observe(el);
   }
+  // the sum rolls from the last number to the new one; the first result pops in
+  function calcRoll(from) {
+    var el = document.querySelector('.calc .cr-sum'), to = el ? +el.getAttribute('data-v') : 0;
+    if (!el || from === to || reducedMotion()) return;
+    if (from == null) el.closest('.calc-result').classList.add('in');
+    var t0 = performance.now(), a = from || 0;
+    (function frame(t) {
+      var p = Math.min(1, Math.max(0, (t - t0) / 450)), v = a + (to - a) * (1 - Math.pow(1 - p, 3));
+      if (!el.isConnected) return;
+      el.innerHTML = money(p < 1 ? Math.round(v / 100) * 100 : to);
+      if (p < 1) requestAnimationFrame(frame);
+    })(t0);
+  }
   // an input change redraws the widget in place (sheet or lesson screen) and, 2.5 seconds after the last change, records one calculator_used
   var calcTimer = null, calcCtx = 'sheet';
   function calcRefresh() {
     var el = document.querySelector('#sheet .calc') || (root && root.querySelector('.calc'));
     if (!el) return;
-    var more = el.querySelector('details');
+    var more = el.querySelector('details'), was = el.querySelector('.cr-sum');
     el.outerHTML = calcWidget(el.getAttribute('data-ctx') || 'sheet', !!(more && more.open));
+    calcRoll(was ? +was.getAttribute('data-v') : null);
     calcDoorWatch();
   }
   function calcSet(fn) {
