@@ -130,14 +130,15 @@ const WAVES = {
         SELECT ds, d0, arrayJoin(arrayMap(i -> addDays(d0, i), range(1, 15))) AS day FROM (${PEOPLE}) WHERE c = 'IL' AND ios AND d0 >= toDate('2026-11-19')
       ) WHERE day >= toDate('2026-12-10') AND day < ${TD} GROUP BY dd ORDER BY dd`);
     print('iPhone: of the people who joined 1 to 14 days earlier, how many opened the app that day', ['day', 'joined 1-14 days earlier', 'opened', '%'], rows.map((r) => [r[0], r[1], r[2], (100 * r[2] / r[1]).toFixed(1)]));
-    // the later days hold people of other ages (days since joining), so the expected number uses the rate of each age before 25.12
+    // the later days hold people of other ages (days since joining), so the expected number uses the rate of each age before 25.12.
+    // Only people who joined from 10.12: everyone 1 to 14 days old after 25.12 did, and they returned less than earlier joiners long before 25.12
     const age = await hogql(`SELECT n, countIf(day < toDate('2026-12-25')), countIf(day < toDate('2026-12-25') AND has(ds, day)), countIf(day >= toDate('2026-12-25')), countIf(day >= toDate('2026-12-25') AND has(ds, day)) FROM (
-        SELECT ds, n, addDays(d0, n) AS day FROM (SELECT ds, d0, arrayJoin(range(1, 15)) AS n FROM (${PEOPLE}) WHERE c = 'IL' AND ios AND d0 >= toDate('2026-11-19'))
+        SELECT ds, n, addDays(d0, n) AS day FROM (SELECT ds, d0, arrayJoin(range(1, 15)) AS n FROM (${PEOPLE}) WHERE c = 'IL' AND ios AND d0 >= toDate('2026-12-10'))
       ) WHERE day < ${TD} GROUP BY n ORDER BY n`);
     let exp = 0, got = 0, base = 0;
     for (const r of age.map((x) => x.map(Number))) { if (r[1]) exp += r[3] * r[2] / r[1]; got += r[4]; base += r[3]; }
     let below = 0; for (let k = 0, q = Math.exp(-exp); k <= got; k++) { below += q; q *= exp / (k + 1); }
-    console.log(`  from 25.12: ${got} openings in ${base} person-days; ${exp.toFixed(1)} expected at the rates before 25.12. Chance of ${got} or fewer with no change at all: ${luck(below)}`);
+    console.log(`  from 25.12: ${got} openings in ${base} person-days; ${exp.toFixed(1)} expected from the same people's rates before 25.12 (joined from 10.12, by days since joining). Chance of ${got} or fewer with no change at all: ${luck(below)}`);
   });
 
   await section('saw it', async () => print('iPhone, joined on 0.74+: which new screens they met on day 0, and D1 (whoever got further saw more, so this is not proof)', ['met on day 0', 'people', 'finished day 0', 'D1 eligible', 'D1 back'],
