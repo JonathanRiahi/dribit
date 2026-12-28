@@ -826,11 +826,11 @@ details.calc-more summary { cursor: pointer; font-weight: 700; color: var(--ink-
 details.calc-more > :not(summary) { margin-top: 10px; }
 .calc-check { display: flex; align-items: center; gap: 10px; font-weight: 600; }
 .calc-check input { width: 22px; height: 22px; accent-color: var(--brand); }
-/* 0.80: the result is a green banner like the unit banners: the sum in the middle, two tiles under it */
-.calc-result { border-radius: var(--r-lg); padding: 18px 12px 12px; display: flex; flex-direction: column; gap: 14px; background: #0E6E58; color: #fff; box-shadow: 0 4px 0 #08503F; }
+/* 0.80: the result is a banner like the unit banners (0.81.1: in the person's own app color): the sum in the middle, two tiles under it */
+.calc-result { border-radius: var(--r-lg); padding: 18px 12px 12px; display: flex; flex-direction: column; gap: 14px; background: var(--brand); background-image: var(--brand-img); color: var(--on-brand); box-shadow: 0 4px 0 var(--brand-deep); }
 .calc-result.in { animation: verdict-in .35s cubic-bezier(.2, .9, .3, 1.2); }
 .calc-result.in .cr-ic { animation: pop .5s .1s backwards cubic-bezier(.2, .9, .3, 1.4); }
-.calc-result.empty { padding: 14px; background: var(--example-bg); box-shadow: none; }
+.calc-result.empty { padding: 14px; background: var(--example-bg); background-image: none; box-shadow: none; }
 .calc-result.empty p { color: var(--ink-3); font-size: 15px; text-align: center; }
 .cr-top { display: flex; flex-direction: column; align-items: center; text-align: center; font-size: 17px; font-weight: 700; }
 .cr-ic { width: 72px; height: 72px; margin-bottom: 8px; border-radius: 50%; display: grid; place-items: center; background: #FCEFC7; }
@@ -841,7 +841,7 @@ details.calc-more > :not(summary) { margin-top: 10px; }
 .cr-tile span { display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 700; }
 .cr-tile img { width: 20px; height: 20px; }
 .cr-tile b { font-family: var(--font-display); font-weight: 600; font-size: clamp(19px, 5.6vw, 22px); line-height: 1.25; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.cr-tile small { font-size: 13.5px; line-height: 1.4; color: var(--ink-2); }
+.cr-tile small { text-wrap: balance; font-size: 15px; line-height: 1.4; color: var(--ink-2); }
 /* 0.80: from the result to the lesson on the deposit */
 .calc-door { display: flex; flex-direction: column; gap: 12px; padding: 16px 14px 14px; border-radius: var(--r-lg); background: var(--surface); border: 2px solid var(--line); }
 .calc-door p { font-size: 15.5px; line-height: 1.4; color: var(--ink-2); }
@@ -2870,13 +2870,14 @@ p.land-again svg { width: 20px; height: 20px; flex: none; }
 
 /* ---------- 0.81: the question about the grant under the calculator, and what it takes to open an account ---------- */
 .grant-ask { display: flex; flex-direction: column; gap: 12px; padding-top: 6px; }
-.grant-top { text-align: center; }
-.grant-top p { font-size: 15.5px; line-height: 1.4; color: var(--ink-2); }
-.grant-top h4 { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 24px; line-height: 1.3; color: var(--ink); }
+.grant-ask h4 { margin: 0; text-align: center; font-family: var(--font-display); font-weight: 600; font-size: 24px; line-height: 1.3; color: var(--ink); }
 .grant-big { display: flex; flex-direction: column; gap: 12px; padding: 16px 14px 14px; border-radius: var(--r-lg); background: var(--brand-soft); }
 .grant-big p { font-size: 15.5px; line-height: 1.45; color: var(--ink-2); }
 .grant-big .fine { text-wrap: balance; font-size: 14px; line-height: 1.4; color: var(--ink-2); }
 .grant-big .btn + .fine { margin-top: -2px; }
+.grant-ex { display: flex; flex-direction: column; gap: 10px; --t: var(--brand); --t-soft: var(--brand-soft); }
+.grant-ex .left-range::-webkit-slider-runnable-track { background: linear-gradient(to left, var(--t) calc(16px + (100% - 32px) * var(--p, 0)), var(--surface) calc(16px + (100% - 32px) * var(--p, 0))); }
+.grant-ex p { font-size: 15px; text-align: center; text-wrap: balance; }
 .grant-head { display: flex; align-items: center; gap: 12px; }
 .grant-head img { flex: none; width: 60px; height: 60px; }
 .grant-head div { display: flex; flex-direction: column; gap: 2px; }
@@ -2895,11 +2896,12 @@ p.land-again svg { width: 20px; height: 20px; flex: none; }
 .grant-ask .link { align-self: center; min-height: 44px; font-size: 16px; }
 .grant-ask .link + .link { margin-top: -12px; }
 .offer-opening { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 2px solid var(--line); border-radius: var(--r-md); background: var(--surface); text-align: start; }
-.offer-opening > b { font-size: 16.5px; color: var(--ink); }
+.offer-act .btn + .offer-opening { margin-top: 6px; }
+.offer-opening > b { font-size: 17px; color: var(--ink); }
 .offer-opening dl { margin: 0; display: flex; flex-direction: column; }
-.offer-opening dt { font-size: 14px; font-weight: 700; color: var(--ink); }
-.offer-opening dd { margin: 1px 0 10px; font-size: 15px; line-height: 1.45; color: var(--ink-2); }
+.offer-opening dt { font-size: 15px; font-weight: 700; color: var(--ink); }
+.offer-opening dd { margin: 1px 0 10px; font-size: 16px; line-height: 1.45; color: var(--ink-2); }
 .offer-opening dd:last-child { margin-bottom: 0; }
-.offer-opening p { display: flex; gap: 8px; margin: 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 14.5px; line-height: 1.45; color: var(--ink); }
+.offer-opening p { display: flex; gap: 8px; margin: 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 16px; line-height: 1.45; color: var(--ink); }
 .offer-opening p svg { width: 18px; height: 18px; flex: none; margin-top: 2px; color: var(--ink-3); }
 .sy-foot .btn.ghost { margin-top: 10px; }
