@@ -1132,8 +1132,8 @@ window.DRIBIT_CONFIG = {
     //   false = חזרה לשאלת ההפקדה (offer.check נשאר בקובץ בשביל זה).
     // selfCheck: false = בלי השאלה "יש לכם X שלא תצטרכו בשנים הקרובות?" בתוך הטבה. הקישור מופיע מיד (יהונתן 27.12)
     selfCheck: false,
-    // כבוי עד 12.1 ועד אישור של יהונתן לטקסטים החדשים: linkFirst, stand, followup
-    linkFirst: false,
+    // 0.81: linkFirst, stand ו-followup דלוקים (יהונתן, 28.12, בחר "30.12 בבוקר"). עד אז היו בקוד וכבויים
+    linkFirst: true,
     // 0.81 (יהונתן, 28.12): ישר מתחת לכפתור של כל שותף: כמה זמן, מה מכינים, כמה מפקידים, ומה אם מתחרטים (offer.opening).
     //   tip = המקרה של חבר של יהונתן, שנתקע בפתיחה כי תעודת הזהות הייתה בבית. enabled: false = בלי הבלוק.
     //   מה לא כתוב כי לא מצאנו עמוד רשמי: כמה עולה לסגור חשבון, ואם חייל בסדיר צריך אישור. נקרא 28.12.2026.
@@ -1150,7 +1150,7 @@ window.DRIBIT_CONFIG = {
     //   אירועים: partner_stand_seen, partner_stand_answered, partner_fear_answered, partner_when_answered,
     //   partner_help_tapped. partner_link_clicked נושא את התשובה (stand).
     stand: {
-      enabled: false,
+      enabled: true,
       q: 'איפה אתם עומדים היום?',
       options: [
         { id: 'want', label: 'יש לי כסף בצד, ואני רוצה לפתוח חשבון' },
@@ -1185,13 +1185,13 @@ window.DRIBIT_CONFIG = {
       }
     },
     // followup = "איך הלך עם פתיחת החשבון?": חלון אחד מעל הבית למי שלחץ על קישור של שותף. מופיע בפתיחה הראשונה של
-    //   האפליקציה afterHours שעות אחרי הלחיצה. נסגר בלי תשובה? חוזר פעם אחת אחרי againHours, ולא יותר מ-maxShows.
+    //   האפליקציה afterHours שעות אחרי הלחיצה (48: יהונתן אישר "אחרי יומיים", 28.12). נסגר בלי תשובה? חוזר פעם אחת אחרי againHours, ולא יותר מ-maxShows.
     //   "עוד לא התחלתי" נשאל שוב פעם אחת אחרי notyetDays ימים. אחרי untilDays ימים מהלחיצה כבר לא שואלים.
     //   מי שנתקע נשאל איפה, ומקבל קישור לוואטסאפ שלנו. אנחנו לא מקבלים מסמכים ולא ממלאים טפסים בשביל אף אחד.
     //   אירועים: partner_followup_shown, partner_followup_answered, partner_followup_stuck, partner_help_tapped.
     //   מי שלחץ לפני 0.78 לא יקבל את החלון: הלחיצה לא נשמרה במכשיר.
     followup: {
-      enabled: false, afterHours: 24, againHours: 72, maxShows: 2, notyetDays: 7, untilDays: 60,
+      enabled: true, afterHours: 48, againHours: 72, maxShows: 2, notyetDays: 7, untilDays: 60,
       title: 'איך הלך עם פתיחת החשבון?',
       lead: 'לחצתם על הקישור של {name}. מה קרה מאז?',
       options: [

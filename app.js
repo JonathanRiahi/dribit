@@ -1957,7 +1957,7 @@
     // goal lands on the question itself, full screen ('full', landOpen), for everyone; the test is closed (share 1).
     var arm = abArm('ret'), cur = currentLesson(), ok = !!(cur && S.onboarded && doneCount() && (S.status || statusLate())), goal = ok && !!paGoalDue();
     var push = OPEN_SOURCE === 'push' && !r.resume;
-    // 0.78 'follow': someone who tapped a partner's link a day or more ago is asked how it went, in place of the lesson
+    // 0.78 'follow': someone who tapped a partner's link two days or more ago is asked how it went, in place of the lesson
     // card of this open. Yesterday's goal and the day-after landing still come first.
     var fu = ok && !push && !goal && !landDue() && followDue();
     // 0.81 'grant': around the day the discharge grant should be in the bank, "did it arrive?" takes the lesson card's place
@@ -3554,7 +3554,7 @@
   function followTapped(id, place) {
     // a new tap starts the count again, unless this person already said the account at this partner is open
     if (!FU.enabled || !id || (S.ptap && S.ptap.id === id && S.ptap.ans === 'opened')) return;
-    S.ptap = { id: id, place: place || null, at: Date.now(), n: 0, next: Date.now() + (FU.afterHours || 24) * 36e5, ans: null, where: null, re: false };
+    S.ptap = { id: id, place: place || null, at: Date.now(), n: 0, next: Date.now() + (FU.afterHours || 48) * 36e5, ans: null, where: null, re: false };
     save();
   }
   function followHours() { return S.ptap ? Math.round((Date.now() - S.ptap.at) / 36e5) : null; }
@@ -8590,7 +8590,7 @@
       else if (thanksDue()) thanksSheet(thanksDue());
       else if (socAskDue()) { openAsked = true; socInviteSheet(S.social.group, null, 'link'); } // 0.31: the group they were invited to comes first
       else if (grantDue()) { openAsked = true; grantSheet('open'); } // 0.81: around the day the grant should be in the bank
-      else if (followDue()) followSheet(); // 0.78: "how did it go?" a day after a tap on a partner's link
+      else if (followDue()) followSheet(); // 0.78: "how did it go?" two days after a tap on a partner's link
       else if (isStandalone() && notifAskState()) notifAskSheet(); // 0.21: in the home-screen app notifications come first
       else if (v) vipSheet(v);
       else if (toolsIntroDue()) { openAsked = true; toolsIntro(); } else if (skinsIntroDue()) { openAsked = true; skinsIntro(); }
