@@ -78,6 +78,22 @@ const USED = "event IN ('tool_used', 'tool_completed', 'calculator_used')";
       GROUP BY s.person_id
     ) GROUP BY b, app ORDER BY b, app`);
 
+  // 0b. 0.81: "what will you do with the grant?" under the calculator (config.calculator.grantAsk). Everything is counted from
+  // the first time the person saw the question, with no time limit: opening an account takes days.
+  await section('0ב. 0.81: "מה תעשה עם המענק?": מי שראה את השאלה, לפי התשובה האחרונה שלו (כולם מישראל)',
+    ['last answer', 'people', 'tapped the lesson', '% tapped', 'finished 2.4', 'saw an offer', "tapped a partner's link"], `
+    SELECT if(ans = '', 'no answer', ans) AS a, count(), countIf(tp), round(100 * countIf(tp) / count()), countIf(fin), countIf(ofr), countIf(lnk)
+    FROM (
+      SELECT s.person_id AS pid, argMaxIf(e.ans1, e.timestamp, e.event = 'grant_answered') AS ans,
+        countIf(e.event = 'grant_lesson_tapped') > 0 AS tp,
+        countIf(e.event = 'lesson_completed') > 0 AS fin, countIf(e.event = 'partner_offer_seen') > 0 AS ofr, countIf(e.event = 'partner_link_clicked') > 0 AS lnk
+      FROM (SELECT person_id, min(timestamp) AS t0 FROM events WHERE event = 'grant_ask_shown' AND ${FROM19} AND ${T} AND ${ILP} GROUP BY person_id) s
+      LEFT JOIN (SELECT person_id, event, timestamp, coalesce(${P('answer')}, '') AS ans1 FROM events WHERE ${FROM19} AND ${T} AND (event IN ('grant_answered', 'grant_lesson_tapped', 'partner_offer_seen', 'partner_link_clicked')
+        OR (event = 'lesson_completed' AND ${P('lesson_id')} = '2.4'))) e ON e.person_id = s.person_id
+      WHERE e.event IS NULL OR e.event = '' OR e.timestamp >= s.t0
+      GROUP BY s.person_id
+    ) GROUP BY a ORDER BY count() DESC`);
+
   // 1. how many reach the tools page at all
   await section('1. מי מגיע לעמוד הכלים: חדשים מישראל מאז 19.11 (כמה מהם ראו את העמוד אי פעם, פתחו כלי, השתמשו בכלי)',
     ['group', 'people', 'saw the tools page', '% saw', 'opened a tool (any way)', '% opened', 'used a tool (got a result)', '% used', 'came back to a tool on another day', 'went from a tool to a lesson'], `
