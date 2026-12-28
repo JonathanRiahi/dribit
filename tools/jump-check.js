@@ -61,6 +61,7 @@ const DAY = '2026-12-28';
       countIf(e.event = 'install_attribution') AS ap, uniq(${P('$geoip_city_name')}) AS cities, countIf(e.event = 'tool_opened' AND ${P('tool_id')} = 'discharge') AS gr
     FROM ${J('1 = 1')} GROUP BY 1, 2, 3, 4`;
   await Promise.all([
+    section('time', async () => print('today by half hour', ['time', 'new iPhone'], await hogql(`SELECT formatDateTime(toStartOfInterval(t0, INTERVAL 30 MINUTE), '%H:%i'), count() FROM (${NEW}) WHERE w = 'today' GROUP BY 1 ORDER BY 1`))),
     section('now', async () => print('today, Israel, iPhone app', ['people', 'finished a lesson', 'opened the grant tool', 'Apple answered'], await hogql(`SELECT count(), countIf(lc > 0), countIf(gr > 0), countIf(ap > 0) FROM (${BASE}) WHERE w = 'today'`))),
     section('android', async () => {
       const AAPP = `(${P('source')} = 'android' OR ${P('surface')} = 'android_app')`, AND = `(${P('$os')} = 'Android' OR ${P('platform')} = 'android')`;
