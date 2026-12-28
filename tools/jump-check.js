@@ -61,18 +61,7 @@ const DAY = '2026-12-28';
       countIf(e.event = 'install_attribution') AS ap, uniq(${P('$geoip_city_name')}) AS cities, countIf(e.event = 'tool_opened' AND ${P('tool_id')} = 'discharge') AS gr
     FROM ${J('1 = 1')} GROUP BY 1, 2, 3, 4`;
   await Promise.all([
-    section('pairs', async () => {
-      const r = await hogql(`SELECT w, toUnixTimestamp(t0), scr, coalesce(lang, ''), coalesce(dark, ''), city, ev, sec, lc, tl, qa, ap FROM (${BASE}) ORDER BY t0 LIMIT 2000`);
-      for (const w of ['today', '20-27.12', '19.11-19.12']) {
-        const x = r.filter((y) => y[0] === w); let near = 0, twin = 0, thin = 0, app = 0; const inPair = new Set();
-        for (let i = 1; i < x.length; i++) if (x[i][1] - x[i - 1][1] < 5) { near++; inPair.add(i); inPair.add(i - 1); if ([2, 3, 4, 5].every((k) => x[i][k] === x[i - 1][k])) twin++; }
-        inPair.forEach((i) => { if (x[i][6] < 10) thin++; if (x[i][11] > 0) app++; });
-        // expected by chance: the same number of people in each 10 minutes, placed at random inside them
-        let exp = 0; const T = 400;
-        for (let t = 0; t < T; t++) { const z = x.map((y) => Math.floor(y[1] / 600) * 600 + Math.random() * 600).sort((p, q) => p - q); for (let i = 1; i < z.length; i++) if (z[i] - z[i - 1] < 5) exp++; }
-        print('arrivals less than 5 seconds apart: ' + w, ['people', 'pairs', 'pairs expected by chance', 'pairs with the same screen, language, colours and city', 'people in pairs', 'of them under 10 events', 'of them Apple answered'], [[x.length, near, (exp / T).toFixed(1), twin, inPair.size, thin, app]]);
-      }
-    }),
+    section('time', async () => print('today by half hour', ['time', 'new iPhone'], await hogql(`SELECT formatDateTime(toStartOfInterval(t0, INTERVAL 30 MINUTE), '%H:%i'), count() FROM (${NEW}) WHERE w = 'today' GROUP BY 1 ORDER BY 1`))),
     section('now', async () => print('now: new today from Israel', ['iPhone app', 'people', 'finished a lesson', 'opened the grant tool', 'Apple answered'], await hogql(`SELECT 'yes', count(), countIf(lc > 0), countIf(gr > 0), countIf(ap > 0) FROM (${BASE}) WHERE w = 'today'`))),
     section('all', async () => print('all devices', ['iPhone app', 'people'], await hogql(`SELECT ia, count() FROM (${PP}) WHERE c = 'IL' AND d0 = toDate('${DAY}') GROUP BY 1`)))
   ]);
