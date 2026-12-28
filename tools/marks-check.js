@@ -59,9 +59,11 @@ const SINCE = "timestamp >= toDateTime('2026-10-01 00:00:00')";
   await by('למה הפסיקו את השיעור', 'lesson_exit_reason_answered', P('reason'));
   await section('שאלת היציאה: הוצגה / ענו / דילגו', ['event', ...HEAD], `
     SELECT event, ${COLS} FROM events WHERE event IN ('lesson_exit_reason_shown', 'lesson_exit_reason_answered', 'lesson_exit_reason_skipped') AND ${SINCE} AND ${T} GROUP BY event ORDER BY event`);
-  await by('דירוג שיעור (great = מעולה, ok = בסדר, hard = לא ברור)', 'lesson_rated', P('rating'));
-  await by('"לא ברור" לפי שיעור', 'lesson_rated', P('lesson_id'), `${P('rating')} = 'hard'`);
-  await by('"מעולה" לפי שיעור', 'lesson_rated', P('lesson_id'), `${P('rating')} = 'great'`);
+  await by('למה הפסיקו: באיזה שיעור', 'lesson_exit_reason_answered', `concat(${P('lesson_id')}, ' / ', ${P('reason')})`);
+  await by('למה הפסיקו: כמה מהשיעור עברו (אחוז)', 'lesson_exit_reason_answered', `concat(multiIf(toFloatOrZero(${P('pct')}) < 10, 'a 0-9', toFloatOrZero(${P('pct')}) < 33, 'b 10-32', toFloatOrZero(${P('pct')}) < 66, 'c 33-65', 'd 66-100'), ' / first lesson: ', if(${P('lessons_done')} = '0', 'yes', 'no'))`);
+  await by('דירוג שיעור (great = מעולה, ok = בסדר, hard = לא ברור)', 'lesson_rated', "JSONExtractString(properties, 'rating')");
+  await by('"לא ברור" לפי שיעור', 'lesson_rated', P('lesson_id'), "JSONExtractString(properties, 'rating') = 'hard'");
+  await by('"מעולה" לפי שיעור', 'lesson_rated', P('lesson_id'), "JSONExtractString(properties, 'rating') = 'great'");
   await by('אתגר: רוצה עוד כאלה? (more / less)', 'simulation_rated', P('v'));
   await by('מה עושים עם המענק', 'grant_answered', P('answer'));
   await by('חושבים לפתוח תיק מסחר', 'invest_intent', P('answer'));
