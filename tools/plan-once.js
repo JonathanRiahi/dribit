@@ -165,4 +165,37 @@ const TODAY = "toDate(toTimeZone(now(), 'Asia/Jerusalem'))";
     `SELECT toDate(toTimeZone(e.timestamp, 'Asia/Jerusalem')) AS d, uniq(e.person_id) FROM events e INNER JOIN (${PPL}) p ON e.person_id = p.person_id
      WHERE e.${SINCE} AND ${team.not('e.')} AND e.event IN ('app_opened', 'day_started') AND p.ia = 1 AND toDate(toTimeZone(e.timestamp, 'Asia/Jerusalem')) > p.d0
        AND toDate(toTimeZone(e.timestamp, 'Asia/Jerusalem')) >= addDays(${TODAY}, -12) GROUP BY d ORDER BY d`);
+
+  // 16. how many events PostHog received (everything, team and abroad included): per month and the last 6 days
+  await section('16. all events received, per month', ['month', 'events'],
+    `SELECT toStartOfMonth(${IL}) AS m, count() FROM events WHERE ${SINCE} GROUP BY m ORDER BY m`);
+  await section('16b. all events received, last 6 days', ['day', 'events', 'people'],
+    `SELECT ${DAY} AS d, count(), uniq(person_id) FROM events WHERE timestamp >= now() - INTERVAL 6 DAY GROUP BY d ORDER BY d`);
+
+  // 17. per day: new iPhone IL people and how many of them used the grant calculator on day 0 (the mark of a tool video)
+  await section('17. new iPhone IL per day and grant calculator on day 0', ['day', 'new', 'used the calculator day 0', 'finished a lesson day 0'],
+    `SELECT d0, count(), countIf(calc), countIf(fin) FROM (
+       SELECT p.person_id AS pid, any(p.d0) AS d0,
+         countIf(e.event = 'calculator_used' AND toDate(toTimeZone(e.timestamp, 'Asia/Jerusalem')) = p.d0) > 0 AS calc,
+         countIf(e.event = 'lesson_completed' AND toDate(toTimeZone(e.timestamp, 'Asia/Jerusalem')) = p.d0) > 0 AS fin
+       FROM (${PPL}) p LEFT JOIN (SELECT person_id, event, timestamp FROM events WHERE ${SINCE} AND ${T} AND event IN ('lesson_completed', 'calculator_used')) e ON e.person_id = p.person_id
+       WHERE p.ia = 1 AND p.d0 >= toDate('2026-11-19') GROUP BY p.person_id
+     ) GROUP BY d0 ORDER BY d0`);
+
+  // 18. the wave outside the iPhone app: which phones (to size what the missing Play app costs)
+  await section('18. new IL people 28-29.12 outside the iPhone app, by system', ['day', 'system', 'people'],
+    `SELECT p.d0, argMin(toString(e.properties.$os), e.timestamp) AS os, 1 FROM events e INNER JOIN (${PPL}) p ON e.person_id = p.person_id
+     WHERE e.${SINCE} AND ${team.not('e.')} AND p.ia = 0 AND p.coh IN ('b 28.12', 'c 29.12') GROUP BY p.person_id, p.d0 LIMIT 0`);
+  await section('18b. same, counted', ['day', 'system', 'people'],
+    `SELECT d0, os, count() FROM (
+       SELECT p.person_id AS pid, any(p.d0) AS d0, argMin(toString(e.properties.$os), e.timestamp) AS os FROM events e INNER JOIN (${PPL}) p ON e.person_id = p.person_id
+       WHERE e.${SINCE} AND ${team.not('e.')} AND p.ia = 0 AND p.coh IN ('b 28.12', 'c 29.12') GROUP BY p.person_id
+     ) GROUP BY d0, os ORDER BY d0, count() DESC`);
+
+  // 19. 29.12 joiners by hour so far (is the wave still running)
+  await section('19. new iPhone IL people today by hour', ['hour', 'people'],
+    `SELECT h, count() FROM (
+       SELECT person_id, toHour(toTimeZone(min(timestamp), 'Asia/Jerusalem')) AS h, toDate(toTimeZone(min(timestamp), 'Asia/Jerusalem')) AS d0, argMin(${CTRY}, timestamp) AS c, max(${IOS_APP}) AS ia
+       FROM events WHERE ${OPEN} AND ${SINCE} AND ${T} GROUP BY person_id
+     ) WHERE c = 'IL' AND ia = 1 AND d0 = ${TODAY} GROUP BY h ORDER BY h`);
 })().catch((e) => { console.error(String(e && e.message || e)); process.exit(1); });
