@@ -198,4 +198,46 @@ const TODAY = "toDate(toTimeZone(now(), 'Asia/Jerusalem'))";
        SELECT person_id, toHour(toTimeZone(min(timestamp), 'Asia/Jerusalem')) AS h, toDate(toTimeZone(min(timestamp), 'Asia/Jerusalem')) AS d0, argMin(${CTRY}, timestamp) AS c, max(${IOS_APP}) AS ia
        FROM events WHERE ${OPEN} AND ${SINCE} AND ${T} GROUP BY person_id
      ) WHERE c = 'IL' AND ia = 1 AND d0 = ${TODAY} GROUP BY h ORDER BY h`);
+
+  // 20. 28.12 iPhone IL joiners who used the grant calculator on day 0: what came before it and what came after it, that day
+  await section('20. 28.12 calculator users: order of lesson and calculator on day 0', ['calculator users', 'finished a lesson before it', 'left a lesson before it (none finished before)', 'started a lesson after it', 'finished a lesson after it', 'no lesson event before it'],
+    `SELECT count(), countIf(l_before), countIf(a_before AND NOT l_before), countIf(s_after), countIf(l_after), countIf(NOT l_before AND NOT a_before AND NOT s_before) FROM (
+       SELECT c.pid AS pid,
+         countIf(e.event = 'lesson_completed' AND e.timestamp < c.tc) > 0 AS l_before,
+         countIf(e.event = 'lesson_abandoned' AND e.timestamp < c.tc) > 0 AS a_before,
+         countIf(e.event = 'lesson_started' AND e.timestamp < c.tc) > 0 AS s_before,
+         countIf(e.event = 'lesson_started' AND e.timestamp > c.tc) > 0 AS s_after,
+         countIf(e.event = 'lesson_completed' AND e.timestamp > c.tc) > 0 AS l_after
+       FROM (
+         SELECT e.person_id AS pid, min(e.timestamp) AS tc FROM events e INNER JOIN (${PPL}) p ON e.person_id = p.person_id
+         WHERE e.${SINCE} AND ${team.not('e.')} AND p.ia = 1 AND p.coh = 'b 28.12' AND e.event = 'calculator_used' AND toDate(toTimeZone(e.timestamp, 'Asia/Jerusalem')) = p.d0 GROUP BY e.person_id
+       ) c LEFT JOIN (SELECT person_id, event, timestamp FROM events WHERE ${SINCE} AND ${T} AND event IN ('lesson_completed', 'lesson_abandoned', 'lesson_started') AND toDate(toTimeZone(timestamp, 'Asia/Jerusalem')) = toDate('2026-12-28')) e ON e.person_id = c.pid
+       GROUP BY c.pid, c.tc
+     )`);
+
+  // 21. per week of joining (Sunday to Saturday), iPhone app IL: new, back on days 1-7, back on days 1-7 and did something real
+  //     (finished a lesson or used a tool on one of those days). The last weeks are not over yet.
+  await section('21. per joining week: new, back in days 1-7, back and did something real', ['week starts', 'new', 'back days 1-7', 'back + lesson or tool', 'back day 1', 'days since the week ended'],
+    `SELECT wk, count(), countIf(b17), countIf(m17), countIf(b1), dateDiff('day', addDays(wk, 6), ${TODAY}) FROM (
+       SELECT p.person_id AS pid, toStartOfWeek(any(p.d0)) AS wk,
+         countIf(e.event IN ('app_opened', 'day_started') AND toDate(toTimeZone(e.timestamp, 'Asia/Jerusalem')) > p.d0 AND toDate(toTimeZone(e.timestamp, 'Asia/Jerusalem')) <= addDays(p.d0, 7)) > 0 AS b17,
+         countIf(e.event IN ('lesson_completed', 'calculator_used', 'tool_used', 'tool_completed') AND toDate(toTimeZone(e.timestamp, 'Asia/Jerusalem')) > p.d0 AND toDate(toTimeZone(e.timestamp, 'Asia/Jerusalem')) <= addDays(p.d0, 7)) > 0 AS m17,
+         countIf(e.event IN ('app_opened', 'day_started') AND toDate(toTimeZone(e.timestamp, 'Asia/Jerusalem')) = addDays(p.d0, 1)) > 0 AS b1
+       FROM (${PPL}) p LEFT JOIN (SELECT person_id, event, timestamp FROM events WHERE ${SINCE} AND ${T} AND event IN ('lesson_completed', 'calculator_used', 'tool_used', 'tool_completed', 'app_opened', 'day_started')) e ON e.person_id = p.person_id
+       WHERE p.ia = 1 AND p.d0 >= toDate('2026-11-15') GROUP BY p.person_id
+     ) GROUP BY wk ORDER BY wk`);
+
+  // 22. the same split by the first day's behaviour, people who joined 19.11-21.12 (their first week is over)
+  await section('22. joined 19.11-21.12, iPhone app IL: back in days 1-7 by day-0 behaviour', ['finished a lesson day 0', 'used the grant calculator day 0', 'people', 'back days 1-7', 'back + lesson or tool', 'back in days 22-30 (only if 30 days passed)', 'people with 30 days passed'],
+    `SELECT fin, calc, count(), countIf(b17), countIf(m17), countIf(b2230 AND old30), countIf(old30) FROM (
+       SELECT p.person_id AS pid,
+         countIf(e.event = 'lesson_completed' AND toDate(toTimeZone(e.timestamp, 'Asia/Jerusalem')) = p.d0) > 0 AS fin,
+         countIf(e.event = 'calculator_used' AND toDate(toTimeZone(e.timestamp, 'Asia/Jerusalem')) = p.d0) > 0 AS calc,
+         countIf(e.event IN ('app_opened', 'day_started') AND toDate(toTimeZone(e.timestamp, 'Asia/Jerusalem')) > p.d0 AND toDate(toTimeZone(e.timestamp, 'Asia/Jerusalem')) <= addDays(p.d0, 7)) > 0 AS b17,
+         countIf(e.event IN ('lesson_completed', 'calculator_used', 'tool_used', 'tool_completed') AND toDate(toTimeZone(e.timestamp, 'Asia/Jerusalem')) > p.d0 AND toDate(toTimeZone(e.timestamp, 'Asia/Jerusalem')) <= addDays(p.d0, 7)) > 0 AS m17,
+         countIf(e.event IN ('app_opened', 'day_started') AND toDate(toTimeZone(e.timestamp, 'Asia/Jerusalem')) >= addDays(p.d0, 22) AND toDate(toTimeZone(e.timestamp, 'Asia/Jerusalem')) <= addDays(p.d0, 30)) > 0 AS b2230,
+         any(p.d0) <= addDays(${TODAY}, -31) AS old30
+       FROM (${PPL}) p LEFT JOIN (SELECT person_id, event, timestamp FROM events WHERE ${SINCE} AND ${T} AND event IN ('lesson_completed', 'calculator_used', 'tool_used', 'tool_completed', 'app_opened', 'day_started')) e ON e.person_id = p.person_id
+       WHERE p.ia = 1 AND p.d0 >= toDate('2026-11-19') AND p.d0 <= toDate('2026-12-21') GROUP BY p.person_id
+     ) GROUP BY fin, calc ORDER BY fin, calc`);
 })().catch((e) => { console.error(String(e && e.message || e)); process.exit(1); });
