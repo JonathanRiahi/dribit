@@ -37,4 +37,13 @@ const ANDROID = `(toString(properties.source) = 'android' OR toString(properties
   const il = rows.filter((r) => r[5] === 'IL');
   const since = il.filter((r) => Number(r[3]) > 0);
   console.log(`\nIL Android people: ${il.length}; active on any day since 19.12: ${since.length}; 2+ days: ${since.filter((r) => Number(r[3]) >= 2).length}; 3+ days: ${since.filter((r) => Number(r[3]) >= 3).length}; team devices among IL: ${il.filter((r) => Number(r[6]) === 1).length}`);
+  const ev = await hogql(`
+    WITH a AS (SELECT DISTINCT person_id FROM events WHERE timestamp >= toDateTime('2026-11-01 00:00:00') AND ${ANDROID})
+    SELECT substring(toString(person_id), 1, 8), event, count(), uniq(toDate(${IL('timestamp')})), toString(max(${IL('timestamp')})),
+      argMax(toString(properties.$os), timestamp), argMax(toString(properties.standalone), timestamp)
+    FROM events WHERE person_id IN (SELECT person_id FROM a) AND timestamp >= toDateTime('2026-12-19 00:00:00')
+      AND toString(properties.$geoip_country_code) IN ('IL', '')
+    GROUP BY 1, 2 ORDER BY 1, 3 DESC LIMIT 300`);
+  console.log('\n=== Events since 19.12 of those people (id | event | count | days | last IL | os | standalone) ===');
+  for (const r of ev) console.log('  ' + r.map((x) => (x === null || x === '' ? '-' : String(x))).join(' | '));
 })().catch((e) => { console.error(e.message); process.exit(1); });
