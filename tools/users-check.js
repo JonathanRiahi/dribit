@@ -73,10 +73,15 @@ const V53 = (v) => `match(${v}, '^(0\\\\.(5[3-9]|[6-9][0-9])|[1-9])')`;
     FROM events WHERE ${SINCE} AND ${T} GROUP BY person_id HAVING n > 0`;
   const COLS = `count(), countIf(ia), countIf(an), countIf(hs), countIf(inst), countIf(aa), countIf(ia OR hs OR aa), countIf(NOT ia AND NOT hs AND NOT aa)`;
   const HEAD = ['people', 'iPhone app', 'any Android', 'Android home screen', 'Android app_installed event', 'Play app', 'any installed', 'browser only'];
-  await section('IL, all time since 1.10', HEAD, `SELECT ${COLS} FROM (${PER}) WHERE c = 'IL'`);
-  await section('IL, first open since 19.11', HEAD, `SELECT ${COLS} FROM (${PER}) WHERE c = 'IL' AND d0 >= toDate('2026-11-19')`);
-  await section('IL, first open since 21.11', HEAD, `SELECT ${COLS} FROM (${PER}) WHERE c = 'IL' AND d0 >= toDate('2026-11-21')`);
-  await section('Android events by surface/standalone', ['surface', 'standalone', 'people'], `SELECT ${P('surface')}, ${P('standalone')}, uniq(person_id) FROM events WHERE ${AND} AND ${CTRY} = 'IL' AND ${SINCE} AND ${T} GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 20`);
-  await section('Android home screen, IL, by the day of the first home-screen event', ['day', 'people', 'of them first opened that same day'], `SELECT toDate(toTimeZone(h0, 'Asia/Jerusalem')) AS d, count(), countIf(toDate(toTimeZone(t0, 'Asia/Jerusalem')) = toDate(toTimeZone(h0, 'Asia/Jerusalem'))) FROM (SELECT person_id, argMinIf(${CTRY}, timestamp, ${OPEN}) AS c, minIf(timestamp, ${OPEN}) AS t0, minIf(timestamp, ${HOME}) AS h0, countIf(${HOME}) AS nh, countIf(${OPEN}) AS n FROM events WHERE ${SINCE} AND ${T} GROUP BY person_id HAVING n > 0 AND nh > 0) WHERE c = 'IL' GROUP BY d ORDER BY d DESC LIMIT 6`);
-  await section('app_installed by method, IL', ['method', 'os', 'surface', 'people'], `SELECT ${P('method')}, toString(properties.$os), ${P('surface')}, uniq(person_id) FROM events WHERE event = 'app_installed' AND ${CTRY} = 'IL' AND ${SINCE} AND ${T} GROUP BY 1, 2, 3 ORDER BY 4 DESC`);
+  // one-off (29.12, not for main): how far along is day 1 of yesterday's iPhone joiners, and when past returners came back
+  const D = (x) => `toDate(toTimeZone(${x}, 'Asia/Jerusalem'))`;
+  const F = `SELECT person_id AS pid, min(timestamp) AS t0, ${D('min(timestamp)')} AS d0, argMin(${CTRY}, timestamp) AS c, max(${IOS_APP}) AS ia FROM events WHERE ${OPEN} AND ${SINCE} AND ${T} GROUP BY person_id`;
+  const E1 = `SELECT person_id AS pid2, timestamp AS ts, event AS ev FROM events WHERE (${OPEN} OR event IN ('lesson_completed', 'native_reminder_on')) AND ${SINCE} AND ${T}`;
+  const PP = `SELECT f.pid AS pid, any(f.d0) AS d, minIf(e.ts, e.ev IN ('app_opened', 'day_started') AND ${D('e.ts')} = f.d0 + 1) AS back, countIf(e.ev IN ('app_opened', 'day_started') AND ${D('e.ts')} = f.d0 + 1) AS nb, countIf(e.ev = 'lesson_completed' AND ${D('e.ts')} = f.d0) AS l0, countIf(e.ev = 'lesson_completed' AND ${D('e.ts')} = f.d0 + 1) AS l1, countIf(e.ev = 'native_reminder_on' AND ${D('e.ts')} = f.d0) AS r0
+    FROM (${F}) f JOIN (${E1}) e ON f.pid = e.pid2 WHERE f.c = 'IL' AND f.ia GROUP BY f.pid, f.d0`;
+  const TODAY = D('now()');
+  await section('28.12 iPhone IL joiners so far', ['finished lesson day 0', 'reminder on day 0', 'people', 'back today', 'finished a lesson today'], `SELECT l0 > 0, r0 > 0, count(), countIf(nb > 0), countIf(l1 > 0) FROM (${PP}) WHERE d = ${TODAY} - 1 GROUP BY 1, 2 ORDER BY 1, 2`);
+  await section('28.12 joiners: hour of return', ['hour', 'people'], `SELECT toHour(toTimeZone(back, 'Asia/Jerusalem')), count() FROM (${PP}) WHERE d = ${TODAY} - 1 AND nb > 0 GROUP BY 1 ORDER BY 1`);
+  await section('past iPhone IL joiners 19.11-27.12: hour of the first open on day 1', ['hour', 'people'], `SELECT toHour(toTimeZone(back, 'Asia/Jerusalem')), count() FROM (${PP}) WHERE d >= toDate('2026-11-19') AND d <= toDate('2026-12-27') AND nb > 0 GROUP BY 1 ORDER BY 1`);
+  await section('past iPhone IL joiners 19.11-27.12: total, back day 1, back day 1 before this clock time', ['people', 'back', 'back before now-time'], `SELECT count(), countIf(nb > 0), countIf(nb > 0 AND formatDateTime(toTimeZone(back, 'Asia/Jerusalem'), '%H:%i') <= formatDateTime(toTimeZone(now(), 'Asia/Jerusalem'), '%H:%i')) FROM (${PP}) WHERE d >= toDate('2026-11-19') AND d <= toDate('2026-12-27')`);
 })().catch((e) => { console.error(e.message); process.exit(1); });
