@@ -2614,6 +2614,55 @@ details.sec-fold[open] summary svg { transform: rotate(90deg); }
 .grow * { pointer-events: none; } /* the finger stays on the same element while the bars change under it */
 .float-pts.bad { color: var(--bad); -webkit-text-stroke-color: var(--bad-ink); }
 @media (max-height: 700px) { .grow-bars { height: 130px; } }
+/* 0.83.4: on a phone the whole graph card fits, so "a past average, not a promise" is seen without scrolling */
+@media (max-height: 860px) { .explain-card .grow { gap: 5px; } .explain-card .grow-bars { height: 112px; } }
+@media (max-height: 700px) { .explain-card .grow-bars { height: 84px; } }
+/* 0.83.4: the graph that tells the story (0.5): a fixed scale, two numbers, a run button and a slider back and forth */
+.explain-card .grow-story .grow-bars { height: clamp(96px, calc(100vh - 652px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), 200px); gap: 2px; padding: 8px; }
+.grow-story .grow-bars span { border-radius: 3px 3px 1px 1px; max-width: none; transition: height .18s ease, opacity .3s ease; }
+.grow-story .grow-bars span.past { opacity: .4; }
+.story-nums { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; }
+.story-nums > div { display: flex; flex-direction: column; }
+.story-nums .have { align-items: flex-end; }
+.story-nums span { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: var(--ink-2); }
+.story-nums .paid span, .story-nums .paid b { color: var(--u, var(--brand)); }
+.story-nums b { font-family: var(--font-display); font-weight: 600; font-size: 22px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.story-nums .have b { font-weight: 700; font-size: 38px; color: var(--ink); }
+.story-nums em { font-style: normal; background: var(--gold); color: #2A1E00; border-radius: 999px; padding: 0 9px; }
+.story-nums em[hidden] { display: none; }
+.story-when { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.story-when .grow-when { font-size: 15px; }
+.story-ctl { display: flex; align-items: center; gap: 10px; }
+.story-ctl .left-range { --t: var(--u, var(--brand)); flex: 1; min-width: 0; touch-action: none; }
+.story-play { flex: none; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--u, var(--brand)); color: #fff; box-shadow: 0 3px 0 var(--u-deep, var(--brand-deep)); cursor: pointer; }
+.story-play svg { width: 24px; height: 24px; }
+.story-play.first { animation: grow-call 1.4s ease-in-out infinite; }
+.grow-story .story-play, .grow .left-range { pointer-events: auto; }
+.grow-story .grow-bars { position: relative; }
+.guess-line { position: absolute; inset-inline: 0; height: 0; border-top: 2px dashed var(--ink); font-style: normal; }
+.guess-line b { position: absolute; inset-inline-start: 8px; bottom: 2px; font-size: 13px; font-weight: 700; color: var(--ink); background: var(--example-bg); padding: 0 4px; border-radius: 4px; white-space: nowrap; }
+.explain-card .grow-story .grow-hint { white-space: pre-line; }
+/* the guess before the graph, and "what if you wait": two columns each */
+.guess-cols, .cmp-cols { display: flex; align-items: flex-end; justify-content: center; gap: 28px; }
+.guess-cols > div, .cmp-cols > div { flex: 1; max-width: 130px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; }
+.guess-cols > div { height: clamp(190px, calc(100vh - 480px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), 320px); }
+.cmp-cols > div { height: clamp(180px, calc(100vh - 480px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), 360px); }
+.guess-cols b, .cmp-cols b { font-family: var(--font-display); font-weight: 700; font-size: 25px; line-height: 1.1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.guess-cols span, .cmp-cols span { font-size: 15px; font-weight: 700; color: var(--ink-2); white-space: nowrap; }
+.guess-cols i, .cmp-cols i { display: flex; flex-direction: column; justify-content: flex-end; width: 100%; flex: none; height: calc((100% - 62px) * var(--h, 0)); border-radius: 10px 10px 4px 4px; background: var(--gold); overflow: hidden; }
+.guess-cols i.p, .cmp-cols u { background: var(--u, var(--brand)); }
+.cmp-cols u { display: block; }
+.guess-cols { background: var(--example-bg); border-radius: var(--r-md); padding: 12px 10px 10px; }
+.guess-cols .p + span { color: var(--u, var(--brand)); }
+.cmp-cols i { transform-origin: bottom; animation: cmp-rise .9s cubic-bezier(.2, .8, .3, 1) .25s backwards; }
+.cmp-cols .late b, .cmp-cols .late span { color: var(--bad-ink); }
+@keyframes cmp-rise { from { transform: scaleY(.03); } to { transform: none; } }
+.grow-guess .left-range { --t: var(--u, var(--brand)); height: 44px; touch-action: none; margin-top: 6px; }
+.explain-card .guess-note, .explain-card .cmp-sub { text-align: center; font-size: 15px; font-weight: 600; color: var(--ink-2); }
+.grow-cmp .grow-legend { justify-content: center; }
+.explain-card .cmp-punch { background: var(--gold-soft); color: var(--ink); border-radius: var(--r-md); padding: 12px 14px; font-size: 18px; font-weight: 700; text-align: center; white-space: pre-line; }
+@media (prefers-reduced-motion: reduce) { .cmp-cols i { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .grow-story .grow-bars span { transition: none; } .story-play.first { animation: none; } }
 .grow-goals { display: flex; gap: 8px; }
 .grow-goals span { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 8px 6px; border-radius: 999px; border: 2px dashed var(--line); color: var(--ink-3); font-size: 14px; white-space: nowrap; }
 .grow-goals svg { width: 17px; height: 17px; flex: none; opacity: .45; }
