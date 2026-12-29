@@ -1,0 +1,22 @@
+# One-off read of groups and invitation links (29.12.2026). Lives on a thread's branch only, not for main.
+name: Invite once
+on:
+  push:
+    branches: [claude/project-thread-83u0x3]
+    paths: [tools/invite-once.js, .github/workflows/invite-once.yml]
+permissions:
+  contents: read
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node tools/invite-once.js
+        env:
+          POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
+          POSTHOG_PROJECT_ID: ${{ secrets.POSTHOG_PROJECT_ID }}
+          TEAM_IDS: ${{ secrets.TEAM_IDS }}
