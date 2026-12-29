@@ -1,0 +1,22 @@
+# Android testers check: anonymous activity of Google Play app (TWA) people since 19.12. No names, keys or free text in the log.
+name: Android testers check
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/project-thread-9fh5yw']
+    paths: ['tools/android-testers-check.js', '.github/workflows/android-testers-check.yml']
+permissions:
+  contents: read
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node tools/android-testers-check.js
+        env:
+          POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
+          POSTHOG_PROJECT_ID: ${{ secrets.POSTHOG_PROJECT_ID }}
