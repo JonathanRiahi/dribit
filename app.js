@@ -4039,6 +4039,145 @@
       '<button class="btn text" data-act="close-sheet">ביטול</button>', 'tall');
   }
 
+  // ---------- 0.84: "מה הפריע?" after a low rating (Jonathan, 29.12: a 1/5 came with no word, and nobody could tell what went wrong) ----------
+  // "לא ברור" at the end of a lesson (or a low face with a lesson) opens one tap question instead of a blank box; whoever says
+  // "a question was not clear" picks which one, and only then an optional line of text. The email then tells what happened in
+  // the lesson, so nobody has to look the person up. Everything goes in the text of the message, so the script in Google
+  // stays as it is. Every tap is counted right away; the email waits (FBD) until we know what the person did next: the next
+  // lesson, leaving the app, or three minutes. It is kept on the phone until it is out, and tried again at the next open.
+  // Whoever turned usage data off sends only what they tapped and wrote: no story, no id.
+  var FW = CFG.feedbackWhy || {}, FBD_KEY = 'dribit.fbDraft.v1', fbd = null, fbdTimer = null, fbdBusy = false, fwOrder = '';
+  function fwOn(l) { return !!(FW.enabled && l && Array.isArray(FW.options) && FW.options.length && feedbackMailUrl()); }
+  function fwOpt(id) { return (FW.options || []).filter(function (o) { return o.id === id; })[0] || null; }
+  // the lesson that was just finished, while its done screen is still the open one
+  function fwRun(id) { return session && session.mode === 'lesson' && session.lesson && session.lesson.id === id && session.time != null ? session : null; }
+  // the questions of that run, each once, as the person first met them (not the review question of another lesson)
+  function fwAsked(id) {
+    var s = fwRun(id), seen = {};
+    return !s ? [] : s.steps.filter(function (st) {
+      if (st.kind === 'screen' || !st.q || st.review || st.retry || st.again || !st.checked || seen[st.q.id]) return false;
+      return (seen[st.q.id] = true);
+    });
+  }
+  function fwCut(t, n) { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).trim() + '…' : t; }
+  function fwLine(q, n) { var m = qStem(q); return fwCut((m.scenario ? m.scenario + ' ' : '') + m.prompt, n); }
+  function fwPicked(st) {
+    if (st.q.options && st.sel != null) return 'נבחר: "' + fwCut(st.q.options[st.sel], 60) + '"';
+    return st.q.type === 'match' && st.m ? 'טעויות בהתאמה: ' + st.m.mistakes : 'הסדר לא היה נכון';
+  }
+  // what happened in the lesson and before it, in plain lines for the email
+  function fwStory(id, q) { // q: the question they picked, already written in full above
+    if (!S.share) return [];
+    var out = [], s = id ? fwRun(id) : null;
+    if (s) {
+      var asked = fwAsked(id), bad = asked.filter(function (st) { return !st.right; });
+      out.push('בשיעור: ' + (bad.length ? plural(bad.length, 'טעות אחת', 'טעויות') + ' ב-' + plural(asked.length, 'שאלה אחת', 'שאלות') : 'בלי טעויות') + ', ' + clock(s.time) + ' דקות');
+      bad.slice(0, 4).forEach(function (st) {
+        out.push('✗ ' + (st.q.id === q ? 'השאלה שסומנה' : fwLine(st.q, 110)) + '\n   ' + fwPicked(st) + (st.sec ? ', אחרי ' + plural(Math.round(st.sec) || 1, 'שנייה אחת', 'שניות') : '') + (st.soft ? ' (ניחוש, לפני ההסבר)' : ''));
+      });
+      if (bad.length > 4) out.push('ועוד ' + (bad.length - 4));
+      var slow = asked.filter(function (st) { return st.sec >= 20; }).sort(function (a, b) { return b.sec - a.sec; })[0];
+      if (slow && bad.slice(0, 4).indexOf(slow) < 0) out.push('הכי הרבה זמן: ' + Math.round(slow.sec) + ' שניות על ' + (slow.q.id === q ? 'השאלה שסומנה' : '"' + fwLine(slow.q, 80) + '"'));
+    }
+    var day = isDayKey(S.firstDay) ? daysBetween(S.firstDay, dayKey()) : null, act = S.seenDays || 0;
+    if (s) out.push('');
+    out.push('עד היום: ' + plural(doneCount(), 'שיעור אחד', 'שיעורים') + (day === 0 ? ', היום הראשון באפליקציה' : day > 0 ? ', יום ' + (day + 1) + ' באפליקציה' + (act > 0 ? ', פתיחה ב-' + plural(act, 'יום אחד', 'ימים שונים') : '') : ''));
+    return out;
+  }
+  function fwBody(d, after) {
+    var o = fwOpt(d.reason), out = [];
+    if (d.more) out.push('המשך למשוב הקודם');
+    out.push('מה הפריע: ' + (o ? o.label : 'לא נבחר'));
+    if (d.qText) out.push('השאלה: ' + d.qText);
+    else if (d.q === 'dunno') out.push('השאלה: "' + FW.ask.dunno + '"');
+    if (d.text) out.push('', d.text);
+    if (d.story && d.story.length) out.push('', d.story.join('\n'));
+    if (after && S.share) out.push('אחרי המשוב: ' + after);
+    return out.join('\n').slice(0, 1500); // the script keeps 1,500 characters
+  }
+  function fbdSave() {
+    try { if (fbd && !fbd.sent) localStorage.setItem(FBD_KEY, JSON.stringify(fbd)); else localStorage.removeItem(FBD_KEY); } catch (e) { /* ignore */ }
+    clearTimeout(fbdTimer);
+    if (fbd && !fbd.sent) fbdTimer = setTimeout(fbdWaited, (FW.waitSec || 180) * 1000);
+  }
+  function fbdWaited() { if (sheetOpen) fbdSave(); else fbdOut('נשאר באפליקציה, בלי שיעור נוסף'); }
+  // how: 'hide' = the page is going away, so a beacon carries it; anything else waits for the script's own yes
+  function fbdOut(after, how) {
+    var d = fbd;
+    if (!d || d.sent || !d.reason && !d.text || fbdBusy || !feedbackMailUrl() || navigator.onLine === false) return;
+    var data = { kind: 'feedback', rating: d.rating || 0, text: fwBody(d, after), context: 'lesson', lesson: d.lesson, status: S.status || '', v: d.v, uid: S.share ? S.uid : '' };
+    var gone = function () { d.sent = true; if (fbd === d) fbdSave(); };
+    if (how === 'hide') {
+      try { if (navigator.sendBeacon && navigator.sendBeacon(feedbackMailUrl(), new Blob([JSON.stringify(data)], { type: 'text/plain;charset=UTF-8' }))) gone(); } catch (e) { /* the next open sends it */ }
+      return;
+    }
+    fbdBusy = true;
+    clearTimeout(fbdTimer);
+    mailFeedback(data).then(function (ok) { fbdBusy = false; if (ok) gone(); });
+  }
+  // a message that did not go out last time (the app was closed by the phone, or there was no network)
+  function fbdBoot() {
+    var d = null;
+    try { d = JSON.parse(localStorage.getItem(FBD_KEY) || 'null'); } catch (e) { d = null; }
+    if (!isRec(d) || !d.lesson || fbd) return;
+    fbd = d;
+    setTimeout(function () { if (fbd === d) fbdOut('האפליקציה נפתחה שוב' + (isDayKey(d.day) && d.day !== dayKey() ? ' אחרי ' + plural(daysBetween(d.day, dayKey()), 'יום אחד', 'ימים') : ' באותו יום')); }, 4000);
+  }
+  // rating, text: from the faces sheet, when a low face was sent with a lesson
+  function whySheet(id, rating, text) {
+    var l = BY_ID[id];
+    if (fbd && !fbd.sent) fbdOut(null); // an older one still waiting goes out first
+    fbd = { lid: id, lesson: id + ' ' + l.title, rating: rating || 0, text: text || '', reason: null, q: null, qText: '', story: fwStory(id), v: CFG.version, day: dayKey() };
+    if (text || rating) fbdSave();
+    var opts = shuffle(FW.options.filter(function (o) { return !o.last; })).concat(FW.options.filter(function (o) { return o.last; }));
+    fwOrder = opts.map(function (o) { return o.id; }).join(',');
+    track('feedback_reason_shown', { lesson_id: id, rating: rating || null, order: fwOrder });
+    openSheet('<h3>' + esc(FW.title) + '</h3><div class="fw-opts">' + opts.map(function (o) {
+      return '<button class="fw-opt" data-act="fw-pick" data-v="' + esc(o.id) + '"><i aria-hidden="true">' + (ICON[o.icon] || ICON.chat) + '</i><b>' + esc(o.label) + '</b></button>';
+    }).join('') + '</div><button class="btn text" data-act="close-sheet">' + esc(FW.skip) + '</button>', 'ask-why');
+  }
+  function whyPick(v) {
+    var o = fwOpt(v);
+    if (!o || !fbd) return;
+    fbd.reason = v; fbdSave();
+    track('feedback_reason_answered', { lesson_id: fbd.lid, rating: fbd.rating || null, reason: v, order: fwOrder, pos: fwOrder.split(',').indexOf(v) + 1 });
+    flush(); sfx.tap();
+    var asked = v === FW.ask.reason ? fwAsked(fbd.lid) : [];
+    if (asked.length < 2) { whyText(); return; }
+    openSheet('<h3>' + esc(FW.ask.title) + '</h3><div class="fw-qs">' + asked.map(function (st) {
+      var m = qStem(st.q);
+      return '<button class="fw-q" data-act="fw-q" data-v="' + esc(st.q.id) + '">' + (m.scenario ? '<span>' + esc(m.scenario) + '</span>' : '') + '<b>' + esc(m.prompt) + '</b></button>';
+    }).join('') + '<button class="fw-q dunno" data-act="fw-q" data-v="dunno"><b>' + esc(FW.ask.dunno) + '</b></button></div>', 'ask-why tall');
+  }
+  function whyQuestion(v) {
+    if (!fbd) return;
+    var st = fwAsked(fbd.lid).filter(function (x) { return x.q.id === v; })[0];
+    fbd.q = v; fbd.qText = st ? fwLine(st.q, 220) : '';
+    if (st) fbd.story = fwStory(fbd.lid, v);
+    fbdSave();
+    track('feedback_question_picked', { lesson_id: fbd.lid, question_id: v, correct: st ? !!st.right : null, time_sec: st && st.sec || null });
+    flush(); sfx.tap();
+    whyText();
+  }
+  function whyText() {
+    if (fbd.text) { whyDone(); return; } // already wrote in the faces sheet
+    var o = fwOpt(fbd.reason) || {};
+    openSheet('<h3>' + esc(o.ask || FW.text.title) + '</h3><p class="lead">' + esc(FW.text.lead) + '</p>' +
+      '<textarea id="fw-text" rows="3" maxlength="600" aria-label="' + esc(o.ask || FW.text.title) + '"' + (o.hint ? ' placeholder="' + esc(o.hint) + '"' : '') + '></textarea>' +
+      '<button class="btn" data-act="fw-send">' + esc(FW.text.send) + '</button><button class="btn text" data-act="fw-done">' + esc(FW.text.skip) + '</button>', 'ask-why');
+  }
+  function whySend() {
+    var ta = document.getElementById('fw-text'), t = ta ? ta.value.trim() : '';
+    if (!t) { if (ta) { ta.classList.add('shake'); setTimeout(function () { ta.classList.remove('shake'); }, 400); } return; }
+    if (!fbd) { closeSheet(); return; }
+    if (fbd.sent) { fbd.sent = false; fbd.more = true; } // the taps already went out while the phone was put away
+    fbd.text = t; fbdSave();
+    track('feedback_sent', { rating: fbd.rating || null, text: t, context: 'lesson', lesson_id: fbd.lid, reason: fbd.reason, question_id: fbd.q, channel: 'email' });
+    flush();
+    whyDone();
+  }
+  function whyDone() { closeSheet(); sfx.pair(); toast(ICON.check + '<b>' + esc(FW.thanks) + '</b>', 'info', 2400); }
+
   // ---------- Contact (0.34) ----------
   // Jonathan (17.11): "תעשה צור קשר ואם יש תשפר אותו". Until now contact was a "לכתוב לנו" button inside "מי אנחנו" and the
   // feedback faces. Now one sheet, reached from a card on the profile, the help button at its top and "מי אנחנו": WhatsApp,
@@ -4265,6 +4404,7 @@
     if (startFrom === 'first_open') { session.held = true; session.heldAt = Date.now(); setView('lesson'); return; }
     if (SESS) SESS.lessons++;
     track('lesson_started', lessonStartProps(l, steps, restart, startFrom));
+    fbdOut('התחלה של שיעור ' + l.id + ' ' + l.title); // 0.84: a feedback email that waited to see what comes next
     if (!S.lessonStartedOnce) { S.lessonStartedOnce = true; save(); }
     setView('lesson');
   }
@@ -4445,7 +4585,7 @@
       return {
         k: 'q', id: st.q.id, review: st.review, retry: st.retry, checked: st.checked, sel: st.sel, right: st.right,
         soft: st.soft || undefined, taught: st.taught || undefined, again: st.again || undefined,
-        order: st.order || null, o: st.o || null, gain: st.gain || 0, praise: st.praise || '',
+        order: st.order || null, o: st.o || null, gain: st.gain || 0, praise: st.praise || '', sec: st.sec || undefined,
         m: st.m ? { a: st.m.a, b: st.m.b, matched: st.m.matched, mistakes: st.m.mistakes, wrong: st.m.wrong || [] } : null
       };
     });
@@ -4480,6 +4620,7 @@
       var st = buildQuestionStep(q, { review: x.review, retry: x.retry });
       st.checked = x.checked; st.sel = x.sel; st.right = x.right; st.gain = x.gain; st.praise = x.praise;
       if (x.soft) st.soft = true;
+      if (x.sec) st.sec = x.sec;
       if (x.taught) st.taught = true;
       if (x.again) st.again = true;
       if (x.order) { if (!st.order || x.order.length !== st.order.length) { ok = false; return; } st.order = x.order; } // a question whose options changed starts over
@@ -5167,6 +5308,7 @@
   function resolve(st, right) {
     st.checked = true;
     st.right = right;
+    st.sec = answerSec(); // 0.84: how long the answer took, for the feedback email
     // 0.71: every pair found with one miss on the way is almost perfect: gold, not red (Jonathan 23.12). Two and more stay red.
     st.near = !right && st.q.type === 'match' && st.m.mistakes === 1;
     st.justChecked = true; // 0.42: the next render plays the answer's bounce or shake once
@@ -11709,18 +11851,30 @@
         document.querySelectorAll('.face').forEach(function (b) { b.setAttribute('aria-pressed', String(+b.getAttribute('data-v') === fbRating)); });
         break;
       }
+      case 'fw-pick': whyPick(el.getAttribute('data-v')); break;
+      case 'fw-q': whyQuestion(el.getAttribute('data-v')); break;
+      case 'fw-send': whySend(); break;
+      case 'fw-done': whyDone(); break;
       case 'feedback-send': {
         var ta = document.getElementById('fb-text'), text = ta ? ta.value.trim() : '';
         if (!fbRating && !text) { if (ta) { ta.classList.add('shake'); setTimeout(function () { ta.classList.remove('shake'); }, 400); } break; }
         var ctx = el.getAttribute('data-ctx'), lid = el.getAttribute('data-id'), via = feedbackViaWhatsApp();
+        // 0.84: a low face about a lesson goes on to "מה הפריע?", with what was already written
+        if (ctx === 'lesson' && fbRating && fbRating <= (FW.lowRating || 2) && fwOn(BY_ID[lid])) {
+          track('feedback_sent', { rating: fbRating, text: text, context: ctx, lesson_id: lid, channel: 'email' });
+          flush();
+          whySheet(lid, fbRating, text);
+          break;
+        }
         // 0.54: the short form from the feedback invitation (received for real, unlike a tap on WhatsApp)
         if (ctx === 'recurring_invite') track('user_feedback_submitted', { channel: 'in_app', rating: fbRating || null, has_text: !!text });
         fbMessage = 'משוב על ' + CFG.appName + ' ' + CFG.version + (fbRating ? ' (' + fbRating + '/5)' : '') + (lid && BY_ID[lid] ? ' · שיעור "' + BY_ID[lid].title + '"' : '') + ':\n' + text;
         if (feedbackMailUrl()) {
           // email first; PostHog too when sharing is on. If the email can't go, the old way takes over.
-          var mailRating = fbRating;
+          // 0.84: with the story of the lesson under the words. Never from the feedback invitation, which promises no id
+          var mailRating = fbRating, story = FW.enabled && ctx !== 'recurring_invite' ? fwStory(ctx === 'lesson' ? lid : null).join('\n') : '';
           openSheet('<h3>שולחים…</h3><p class="lead">רגע אחד.</p>');
-          mailFeedback({ kind: 'feedback', rating: mailRating || 0, text: text, context: ctx || '', lesson: lid ? lid + (BY_ID[lid] ? ' ' + BY_ID[lid].title : '') : '',
+          mailFeedback({ kind: 'feedback', rating: mailRating || 0, text: (text + (story ? (text ? '\n\n' : '') + story : '')).slice(0, 1500), context: ctx || '', lesson: lid ? lid + (BY_ID[lid] ? ' ' + BY_ID[lid].title : '') : '',
             status: S.status || '', v: CFG.version, uid: S.share && ctx !== 'recurring_invite' ? S.uid : '' }).then(function (ok) {
             // track() sends nothing when sharing is off
             track('feedback_sent', { rating: mailRating || null, text: text, context: ctx, lesson_id: lid || null, channel: ok ? 'email' : 'posthog' });
@@ -11762,7 +11916,7 @@
         S.ratings[id] = el.getAttribute('data-v'); save();
         track('lesson_rated', { lesson_id: id, rating: S.ratings[id] });
         sfx.pair(); render();
-        if (S.ratings[id] === 'hard') feedbackSheet('lesson', id);
+        if (S.ratings[id] === 'hard') { if (fwOn(BY_ID[id])) whySheet(id); else feedbackSheet('lesson', id); }
         break;
       case 'intent':
         S.intent[id] = el.getAttribute('data-v'); save();
@@ -12084,6 +12238,7 @@
         question_id: step() && step().q ? step().q.id : null, lesson_sec: Math.round(elapsed() / 1000), wrong_so_far: session.wrong || 0 });
     }
     placeSave();
+    fbdOut('יציאה מהאפליקציה', 'hide'); // 0.84
     flush();
   }
   function sheetHasText() {
@@ -12255,7 +12410,7 @@
       histReplace({ view: 'home' });
       window.addEventListener('popstate', onPop);
     }
-    window.addEventListener('pagehide', function () { markHidden(); sessionHidden('pagehide'); startLeft('pagehide'); if (view === 'lesson') { clockStop(); snapshot(); } placeSave(); flush(); });
+    window.addEventListener('pagehide', function () { markHidden(); sessionHidden('pagehide'); fbdOut('יציאה מהאפליקציה', 'hide'); startLeft('pagehide'); if (view === 'lesson') { clockStop(); snapshot(); } placeSave(); flush(); });
     window.addEventListener('pageshow', onPageShow);
     window.addEventListener('online', flush);
     setInterval(enTick, 1000); // 0.14: battery countdowns
@@ -12405,6 +12560,7 @@
     syncPush();
     phoneSoon();
     socQuiet(false);
+    fbdBoot(); // 0.84
     flush();
     window.DRIBIT_UP = true; // 0.76.1: the app is up (index.html: a version that never gets here is replaced as soon as a newer one is on the phone)
   }
