@@ -5815,6 +5815,46 @@
     return [{ id: 'same', min: t, early: Math.max(0, Math.min(120, +TM.same.early || 0)), label: TM.same.label, note: TM.same.note || '', def: true }]
       .concat(fixed.filter(function (o) { return Math.abs(o.min - t) >= apart; }).slice(0, 2));
   }
+  // 0.83 (Jonathan, 29.12: "למה אין אפשרות לבחור שעה ספציפית?"): under the hours offered, a small link opens an exact one
+  // (config.tomorrow.other), with the phone's own time wheel. One tap on an offered hour stays what it was.
+  // O = { min, open, cur }: the hour in the box, whether the box is open, cur = it is the hour in force now (the profile).
+  // place: 'pick' = the screen after the lesson, 'change' = the profile's sheet.
+  function tmOtherOn() { return !!(TM.other && TM.other.enabled && TM.other.label); }
+  function tmOtherNew(min, cur) { var a = tmMin((TM.other || {}).at); return { min: min != null ? min : a != null ? a : 18 * 60, open: !!cur, cur: !!cur }; }
+  function tmOtherGo(min) { return esc(TM.other.button || '{t}').replace('{t}', ltr(hhmm(min))); }
+  function tmOtherHtml(O, place) {
+    if (!O || !tmOtherOn()) return '';
+    if (!O.open) return '<div class="tm-other"><button class="link" data-act="tm-other" data-v="' + place + '">' + esc(TM.other.label) + '</button></div>';
+    return '<div class="tm-other open' + (O.cur ? ' first' : '') + '"><label><b>' + esc(TM.other.title || TM.other.label) + '</b>' +
+      // the hour is written by us, as on every screen (17:25): the phone's own field, laid over it unseen, may say 5:25 PM
+      '<span class="tm-clock"><i>' + hhmm(O.min) + '</i>' + ICON.chevron + '<input type="time" required value="' + hhmm(O.min) + '" data-act="tm-time" data-v="' + place + '"></span></label>' +
+      '<button class="btn" data-act="tm-other-go" data-v="' + place + '">' + tmOtherGo(O.min) + '</button></div>';
+  }
+  function tmOtherOf(place) { return place === 'change' ? tmSheetOther : session && session.pa && session.pa.stage === 'time' && !session.pa.busy ? session.pa.other : null; }
+  function tmOtherOpen(place, el) {
+    var O = tmOtherOf(place), box = el.closest('.tm-other');
+    if (!O || O.open || !box) return;
+    O.open = true;
+    sfx.tap();
+    track('time_other_opened', { place: place === 'change' ? 'profile' : 'time_pick', reask: place === 'pick' && !!session.pa.reask, sec: place === 'pick' ? tmSec(session) : null });
+    // only the link changes, so the screen does not move under the finger
+    box.outerHTML = tmOtherHtml(O, place);
+    var now = document.querySelector((place === 'change' ? '#sheet' : '#app') + ' .tm-other.open');
+    if (now) { try { now.scrollIntoView({ block: 'nearest' }); } catch (e) { /* ignore */ } }
+  }
+  // every turn of the wheel: the button says the hour. The wheel's "clear" leaves nothing to confirm
+  function tmOtherTyped(el) {
+    var O = tmOtherOf(el.getAttribute('data-v')), m = /^(\d\d):(\d\d)/.exec(el.value || ''), box = el.closest('.tm-other'), b = box && box.querySelector('[data-act="tm-other-go"]');
+    if (!O || !b) return;
+    b.disabled = !m;
+    if (m) { O.min = Math.min(1439, +m[1] * 60 + +m[2]); b.innerHTML = tmOtherGo(O.min); }
+    box.querySelector('.tm-clock i').textContent = m ? hhmm(O.min) : '--:--';
+  }
+  function tmOtherPick(place) {
+    var O = tmOtherOf(place), o = O && O.open ? { id: 'custom', min: O.min, early: 0, def: false } : null;
+    if (!o) return;
+    if (place === 'change') tmChangeSet(o); else tmPickSet(o, -1);
+  }
   // the minute of the day the picked reminder goes out at (the iPhone app only). null = the two daily windows, as before
   function remAtMin() {
     var r = S.remAt;
@@ -5868,7 +5908,7 @@
     if (tmAskKind() !== 'pick') return false;
     var opts = tmOptions(), g = s.paGoal ? paGoal(s.paGoal) : null, on = pushState() === 'on';
     if (!opts.length) return false;
-    s.pa.stage = 'time'; s.pa.opts = opts; s.pa.timeAt = Date.now(); s.pa.busy = false;
+    s.pa.stage = 'time'; s.pa.opts = opts; s.pa.other = tmOtherNew(); s.pa.timeAt = Date.now(); s.pa.busy = false;
     openAsked = true; // no second popup over home in this open
     try { localStorage.setItem(DONE_ASK_KEY, dayKey()); } catch (e) { /* ignore */ } // and no second ask on leaving a done screen today
     track('time_pick_shown', { goal_set: !!g, options: opts.map(function (o) { return o.id; }).join(','), hour_now: new Date().getHours(), reminders_on: on,
@@ -5890,14 +5930,18 @@
       '<div class="tm-opts">' + s.pa.opts.map(function (o, i) {
         return '<button class="tm-opt' + (o.def ? ' first' : '') + '" data-act="tm-pick" data-i="' + i + '"><span><b>' + esc(o.label) + '</b>' +
           (o.note ? '<span>' + esc(o.note) + '</span>' : '') + '</span><i>' + hhmm(o.min) + '</i></button>';
-      }).join('') + '</div>' +
+      }).join('') + '</div>' + tmOtherHtml(s.pa.other, 'pick') +
       '<p class="tm-note">הודעה מגיעה רק אם עוד לא למדת באותו יום. אפשר לכבות בכל רגע.</p>' +
       '<div class="spacer"></div>' +
       '<button class="link tm-skip" data-act="tm-skip">' + (on ? 'להשאיר את התזכורת כמו שהיא' : 'בלי תזכורת, אזכור לבד') + '</button></div>';
   }
   function tmPick(i) {
     var s = session, o = s && s.pa && s.pa.stage === 'time' && !s.pa.busy ? s.pa.opts[i] : null;
-    if (!o) return;
+    if (o) tmPickSet(o, i);
+  }
+  // i = its button among the hours offered, -1 = the exact hour
+  function tmPickSet(o, i) {
+    var s = session;
     s.pa.busy = true;
     // kept first, so the plan made the moment the phone says yes is already at this hour
     S.remAt = { min: o.min, early: o.early, pick: o.id, day: dayKey() }; save();
@@ -5906,6 +5950,7 @@
       sec: tmSec(s), reminders_on: pushState() === 'on', reask: !!s.pa.reask, $set: { reminder_pick: o.id } });
     if (pushState() === 'on') { nativeReminderPlan(); tmEnd(s); return; }
     [].forEach.call(root.querySelectorAll('.tm-opt'), function (b, j) { b.disabled = true; if (j === i) b.classList.add('picked'); }); // the phone's own question is up
+    [].forEach.call(root.querySelectorAll('.tm-other input, .tm-other button'), function (b) { b.disabled = true; });
     // 0.79: after the second ask the usual done screen follows, which does not name the hour, so 'time_reask' keeps the toast that does
     enableReminder(s.pa.reask ? 'time_reask' : 'time_pick', true, function () { if (session === s && s.pa) tmEnd(s); });
   }
@@ -6237,24 +6282,29 @@
     setView('home');
   }
   // --- the hour, changed from the profile (the iPhone app, while the reminder is on) ---
-  var tmSheetOpts = null;
+  var tmSheetOpts = null, tmSheetOther = null;
   function tmChangeSheet() {
     if (!TM.timePick || !IS_NATIVE || pushState() !== 'on') return;
     tmSheetOpts = tmOptions().map(function (o) { return o.id === 'same' ? { id: 'same', min: o.min, early: 0, label: 'בשעה הזאת', note: 'כמו עכשיו', def: false } : o; });
-    var cur = remAtMin();
+    var cur = remAtMin(), own = cur != null && !tmSheetOpts.some(function (o) { return o.min === S.remAt.min; });
+    // an hour that is not one of the three (picked exactly, or "like today" of another day) shows in the box, as the one in force
+    tmSheetOther = tmOtherNew(cur != null ? S.remAt.min : null, own);
     track('time_change_opened', { has_pick: cur != null });
     openSheet('<div class="ask-ic">' + ICON.bell + '</div><h3>מתי להזכיר?</h3>' +
       '<p class="lead">הודעה אחת ביום, רק אם עוד לא למדת באותו יום.</p>' +
       '<div class="tm-opts">' + tmSheetOpts.map(function (o, i) {
         return '<button class="tm-opt' + (cur != null && S.remAt.min === o.min ? ' first' : '') + '" data-act="tm-change-pick" data-i="' + i + '"><span><b>' + esc(o.label) + '</b>' +
           (o.note ? '<span>' + esc(o.note) + '</span>' : '') + '</span><i>' + hhmm(o.min) + '</i></button>';
-      }).join('') + '</div>' +
+      }).join('') + '</div>' + tmOtherHtml(tmSheetOther, 'change') +
       (cur != null ? '<button class="btn text" data-act="tm-change-pick" data-i="-1">בבוקר ובערב, כל יום בשעה אחרת</button>' : '') +
       '<button class="btn text" data-act="close-sheet">סגירה</button>');
   }
   function tmChangePick(i) {
     var o = i >= 0 && tmSheetOpts ? tmSheetOpts[i] : null;
     if (i >= 0 && !o) return;
+    tmChangeSet(o);
+  }
+  function tmChangeSet(o) {
     S.remAt = o ? { min: o.min, early: o.early, pick: o.id, day: dayKey() } : null; save();
     track('time_change_chosen', { option: o ? o.id : 'windows', hour: o ? Math.floor(o.min / 60) : null, $set: { reminder_pick: o ? o.id : null } });
     nativeReminderPlan();
@@ -11293,6 +11343,8 @@
       case 'mm-amount': mmAmountTap(+el.getAttribute('data-v')); break;
       case 'tm-pick': tmPick(+el.getAttribute('data-i')); break;
       case 'tm-skip': tmSkip(); break;
+      case 'tm-other': tmOtherOpen(el.getAttribute('data-v'), el); break; // 0.83: an exact hour
+      case 'tm-other-go': tmOtherPick(el.getAttribute('data-v')); break;
       case 'sy-go': tmGo(); break;
       case 'sy-more': tmMore(); break;
       case 'land-answer': landAnswer(el.getAttribute('data-v')); break;
@@ -11649,6 +11701,7 @@
 
   function onInput(e) {
     if (e.target.getAttribute && e.target.getAttribute('data-act') === 'tool-num') { toolTyped(e.target, false); return; }
+    if (e.target.getAttribute && e.target.getAttribute('data-act') === 'tm-time') { tmOtherTyped(e.target); return; }
     if (e.target.getAttribute && e.target.getAttribute('data-act') === 'tool-range') { leftRanged(e.target, false); return; }
     if (e.target.getAttribute && e.target.getAttribute('data-act') === 'grant-range') { grantRanged(e.target, false); return; }
     if (e.target.classList && e.target.classList.contains('num') && session) {
@@ -12003,6 +12056,7 @@
     document.addEventListener('change', function (e) {
       var ca = e.target.getAttribute && e.target.getAttribute('data-act');
       if (ca === 'tool-num') toolTyped(e.target, true);
+      else if (ca === 'tm-time') tmOtherTyped(e.target);
       else if (ca === 'tool-range') leftRanged(e.target, true);
       else if (ca === 'grant-range') grantRanged(e.target, true);
       // 0.49: the enlistment month and year are plain <select>s (the phone's own wheel)

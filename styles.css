@@ -2776,6 +2776,21 @@ details.offer { scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 70px); }
 .tm-opt:disabled:not(.picked) { opacity: .5; }
 .tm-note { margin-top: 18px; text-align: center; font-size: 14.5px; line-height: 1.45; color: var(--ink-3); text-wrap: balance; }
 .tm-skip { align-self: center; color: var(--ink-3); font-weight: 600; font-size: 15px; text-decoration: none; padding: 12px; }
+/* 0.83: an exact hour, under the hours offered (config.tomorrow.other) */
+.tm-other { display: flex; flex-direction: column; margin-top: 6px; }
+.tm-other .link { align-self: center; min-height: 44px; padding: 8px 16px; font-size: 16px; }
+.tm-other.open { gap: 12px; margin-top: 12px; background: var(--surface); border: 2px solid var(--line); border-radius: 18px; padding: 12px 18px 16px; }
+.tm-other.first { border-color: var(--brand); }
+.tm-other label { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.tm-other label b { font-family: var(--font-display); font-weight: 600; font-size: 19px; line-height: 1.2; }
+.tm-clock { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 124px; min-height: 48px; padding: 4px 12px; direction: ltr; color: var(--brand); background: var(--brand-soft); border-radius: 12px; }
+.tm-clock i { font-style: normal; font-family: var(--font-display); font-weight: 700; font-size: 24px; font-variant-numeric: tabular-nums; }
+.tm-clock svg { width: 16px; height: 16px; flex: none; transform: rotate(-90deg); }
+.tm-clock:focus-within { outline: 3px solid var(--brand); outline-offset: 1px; }
+.tm-clock:has(input:disabled) { opacity: .5; }
+.tm-clock input { -webkit-appearance: none; appearance: none; position: absolute; inset: 0; box-sizing: border-box; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; font-size: 24px; cursor: pointer; }
+.tm-other .btn { width: 100%; }
+.tm-other + .tm-note { margin-top: 10px; }
 #sheet .tm-opts { margin-top: 2px; gap: 10px; }
 #sheet .tm-opt { padding-block: 13px; }
 
