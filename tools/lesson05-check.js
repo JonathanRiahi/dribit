@@ -79,7 +79,6 @@ const LIST = "('0.2','2.1','0.5','0.3','0.1','0.4','2.2','3.1','3.2')";
       quantileIf(0.5)(toFloatOrNull(${P('accuracy')}), event = 'lesson_completed' AND ${P('first_time')} = 'true'),
       uniqIf(person_id, event = 'lesson_exited' AND ${P('first_time')} = 'true')
     FROM events WHERE event IN ('lesson_started', 'lesson_completed', 'lesson_exited') AND ${P('lesson_id')} IN ${LIST} AND ${NEWFLOW} AND ${T}
-      AND (event != 'lesson_started' OR ${P('mode')} IN ('', 'null', 'lesson'))
     GROUP BY l ORDER BY s DESC`);
   await section('טעויות בניסיון ראשון לפי שיעור (פורמט קצר)', ['lesson', 'answers', 'wrong %', 'median sec per answer'], `
     SELECT ${P('lesson_id')} AS l, count(), round(100 * countIf(${P('correct')} = 'false') / count()), quantile(0.5)(toFloatOrNull(${P('time_sec')}))
@@ -90,12 +89,23 @@ const LIST = "('0.2','2.1','0.5','0.3','0.1','0.4','2.2','3.1','3.2')";
       countIf(${P('option_index')} = '0'), countIf(${P('option_index')} = '1'), countIf(${P('option_index')} = '2')
     FROM events WHERE event = 'question_answered' AND ${P('mode')} = 'lesson' AND ${P('is_first_try')} = 'true' AND ${P('lesson_id')} = '0.5' AND ${NEWFLOW} AND ${T}
     GROUP BY q ORDER BY min(toInt(${P('step_index')}))`);
-  await section('שלבי 0.5 (פעם ראשונה, פורמט קצר): כמה הגיעו, כמה זמן היו בשלב', ['step', 'card / question', 'people reached', 'median sec on THIS step'], `
-    SELECT s, any(id), uniq(pid), quantile(0.5)(nsec) FROM (
-      SELECT person_id AS pid, toInt(${P('step_index')}) AS s, coalesce(nullIf(${P('question_id')}, ''), nullIf(${P('screen_id')}, '')) AS id,
-        toFloatOrNull(leadInFrame(toString(properties.prev_sec), 1) OVER (PARTITION BY person_id ORDER BY timestamp ROWS BETWEEN CURRENT ROW AND 1 FOLLOWING)) AS nsec
-      FROM events WHERE event = 'step_viewed' AND ${P('mode')} = 'lesson' AND ${P('lesson_id')} = '0.5' AND ${P('retry')} != 'true' AND ${NEWFLOW} AND ${T})
-    GROUP BY s ORDER BY s`);
+  // by card / question id, not by step number: a soft miss adds a card and a second try, so the numbers move
+  await section('מי שהתחיל את 0.5 פעם ראשונה (פורמט קצר): כמה הגיעו לכל כרטיס / שאלה', ['card / question', 'people reached', 'median step number'], `
+    SELECT coalesce(nullIf(${P('question_id')}, ''), nullIf(${P('screen_id')}, '')) AS id, uniq(person_id) AS n, quantile(0.5)(toFloatOrNull(${P('step_index')})) AS s
+    FROM events WHERE event = 'step_viewed' AND ${P('mode')} = 'lesson' AND ${P('lesson_id')} = '0.5' AND ${NEWFLOW} AND ${T} GROUP BY id ORDER BY s, n DESC`);
+  await section('אחוז מהמתחילים שסיימו, לפי שיעור (אותם אנשים: התחילו מאז 27.12)', ['lesson', 'started', 'finished', 'finished %', 'quit button', 'median sec before quitting'], `
+    SELECT l, count() AS n, countIf(f > 0) AS done, round(100 * done / n), countIf(x > 0 AND f = 0), quantileIf(0.5)(xs, x > 0 AND f = 0) FROM (
+      SELECT ${P('lesson_id')} AS l, person_id, countIf(event = 'lesson_started') AS s, countIf(event = 'lesson_completed') AS f,
+        countIf(event = 'lesson_exited') AS x, maxIf(toFloatOrNull(${P('lesson_sec')}), event = 'lesson_exited') AS xs
+      FROM events WHERE event IN ('lesson_started', 'lesson_completed', 'lesson_exited') AND ${P('lesson_id')} IN ${LIST} AND ${NEWFLOW} AND ${T}
+      GROUP BY l, person_id HAVING s > 0) GROUP BY l ORDER BY n DESC`);
+  await section('מי שסיים את 0.5 מול 0.3 / 2.1: המשיכו לעוד שיעור באותו יום?', ['finished lesson', 'finishers', 'started another lesson within 10 min', '%'], `
+    SELECT l, count() AS n, countIf(nx > 0) AS k, round(100 * k / n) FROM (
+      SELECT a.l AS l, a.pid AS pid, countIf(e.event = 'lesson_started' AND e.timestamp > a.t AND e.timestamp < a.t + INTERVAL 10 MINUTE) AS nx
+      FROM (SELECT ${P('lesson_id')} AS l, person_id AS pid, min(timestamp) AS t FROM events WHERE event = 'lesson_completed' AND ${P('lesson_id')} IN ('2.1', '0.5', '0.3') AND ${NEWFLOW} AND ${T} GROUP BY l, pid) a
+      INNER JOIN events e ON e.person_id = a.pid
+      WHERE e.event = 'lesson_started' AND e.timestamp >= toDateTime('2026-12-27 00:00:00')
+      GROUP BY l, pid) GROUP BY l ORDER BY l`);
   await section('יציאה באמצע 0.5: באיזה שלב', ['step', 'card / question', 'people'], `
     SELECT toInt(${P('step_index')}) AS s, any(coalesce(nullIf(${P('question_id')}, ''), nullIf(${P('screen_id')}, ''))), uniq(person_id)
     FROM events WHERE event = 'lesson_exited' AND ${P('lesson_id')} = '0.5' AND ${P('first_time')} = 'true' AND ${NEWFLOW} AND ${T} GROUP BY s ORDER BY s`);
