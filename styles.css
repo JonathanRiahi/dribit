@@ -2774,8 +2774,8 @@ details.offer { scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 70px); }
 .tm-opt i { font-style: normal; font-family: var(--font-display); font-weight: 700; font-size: 24px; color: var(--brand); direction: ltr; font-variant-numeric: tabular-nums; flex: none; }
 .tm-opt.first, .tm-opt.picked { border-color: var(--brand); box-shadow: 0 3px 0 var(--brand); }
 .tm-opt:disabled:not(.picked) { opacity: .5; }
-.tm-note { margin-top: 18px; text-align: center; font-size: 14.5px; line-height: 1.45; color: var(--ink-3); text-wrap: balance; }
-.tm-skip { align-self: center; color: var(--ink-3); font-weight: 600; font-size: 15px; text-decoration: none; padding: 12px; }
+.tm-note { margin-top: 18px; text-align: center; font-size: 14.5px; line-height: 1.45; color: var(--ink-2); text-wrap: balance; }
+.tm-skip { align-self: center; color: var(--ink-2); font-weight: 600; font-size: 15px; text-decoration: none; padding: 12px; }
 /* 0.83: an exact hour, under the hours offered (config.tomorrow.other) */
 .tm-other { display: flex; flex-direction: column; margin-top: 6px; }
 .tm-other .link { align-self: center; min-height: 44px; padding: 8px 16px; font-size: 16px; }
