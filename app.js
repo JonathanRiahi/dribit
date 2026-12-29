@@ -7791,7 +7791,7 @@
   // phone's browser (escapeDue): the lesson starts there, and not also in the page left behind.
   function firstOpenDue() {
     return !!(TM.firstOpen && DATA && !IN_FRAME && !S.onboarded && !hasProgress() && !JUMP && currentLesson() && !(OPEN.g && socOn()) &&
-      !(leftShareRef(OPEN_REF) && leftShareOn()) && !valueFirstDue() && !escapeDue());
+      !(leftShareRef(OPEN_REF) && leftShareOn()) && !(grantShareRef(OPEN_REF) && grantShareOn()) && !valueFirstDue() && !escapeDue());
   }
   function beginFirst(from) {
     var l = currentLesson();
@@ -9757,7 +9757,7 @@
       ? '<div class="calc-result"><div class="cr-top"><span class="cr-ic"><img src="' + picSrc('money-bag') + '" alt=""></span><span>מגיעים לך בשחרור</span>' +
           '<b class="cr-sum" data-v="' + est.total + '">' + money(est.total) + '</b></div><div class="cr-tiles">' +
           calcTile('locked', 'פיקדון אישי', est.pikadon, 'נעול 5 שנים, חוץ מ-6 מטרות') +
-          calcTile('unlocked', 'מענק שחרור', est.grant, 'נכנס תוך 60&nbsp;יום, לכל מטרה') + '</div></div>'
+          calcTile('unlocked', 'מענק שחרור', est.grant, 'נכנס תוך 60&nbsp;יום, לכל מטרה') + '</div>' + (ctx === 'sheet' ? grantShareHtml(est) : '') + '</div>'
       : '<div class="calc-result empty"><p>בוחרים סוג שירות, והסכומים יופיעו כאן.</p></div>';
     // 0.81: the question about the grant comes first. Once it is answered its own button leads on, so the line to the deposit lesson steps aside.
     // Before that, both are on the screen, and only the first one has a filled button
@@ -9796,18 +9796,19 @@
       '<button class="btn' + (est ? ' ghost' : '') + '" data-act="calc-open" data-from="profile">' + (est ? 'לעדכן' : 'לחשב') + '</button></div>';
   }
   function calcSheetInner() {
-    return '<h3>מענק ופיקדון: כמה יהיה לך?</h3>' + calcWidget('sheet');
+    return '<h3>מענק ופיקדון: כמה יהיה לך?</h3>' + (calcFrom === 'share_link' ? '<p class="left-friend">' + ICON.user + '<span>חבר שלח לך את זה. בוחרים סוג שירות, ורואים כמה יוצא לך.</span></p>' : '') + calcWidget('sheet');
   }
   // back: a tool that sent here for the estimate (0.10); the sheet's main button returns to it
   var calcBack = null;
   function calcSheet(from, back) {
     if (!calcEnabled()) return;
     calcBack = back || null;
-    calcFrom = from || view; calcDoorSent = false; grantAskSent = false; grantPart = null; grantPartSent = false;
+    calcFrom = from || view; calcDoorSent = false; grantAskSent = false; grantPart = null; grantPartSent = false; grantShareSent = false;
     track('calculator_opened', { from: from || view, has_estimate: !!(S.calc && S.calc.type) });
     openSheet(calcSheetInner(), 'tall');
     calcDoorWatch();
     grantWatch();
+    grantShareWatch();
   }
   // ----- 0.80: from the calculator to the lesson on the deposit (config.calculator.lessonDoor) -----
   // On 28.12 a video on the discharge grant brought hundreds of people straight to this calculator. They got a number and
@@ -9950,6 +9951,68 @@
     }, { threshold: .6 });
     grantEye.observe(el);
   }
+  // ----- 0.85: the grant as a message to a friend ("יוצא לי מענק של 21,600 ₪. ולך?", config.calculator.share) -----
+  // Nehorai, 29.12: most people see their number here, and only the other calculator had a way to send it on. So it is a
+  // gold button inside the result itself, right under the grant, and it shows the message it sends.
+  // It sends words and a link, no picture file (the iPhone's share sheet drops the link next to a file, 25.12): the link
+  // is the invitation page, whose own picture is this calculator, with s=grant. A friend on Android or a computer gets the
+  // calculator first (ref share_grant); on an iPhone the page leads to the App Store.
+  // Events, apart from the other calculator's 'left_tool': grant_share_shown (on the screen, once per opening), and
+  // share_clicked / share_completed / share_failed / share_cancelled with from 'grant_tool'. Ranges only, never the sum.
+  var GS = CALC.share || { enabled: false }, grantShareSent = false, grantShareEye = null;
+  function grantShareOn() { return !!(calcEnabled() && GS.enabled && INVITE.enabled !== false && !IN_FRAME); }
+  function grantShareRef(ref) { return /^(lp_)?share_grant$/.test(String(ref || '')); }
+  function grantShareLine(est) { return GS.line.replace('{sum}', fmt(est.grant) + ' ₪'); }
+  function grantShareHtml(est) {
+    if (!grantShareOn() || calcBack || !(est.grant > 0)) return '';
+    return '<button class="grant-share" data-act="grant-share"><span class="gs-txt"><b>' + esc(GS.title) + '</b><span>"' + esc(GS.line).replace('{sum}', leftShek(est.grant)) + '"</span></span>' +
+      '<span class="gs-go">' + ICON.share + '</span></button>';
+  }
+  function grantShareProps() {
+    var est = calcEstimate(S.calc && calcState());
+    return { from: 'grant_tool', tool_from: calcFrom, grant_band: est ? calcBand(est.grant) : null, service_type: calcState().type, lessons_done: doneCount(), status: S.status };
+  }
+  function grantShareWatch() {
+    var el = document.querySelector('#sheet .grant-share');
+    if (grantShareEye) { grantShareEye.disconnect(); grantShareEye = null; }
+    if (!el || grantShareSent || !('IntersectionObserver' in window)) return;
+    grantShareEye = new IntersectionObserver(function (list) {
+      if (grantShareSent || !list.some(function (x) { return x.isIntersecting; })) return;
+      grantShareSent = true;
+      grantShareEye.disconnect(); grantShareEye = null;
+      track('grant_share_shown', grantShareProps());
+    }, { threshold: .6 });
+    grantShareEye.observe(el);
+  }
+  function grantShare() {
+    var est = calcEstimate(S.calc && calcState());
+    if (!est || !grantShareOn() || (sharing && Date.now() - sharingAt < 4000)) return;
+    if (socOn() && !S.social.ref) socQuiet(true); // no code yet: this share goes without it, the next one has it
+    var url = inviteUrl(), text = grantShareLine(est) + '\n' + GS.call, p, props = grantShareProps();
+    url += (url.indexOf('?') < 0 ? '?' : '&') + 's=grant';
+    props.method = navigator.share && !sharing ? 'native' : 'wa_link';
+    props.with_code = socOn() && !!S.social.ref;
+    track('share_clicked', props);
+    var wa = function () { waInvite(text, url); grantInviteOff('wa_link'); };
+    if (props.method !== 'native') {
+      // the last share never finished: no second share sheet (it would fail), WhatsApp instead
+      if (sharing) { sharing = false; track('share_failed', { from: 'grant_tool', error: 'stuck' }); }
+      return wa();
+    }
+    sharing = true; sharingAt = Date.now();
+    try { p = navigator.share({ text: text + '\n' + url }); } catch (e) { p = Promise.reject(e); }
+    p.then(function () {
+      sharing = false;
+      track('share_completed', props);
+      grantInviteOff('native');
+      flush();
+    }, function (e) {
+      sharing = false;
+      if (e && (e.name === 'AbortError' || e.name === 'InvalidStateError')) { track('share_cancelled', { from: 'grant_tool' }); return; }
+      track('share_failed', { from: 'grant_tool', error: String((e && e.name) || e).slice(0, 60) });
+      wa();
+    });
+  }
   // the sum rolls from the last number to the new one; the first result pops in
   function calcRoll(from) {
     var el = document.querySelector('.calc .cr-sum'), to = el ? +el.getAttribute('data-v') : 0;
@@ -9973,6 +10036,7 @@
     calcRoll(was ? +was.getAttribute('data-v') : null);
     calcDoorWatch();
     grantWatch();
+    grantShareWatch();
   }
   function calcSet(fn) {
     var c = calcState(), M = calcMonths();
@@ -11501,6 +11565,7 @@
       case 'about': aboutSheet(el.getAttribute('data-from')); break;
       case 'invite': invite(el.getAttribute('data-from') || 'home', id); break;
       case 'left-share': leftShare(); break;
+      case 'grant-share': grantShare(); break;
       case 'calc-open': calcSheet(el.getAttribute('data-from') || view); break;
       case 'calc-type': calcSet(function (c) {
         c.type = el.getAttribute('data-v');
@@ -12453,7 +12518,7 @@
     }
     if (socOn() && OPEN.g && !S.social.groups.some(function (x) { return x.code === OPEN.g; })) { S.social.group = OPEN.g; save(); }
     // a friend's invite link on a fresh device: the gift waits for the first lesson (nothing for someone with progress)
-    if (DO.enabled && DO.friendGift && OPEN_REF === 'share' && !S.giftPending && !S.giftGot && !S.xp && !doneCount()) { S.giftPending = true; save(); }
+    if (DO.enabled && DO.friendGift && (OPEN_REF === 'share' || grantShareRef(OPEN_REF)) && !S.giftPending && !S.giftGot && !S.xp && !doneCount()) { S.giftPending = true; save(); }
     acqInit(FRESH_LOAD || (!hasProgress() && !S.onboarded)); // 0.50: where this person came from, kept from the first open
     checkStreakBreak();
     // iPhone has no appinstalled event: the first open from the home-screen icon is the install
@@ -12550,6 +12615,8 @@
     // 0.58: a new person from a friend's calculator card ("ולך?") gets the calculator first, once, as the card promised
     else if (leftShareRef(OPEN_REF) && leftShareOn() && view === 'home' && !sheetOpen && !carryCode && !exitCode && !hasProgress() && !(S.tools.left && S.tools.left.done) &&
       toolInfo('left_at_discharge') && toolInfo('left_at_discharge').open) { openAsked = true; openTool('left_at_discharge', 'share_link'); }
+    // 0.85: the same for a friend's grant ("ולך?"): the grant calculator first, once
+    else if (grantShareRef(OPEN_REF) && grantShareOn() && view === 'home' && !sheetOpen && !carryCode && !exitCode && !hasProgress() && !(S.calc && S.calc.type)) { openAsked = true; calcSheet('share_link'); }
     // 0.60 (E16): the 'value' arm of the value-first test: the calculator before the first lesson, once
     else if (valueFirstDue() && view === 'home' && !sheetOpen && !carryCode && !exitCode) { openAsked = true; track('value_first_shown', { ref: OPEN_REF, source: OPEN_SOURCE }); openTool('left_at_discharge', 'value_first'); }
     else if (showIntro && view === 'home' && !sheetOpen) { openAsked = true; daysOffIntro(); }
