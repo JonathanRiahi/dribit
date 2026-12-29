@@ -96,7 +96,7 @@ const USED = "event IN ('tool_used', 'tool_completed', 'calculator_used')";
 
   // 0c. 0.85: the grant as a message to a friend (config.calculator.share). The other calculator's card is from 'left_tool', never here.
   // Goal (Nehorai, 29.12, the same as the other card's): 10% of the people who saw the button finish a share.
-  await section('0ג. 0.85: "כמה יוצא לחבר׳ה?" במחשבון המענק: מי שראה את הכפתור, ומה עשה (היעד: 10% שיתפו)',
+  await section('0ג. 0.85: "לשלוח לחבר ולהשוות" במחשבון המענק: מי שראה את הכפתור, ומה עשה (היעד: 10% שיתפו)',
     ['came from', 'saw the button', 'tapped', '% tapped', 'shared (or WhatsApp opened)', '% shared'], `
     SELECT src, count(), countIf(tp), round(100 * countIf(tp) / count()), countIf(sh), round(100 * countIf(sh) / count())
     FROM (

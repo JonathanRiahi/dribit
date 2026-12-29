@@ -9733,10 +9733,12 @@
   }
   function monthsBand(m) { return m < 12 ? '<12' : m < 24 ? '12-23' : '24-32'; }
   function money(v) { return 'כ-' + ltr(fmt(v) + ' ₪'); }
-  // 0.80: the result looks like a unit banner: the sum in the middle, and under it what is locked and what is free
+  // 0.85 (Jonathan, 29.12: "אני לא אוהב את הבלוק הירוק הזה"): no banner. The grant, the money that lands in the account, is the one
+  // big number on the plain page, the button that sends it is right under it, and the deposit and the sum of both are two quiet lines
   function picSrc(p) { return (window.DRIBIT_PICS && window.DRIBIT_PICS[p]) || 'assets/pics/' + p + '.svg'; }
-  function calcTile(pic, label, sum, note) {
-    return '<div class="cr-tile"><span><img src="' + picSrc(pic) + '" alt="">' + label + '</span><b>' + money(sum) + '</b><small>' + note + '</small></div>';
+  function sumHtml(v) { return ltr(fmt(v) + ' ₪'); }
+  function calcRow(pic, label, sum, note) {
+    return '<div class="cr-row"><img src="' + picSrc(pic) + '" alt=""><span><b>' + label + '</b>' + (note ? '<small>' + note + '</small>' : '') + '</span><strong>' + sumHtml(sum) + '</strong></div>';
   }
   function calcWidget(ctx, moreOpen) {
     var c = calcState(), M = calcMonths(), est = calcEstimate(c);
@@ -9754,10 +9756,11 @@
         '<b>' + val + '</b><button data-act="' + act + '" data-d="1" aria-label="עוד"' + (val >= max ? ' disabled' : '') + '>+</button></div>';
     };
     var result = est
-      ? '<div class="calc-result"><div class="cr-top"><span class="cr-ic"><img src="' + picSrc('money-bag') + '" alt=""></span><span>מגיעים לך בשחרור</span>' +
-          '<b class="cr-sum" data-v="' + est.total + '">' + money(est.total) + '</b></div><div class="cr-tiles">' +
-          calcTile('locked', 'פיקדון אישי', est.pikadon, 'נעול 5 שנים, חוץ מ-6 מטרות') +
-          calcTile('unlocked', 'מענק שחרור', est.grant, 'נכנס תוך 60&nbsp;יום, לכל מטרה') + '</div>' + (ctx === 'sheet' ? grantShareHtml(est) : '') + '</div>'
+      ? '<div class="calc-result"><div class="cr-top"><img class="cr-ic" src="' + picSrc('money-bag') + '" alt=""><span>מענק השחרור שלך</span>' +
+          '<b class="cr-sum" data-v="' + est.grant + '">' + sumHtml(est.grant) + '</b><small>הערכה. נכנס לחשבון עד 60&nbsp;יום אחרי השחרור</small></div>' +
+          (ctx === 'sheet' ? grantShareHtml(est) : '') + '<div class="cr-rows">' +
+          calcRow('locked', 'פיקדון אישי', est.pikadon, 'נעול 5 שנים, חוץ מ-6 מטרות') +
+          calcRow('coin', 'ביחד', est.total) + '</div></div>'
       : '<div class="calc-result empty"><p>בוחרים סוג שירות, והסכומים יופיעו כאן.</p></div>';
     // 0.81: the question about the grant comes first. Once it is answered its own button leads on, so the line to the deposit lesson steps aside.
     // Before that, both are on the screen, and only the first one has a filled button
@@ -9951,9 +9954,9 @@
     }, { threshold: .6 });
     grantEye.observe(el);
   }
-  // ----- 0.85: the grant as a message to a friend ("יוצא לי מענק של 21,600 ₪. ולך?", config.calculator.share) -----
-  // Nehorai, 29.12: most people see their number here, and only the other calculator had a way to send it on. So it is a
-  // gold button inside the result itself, right under the grant, and it shows the message it sends.
+  // ----- 0.85: the grant as a message to a friend ("יצא לי 21,600 ₪ במענק שחרור. גם לך יוצא ככה?", config.calculator.share) -----
+  // Nehorai, 29.12: most people see their number here, and only the other calculator had a way to send it on. So the
+  // button is right under the grant itself. Words of 29.12 (Jonathan + ChatGPT): the reason to send is to compare.
   // It sends words and a link, no picture file (the iPhone's share sheet drops the link next to a file, 25.12): the link
   // is the invitation page, whose own picture is this calculator, with s=grant. A friend on Android or a computer gets the
   // calculator first (ref share_grant); on an iPhone the page leads to the App Store.
@@ -9965,8 +9968,7 @@
   function grantShareLine(est) { return GS.line.replace('{sum}', fmt(est.grant) + ' ₪'); }
   function grantShareHtml(est) {
     if (!grantShareOn() || calcBack || !(est.grant > 0)) return '';
-    return '<button class="grant-share" data-act="grant-share"><span class="gs-txt"><b>' + esc(GS.title) + '</b><span>"' + esc(GS.line).replace('{sum}', leftShek(est.grant)) + '"</span></span>' +
-      '<span class="gs-go">' + ICON.share + '</span></button>';
+    return '<button class="btn grant-share" data-act="grant-share">' + ICON.share + esc(GS.title) + '</button>';
   }
   function grantShareProps() {
     var est = calcEstimate(S.calc && calcState());
@@ -10022,7 +10024,7 @@
     (function frame(t) {
       var p = Math.min(1, Math.max(0, (t - t0) / 450)), v = a + (to - a) * (1 - Math.pow(1 - p, 3));
       if (!el.isConnected) return;
-      el.innerHTML = money(p < 1 ? Math.round(v / 100) * 100 : to);
+      el.innerHTML = sumHtml(p < 1 ? Math.round(v / 100) * 100 : to);
       if (p < 1) requestAnimationFrame(frame);
     })(t0);
   }

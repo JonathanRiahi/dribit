@@ -11,7 +11,7 @@
   var code = function (k) { var v = (q.get(k) || '').toUpperCase(); return /^[A-Z0-9]{4,8}$/.test(v) ? v : ''; };
   var g = code('g'), r = code('r'), group = doc.documentElement.getAttribute('data-kind') === 'group';
   var APP = /(^|\.)dribit\.app$/.test(location.hostname) ? 'https://dribit.app/app/' : '../../';
-  // 0.85: s=grant, a friend's sum from the grant calculator ("ולך?"): the web app opens on that calculator
+  // 0.85: s=grant, a friend's sum from the grant calculator ("גם לך יוצא ככה?"): the web app opens on that calculator
   var grant = !group && q.get('s') === 'grant';
   var web = APP + '?ref=share' + (grant ? '_grant' : '') + (r ? '&r=' + r : '') + (g ? '&g=' + g : '');
 
