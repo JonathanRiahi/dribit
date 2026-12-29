@@ -2940,3 +2940,24 @@ p.land-again svg { width: 20px; height: 20px; flex: none; }
 .wa-steps li { counter-increment: wa; display: flex; gap: 12px; align-items: flex-start; font-size: 17px; line-height: 1.45; }
 .wa-steps li::before { content: counter(wa); flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--gold-soft); color: var(--gold-ink); font-weight: 700; font-size: 15px; }
 @media (max-height: 620px) { .wa-pic { padding: 12px; } .wa-widget { width: 128px; height: 128px; padding: 10px 12px; } .wa-num svg { width: 38px; height: 38px; } .wa-num b { font-size: 38px; } }
+
+/* 0.84: "מה הפריע בשיעור?" after a low rating */
+.sheet.ask-why h3 { text-align: center; }
+.sheet.ask-why .lead { text-align: center; margin-top: -6px; }
+.fw-opts, .fw-qs { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
+.fw-opt, .fw-q {
+  width: 100%; text-align: start; font: inherit; color: var(--ink); cursor: pointer;
+  background: var(--surface); border: 2px solid var(--line); border-radius: 18px; box-shadow: 0 3px 0 var(--line);
+  transition: transform .06s ease, box-shadow .06s ease;
+}
+.fw-opt:active, .fw-q:active { transform: translateY(3px); box-shadow: 0 0 0 var(--line); }
+.fw-opt { display: flex; align-items: center; gap: 14px; min-height: 62px; padding: 9px 12px; }
+.fw-opt i { flex: none; width: 40px; height: 40px; border-radius: 13px; display: grid; place-items: center; background: var(--brand-soft); color: var(--brand); }
+.fw-opt i svg { width: 22px; height: 22px; }
+.fw-opt b { font-family: var(--font-display); font-weight: 600; font-size: 18.5px; line-height: 1.2; }
+.fw-q { display: flex; flex-direction: column; gap: 2px; min-height: 56px; justify-content: center; padding: 11px 16px; }
+.fw-q b { font-weight: 700; font-size: 17px; line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.fw-q span { font-size: 15px; line-height: 1.35; color: var(--ink-2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
+.fw-q.dunno { align-items: center; background: none; border-style: dashed; box-shadow: none; }
+.fw-q.dunno b { font-weight: 600; color: var(--ink-2); }
+.sheet.ask-why textarea { min-height: 92px; }

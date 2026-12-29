@@ -64,6 +64,7 @@ const CUT = "toDateTime('2026-12-27 22:00:00')"; // 28.12 00:00 in Israel: the d
   }
   const E = (n) => `event = '${n}'`;
   fill('exit question', E('lesson_exit_reason_shown'), E('lesson_exit_reason_answered'), E('lesson_exit_reason_skipped'));
+  fill('what got in the way (0.84)', E('feedback_reason_shown'), E('feedback_reason_answered'));
   fill('challenge: want more like this? (saw = finished a challenge)', E('simulation_completed'), E('simulation_rated'));
   fill('grant question', E('grant_ask_shown'), E('grant_answered'));
   fill('invest question, end of 5.2 (saw = finished 5.2)', `event = 'lesson_completed' AND ${P('lesson_id')} = '5.2'`, E('invest_intent'));
@@ -96,6 +97,8 @@ const CUT = "toDateTime('2026-12-27 22:00:00')"; // 28.12 00:00 in Israel: the d
   // 0.83.3: the order is random. pos = the place of the tapped answer (1 = the top button)
   by('exit question since the random order (0.83.3): place of the answer', 'lesson_exit_reason_answered', P('pos'), `${P('order')} NOT IN ('', 'null')`);
   by('exit question since the random order (0.83.3): reason', 'lesson_exit_reason_answered', P('reason'), `${P('order')} NOT IN ('', 'null')`);
+  by('what got in the way (0.84), by lesson', 'feedback_reason_answered', `concat(${P('lesson_id')}, ' / ', ${P('reason')})`);
+  by('the question that was not clear (0.84)', 'feedback_question_picked', P('question_id'));
   by('exit question by lesson', 'lesson_exit_reason_answered', `concat(${P('lesson_id')}, ' / ', ${P('reason')})`);
   by('lesson rating', 'lesson_rated', RATING);
   section('ANSWERS lesson rating by lesson', ['lesson', 'people rated', 'great', 'ok', 'not clear'], `
