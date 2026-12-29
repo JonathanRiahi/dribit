@@ -1379,6 +1379,7 @@
   function track(event, props) {
     // 0.76: an answer or a step forward in a lesson that opened by itself (also by the keyboard): it has started (heldSend)
     if (session && session.held && (event === 'question_answered' || event === 'lesson_completed' || (event === 'step_viewed' && props && props.step_index > 0))) heldSend('act');
+    widgetAskNote(event, props);
     var mean = !!(MEAN_EV && MEAN_EV.hasOwnProperty(event)); // counted on the device even when usage data is off (it never leaves it)
     if (!S.share) { if (mean) noteMeaningful(); return; }
     var p = {
@@ -1424,6 +1425,7 @@
     if (ev === 'quiet_planned') return 'quiet';
     if (ev === 'calc_lesson_shown') return 'calc_lesson';
     if (ev === 'grant_ask_shown') return 'grant_ask';
+    if (ev === 'widget_ask_shown') return 'widget_ask';
     if (ev === 'lesson_started') return BY_ID[p.lesson_id] && BY_ID[p.lesson_id].f2on ? 'short_lessons' : null;
     // home is drawn for a moment also under the day-after screen or a popup: it counts once it stayed
     if (ev === '$screen' && p.$screen_name === 'home' && calm()) setTimeout(function () { if (view === 'home' && !sheetOpen && !document.hidden && calm()) changeMet('calm_path'); }, 1500);
@@ -1496,7 +1498,7 @@
   function fbInviteDue() {
     if (!FI.enabled || !(waNumber() || feedbackMailUrl() || S.share)) return false;
     var st = S.fbInv || {}, today = dayKey();
-    if (st.yes || (st.n || 0) >= (FI.maxShows || 2)) return false;
+    if (st.yes || (st.n || 0) >= (FI.maxShows || 2) || widgetAskedToday()) return false;
     if (isDayKey(st.last) && daysBetween(st.last, today) < (FI.everyDays || 30)) return false;
     var md = Array.isArray(S.mDays) ? S.mDays : [];
     return md.length >= (FI.minDays || 3) && md.indexOf(today) >= 0 && !S.inProgress;
@@ -5380,7 +5382,7 @@
     var n = doneCount(), milestone = s.mode === 'lesson' && s.firstTime && (n === 3 || n === 12);
     // on the lesson that is just being finished the log must not count this very ask
     if (milestone && !S.revAsks) { S.revAsks = n === 12 ? rateLog().slice(0, 1) : []; save(); }
-    if (!rateRoom()) return null;
+    if (!rateRoom() || widgetAskedToday()) return null; // 0.82: never two requests on the same day
     if (milestone) return 'lesson_' + n;
     if (!RV.onReturn || S.firstDay === dayKey() || n < (RV.minLessons || 2)) return null;
     // the feedback invitation (0.54) goes first: never two requests on the same day
@@ -8105,7 +8107,6 @@
   // ---------- 0.75: the iPhone's own places (app 1.0.2): the streak widget and the menu of a long press on the icon ----------
   // The page works out what they show and hands it to the phone, so every word in them changes here, without an app update.
   // The widget gets two weeks ahead, because it goes on showing the right thing on days the app is not opened.
-  // Not mentioned anywhere in the app until 11.1 (plan 3.1).
   var PHONE_DAYS = 14, phoneTimer = null, phoneSent = {};
   // the streak i days from now if no lesson comes before that day, and whether days off are what keeps it
   function streakAhead(i) {
@@ -8161,8 +8162,10 @@
   // the phone answers with the widgets that are on its screens (small, medium, lock). Jonathan, 25.12: "שנדע מי הוסיף את
   // זה": widget_added / widget_removed, and on the person: has_widget, widgets, widget_first_added
   function widgetsNoted(r) {
-    if (!r || !r.widgets) return;
+    if (!r || !Array.isArray(r.widgets)) return;
     var now = r.widgets.slice().sort(), KEY = 'dribit.widgets', was;
+    phoneWidgets = now;
+    if (now.length) widgetAskDone();
     try {
       was = (localStorage.getItem(KEY) || '').split(',').filter(Boolean);
       if (now.join() === was.join()) return;
@@ -8178,6 +8181,72 @@
     };
     send('widget_removed', gone);
     send('widget_added', added);
+  }
+  // ---------- 0.82: the popup that offers the widget (Jonathan, 28.12: "תוסיף popup של להוסיף ווידגט"; config.widgetAsk) ----------
+  // Only where the phone itself answered with its list of widgets (iPhone app 1.0.2) and the list is empty, and never to
+  // someone who had one and took it off. Over home, after a lesson of a later day (never the first), so tomorrow's streak
+  // is what is at stake. It takes the place of that day's "one more lesson" popup of the benefits, so nobody gets one more
+  // popup than before, and it waits for another day when the day already had a question: a rating, a reminder, "how did it
+  // go?" and the rest of WA_BUSY.
+  // iPhone gives an app no way to add its widget, so the second sheet says how. The way is through "edit home screen": the
+  // small squares at the top of the icon's own menu turn the icon INTO a widget (Jonathan lost his icon there, 25.12).
+  var WA = CFG.widgetAsk || {}, WA_KEY = 'dribit.widgetAsk.v1', phoneWidgets = null, waLevelAt = 0;
+  var WA_BUSY = { review_asked: 1, push_popup_shown: 1, time_pick_shown: 1, vip_unlocked: 1, partner_followup_shown: 1, user_feedback_prompt_shown: 1, thanks_shown: 1,
+    group_invite_seen: 1, tools_intro_seen: 1, skins_intro_seen: 1, grant_ask_shown: 1 };
+  // kept on the device: n = times shown, last = the day of the last one, learned / busy = days, had = there was a widget once, how = the steps were opened
+  function waState() { try { var o = JSON.parse(localStorage.getItem(WA_KEY) || '{}'); return isRec(o) ? o : {}; } catch (e) { return {}; } }
+  function waPut(k, v) { var o = waState(); if (o[k] === v) return; o[k] = v; try { localStorage.setItem(WA_KEY, JSON.stringify(o)); } catch (e) { /* ignore */ } }
+  function widgetAskNote(ev, p) {
+    if (!WA.enabled || !IS_NATIVE) return;
+    if (ev === 'lesson_completed' || ev === 'practice_completed') waPut('learned', dayKey());
+    else if (ev === 'level_up') waLevelAt = Date.now();
+    // the benefits popup of a finished lesson counts too; the box on the done screen and the popup of a new day do not
+    else if (WA_BUSY.hasOwnProperty(ev) || (ev === 'vip_popup_shown' && p && p.kind === 'after')) waPut('busy', dayKey());
+  }
+  function widgetAskedToday() { return !!WA.enabled && IS_NATIVE && waState().last === dayKey(); }
+  // widgetsNoted writes this key only when the list changed, so an empty one means a widget came and went
+  function hadWidget() { try { return localStorage.getItem('dribit.widgets') !== null; } catch (e) { return true; } }
+  function widgetAskDue() {
+    if (!WA.enabled || !IS_NATIVE || NATIVE.platform !== 'ios' || !phoneWidgets || phoneWidgets.length) return false;
+    var o = waState(), t = dayKey();
+    if (o.had || hadWidget() || (+o.n || 0) >= (WA.maxShows || 2) || (isDayKey(o.last) && daysBetween(o.last, t) < (WA.everyDays || 7))) return false;
+    if (S.firstDay === t || doneCount() < (WA.minLessons || 2) || !currentStreak() || o.learned !== t || o.busy === t) return false;
+    return Date.now() - waLevelAt > 120000; // not on the heels of a new level
+  }
+  // the widget as it looks right now, next to the icon: both stay on the screen
+  function widgetPicture() {
+    var d = widgetData().days[0];
+    return '<div class="wa-pic" aria-hidden="true"><div class="wa-widget"><span class="wa-num">' + ICON.flame + '<b>' + d.n + '</b></span><span class="wa-label">' + d.label + '</span>' +
+      '<span class="wa-line">' + d.line + '</span></div><div class="wa-app"><img src="icons/icon-192.png" alt=""><span>' + esc(CFG.appName) + '</span></div></div>';
+  }
+  function widgetAskSheet() {
+    if (!widgetAskDue()) return;
+    openAsked = true;
+    var n = (+waState().n || 0) + 1;
+    waPut('n', n); waPut('last', dayKey());
+    vipMark('a', dayKey()); // this popup stood in for the benefits one today
+    track('widget_ask_shown', { n: n, streak: currentStreak(), lessons_done: doneCount(), day_n: daysBetween(S.firstDay, dayKey()), $set: { widget_ask_shown: n } });
+    askOpenedAt = Date.now();
+    openSheet('<div class="wa">' + widgetPicture() + '<h3>' + esc(WA.title) + '</h3><p class="lead">' + esc(WA.lead) + '</p>' +
+      '<button class="btn gold" data-act="widget-how">' + esc(WA.how) + '</button>' +
+      '<button class="btn text" data-act="widget-later">' + esc(WA.later) + '</button></div>', 'ask-widget');
+  }
+  function widgetHowSheet() {
+    waPut('how', dayKey());
+    // from iOS 18 "עריכה" opens a small menu; before it a plus in the corner does the same
+    var steps = parseInt(NATIVE.os, 10) < 18 ? WA.stepsOld : WA.steps;
+    openSheet('<div class="wa"><h3>' + esc(WA.howTitle) + '</h3><ol class="wa-steps">' + steps.map(function (x) {
+      return '<li><span>' + esc(x).replace(/\*([^*]+)\*/g, '<b>$1</b>') + '</span></li>';
+    }).join('') + '</ol><button class="btn gold" data-act="close-sheet">' + esc(WA.ok) + '</button></div>', 'ask-widget');
+  }
+  // the phone says there is a widget: no more asking, and a word to whoever just came back from adding it
+  function widgetAskDone() {
+    var o = waState();
+    if (!WA.enabled || o.had) return;
+    waPut('had', 1);
+    if (o.how !== dayKey()) return;
+    if (document.querySelector('#sheet .wa')) closeSheet();
+    toast(ICON.check + '<span>' + esc(WA.added) + '</span>', 'good');
   }
   // a tap on the widget or on a line of the icon's menu
   function phonePlace(p) {
@@ -8573,17 +8642,19 @@
     // 0.74.1: while yesterday's question waits open on home, nothing but a popup of a finished lesson comes over it
     var asked = function () { return openAsked || !!(PRC && paGoalDue() && paLater !== dayKey()); };
     var vk = function () { var k = vipKind(); return k && (k !== 'back' || !asked()) ? k : null; };
-    if ((asked() && !vk()) || view !== 'home' || sheetOpen || tour || tourDue('home') || !doneCount() || !pastStatus() || !(vk() || thanksDue() || socAskDue() || followDue() || toolsIntroDue() || skinsIntroDue() || installAskState() || notifAskState() || fbInviteDue())) return;
+    var wd = function () { return vipKind() !== 'open' && widgetAskDue(); }; // 0.82: right after a lesson too, in place of 'after'
+    if ((asked() && !vk() && !wd()) || view !== 'home' || sheetOpen || tour || tourDue('home') || !doneCount() || !pastStatus() || !(vk() || wd() || thanksDue() || socAskDue() || followDue() || toolsIntroDue() || skinsIntroDue() || installAskState() || notifAskState() || fbInviteDue())) return;
     askTimer = setTimeout(function tick() {
       var quiet = Date.now() - lastTouchAt;
       if (quiet < 700) { askTimer = setTimeout(tick, 700 - quiet); return; }
-      var v = vk();
-      if ((asked() && !v) || view !== 'home' || sheetOpen || tour || tourDue('home') || document.visibilityState === 'hidden') return;
-      if (asked()) vipSheet(v);
+      var v = vk(), w = wd();
+      if ((asked() && !v && !w) || view !== 'home' || sheetOpen || tour || tourDue('home') || document.visibilityState === 'hidden') return;
+      if (asked()) { if (w) widgetAskSheet(); else vipSheet(v); }
       else if (thanksDue()) thanksSheet(thanksDue());
       else if (socAskDue()) { openAsked = true; socInviteSheet(S.social.group, null, 'link'); } // 0.31: the group they were invited to comes first
       else if (followDue()) followSheet(); // 0.78: "how did it go?" two days after a tap on a partner's link
       else if (isStandalone() && notifAskState()) notifAskSheet(); // 0.21: in the home-screen app notifications come first
+      else if (w) widgetAskSheet();
       else if (v) vipSheet(v);
       else if (toolsIntroDue()) { openAsked = true; toolsIntro(); } else if (skinsIntroDue()) { openAsked = true; skinsIntro(); }
       else if (installAskState()) installAskSheet(); else if (notifAskState()) notifAskSheet();
@@ -11063,6 +11134,11 @@
         else closeSheet();
         break;
       }
+      case 'widget-how': case 'widget-later':
+        sfx.tap();
+        track('widget_ask_tapped', { action: act.slice(7), n: +waState().n || 0, lessons_done: doneCount() });
+        if (act === 'widget-how') widgetHowSheet(); else closeSheet();
+        break;
       case 'teaser': sfx.tap(); teaserSheet(id, el.getAttribute('data-from')); break;
       case 'unit': unitSheet(id); break;
       case 'explain': explainSheet(el.getAttribute('data-what')); break;

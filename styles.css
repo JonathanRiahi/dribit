@@ -2905,3 +2905,23 @@ p.land-again svg { width: 20px; height: 20px; flex: none; }
 .offer-opening p { display: flex; gap: 8px; margin: 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 16px; line-height: 1.45; color: var(--ink); }
 .offer-opening p svg { width: 18px; height: 18px; flex: none; margin-top: 2px; color: var(--ink-3); }
 .sy-foot .btn.ghost { margin-top: 10px; }
+
+/* ---------- 0.82: the popup that offers the iPhone's streak widget (config.widgetAsk) ----------
+   The picture is the real widget (ios/Shared/StreakViews.swift) with today's own numbers, beside the app's icon. */
+.wa { display: flex; flex-direction: column; gap: 14px; text-align: center; }
+.wa h3 { margin: 0; text-wrap: balance; }
+.wa .lead { margin: 0; text-wrap: balance; }
+.wa .btn.text { margin-top: -6px; }
+.wa-pic { display: flex; align-items: center; justify-content: center; gap: 26px; padding: 22px 16px; border-radius: 22px; background: var(--brand-soft); }
+.wa-widget { width: 150px; height: 150px; padding: 14px 16px; border-radius: 24px; background: #fff; box-shadow: 0 8px 22px rgba(8, 40, 32, .18); display: flex; flex-direction: column; text-align: start; line-height: 1.2; }
+.wa-num { display: flex; align-items: center; gap: 2px; margin-inline-start: -7px; color: #F27A1A; }
+.wa-num svg { width: 48px; height: 48px; }
+.wa-num b { font-family: var(--font-display); font-size: 48px; font-weight: 700; line-height: 1; }
+.wa-label { font-family: var(--font-display); font-size: 16px; font-weight: 600; color: #F27A1A; }
+.wa-line { margin-top: auto; font-size: 13.5px; font-weight: 600; color: #0E6E58; }
+.wa-app { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.wa-app img { width: 62px; height: 62px; border-radius: 15px; }
+.wa-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; counter-reset: wa; text-align: start; }
+.wa-steps li { counter-increment: wa; display: flex; gap: 12px; align-items: flex-start; font-size: 17px; line-height: 1.45; }
+.wa-steps li::before { content: counter(wa); flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--gold-soft); color: var(--gold-ink); font-weight: 700; font-size: 15px; }
+@media (max-height: 620px) { .wa-pic { padding: 12px; } .wa-widget { width: 128px; height: 128px; padding: 10px 12px; } .wa-num svg { width: 38px; height: 38px; } .wa-num b { font-size: 38px; } }
