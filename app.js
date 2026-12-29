@@ -1586,8 +1586,12 @@
     var st = S.exitAsk || {};
     S.exitAsk = { n: (st.n || 0) + 1, last: dayKey() }; save();
     exitAskCtx = ctx; ctx.n = S.exitAsk.n;
+    // 0.83.3 (Jonathan, 29.12): three in four answers were the first button, so the answers come in a new random order each time
+    // (those marked last stay at the end). order = what the person saw, pos = the place of the tapped answer, 1 = the top one.
+    var opts = XA.shuffle ? shuffle(XA.options.filter(function (o) { return !o.last; })).concat(XA.options.filter(function (o) { return o.last; })) : XA.options;
+    ctx.order = opts.map(function (o) { return o.id; }).join(',');
     track('lesson_exit_reason_shown', ctx);
-    openSheet('<h3>' + esc(XA.title) + '</h3><div class="xa-opts">' + XA.options.map(function (o) {
+    openSheet('<h3>' + esc(XA.title) + '</h3><div class="xa-opts">' + opts.map(function (o) {
       return '<button class="btn ghost xa-opt" data-act="xa-pick" data-v="' + esc(o.id) + '">' + esc(o.label) + '</button>';
     }).join('') + '</div><button class="btn text" data-act="xa-skip">' + esc(XA.skip || 'דלג') + '</button>', 'ask-exit');
   }
@@ -1595,7 +1599,7 @@
     var ctx = exitAskCtx; exitAskCtx = null;
     if (!ctx) return;
     var p = {}; for (var k in ctx) p[k] = ctx[k];
-    if (reason) { p.reason = reason; track('lesson_exit_reason_answered', p); } else { p.how = how; track('lesson_exit_reason_skipped', p); }
+    if (reason) { p.reason = reason; p.pos = String(p.order || '').split(',').indexOf(reason) + 1; track('lesson_exit_reason_answered', p); } else { p.how = how; track('lesson_exit_reason_skipped', p); }
     flush();
   }
   function flush() {
@@ -4693,7 +4697,7 @@
         '<span>' + esc(n >= max ? (g.end || 'זהו, הגענו לסוף') : n < 3 ? 'נוגעים בכל מקום במסך: עוד ' + per[0] : 'לחיצה ארוכה מריצה את ה' + per[1]) + '</span></button>' +
       (g.fine ? '<p class="fine">' + esc(g.fine) + '</p>' : '');
   }
-  // 0.83.2 (Jonathan, 29.12: "תעשה שאפשר לחזור אחורה בשנים" + the graph "did not get the power of the math across"):
+  // 0.83.4 (Jonathan, 29.12: "תעשה שאפשר לחזור אחורה בשנים" + the graph "did not get the power of the math across"):
   // g.story. The scale is fixed at the last year from the start (before, it grew with every tap, so the newest bar was
   // always full height and nothing seemed to grow), one button runs all the years, and a slider goes back and forth.
   // g.guess ([min, max, step]): the person says a number first, and it stays on the graph as a line. Nobody is surprised

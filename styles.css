@@ -2614,10 +2614,10 @@ details.sec-fold[open] summary svg { transform: rotate(90deg); }
 .grow * { pointer-events: none; } /* the finger stays on the same element while the bars change under it */
 .float-pts.bad { color: var(--bad); -webkit-text-stroke-color: var(--bad-ink); }
 @media (max-height: 700px) { .grow-bars { height: 130px; } }
-/* 0.83.2: on a phone the whole graph card fits, so "a past average, not a promise" is seen without scrolling */
+/* 0.83.4: on a phone the whole graph card fits, so "a past average, not a promise" is seen without scrolling */
 @media (max-height: 860px) { .explain-card .grow { gap: 5px; } .explain-card .grow-bars { height: 112px; } }
 @media (max-height: 700px) { .explain-card .grow-bars { height: 84px; } }
-/* 0.83.2: the graph that tells the story (0.5): a fixed scale, two numbers, a run button and a slider back and forth */
+/* 0.83.4: the graph that tells the story (0.5): a fixed scale, two numbers, a run button and a slider back and forth */
 .explain-card .grow-story .grow-bars { height: clamp(96px, calc(100vh - 652px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), 200px); gap: 2px; padding: 8px; }
 .grow-story .grow-bars span { border-radius: 3px 3px 1px 1px; max-width: none; transition: height .18s ease, opacity .3s ease; }
 .grow-story .grow-bars span.past { opacity: .4; }
