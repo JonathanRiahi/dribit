@@ -25,6 +25,7 @@ jobs:
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }} # for the file that lets the iPhone app open invitation links (worker.js, appLinks)
       WRANGLER: npx --yes wrangler@4.40.0
     steps:
       - name: Check the secrets
@@ -57,7 +58,7 @@ jobs:
         run: |
           set -o pipefail
           for i in 1 2 3; do
-            if $WRANGLER deploy --name "${{ steps.find.outputs.name }}" 2>&1 | tee deploy.log; then break; fi
+            if $WRANGLER deploy --name "${{ steps.find.outputs.name }}" --var "APPLE_TEAM_ID:$APPLE_TEAM_ID" 2>&1 | tee deploy.log; then break; fi
             if [ "$i" = 3 ]; then echo "::error::wrangler deploy failed 3 times, see above"; exit 1; fi
             echo "Deploy failed, trying again in 15 seconds"; sleep 15
           done
@@ -68,7 +69,8 @@ jobs:
           for i in 1 2 3 4 5 6 7 8; do
             app=$(curl -fsS "https://dribit.app/app/?source=deploy_check" || true)
             land=$(curl -fsS "https://dribit.app/?stay=1" || true)
-            if echo "$app" | grep -q 'id="app"' && echo "$land" | grep -q 'startBtn'; then ok=1; break; fi
+            links=$(curl -fsS "https://dribit.app/.well-known/apple-app-site-association" || true)
+            if echo "$app" | grep -q 'id="app"' && echo "$land" | grep -q 'startBtn' && { [ -z "$APPLE_TEAM_ID" ] || echo "$links" | grep -q 'com.dribit.app'; }; then ok=1; break; fi
             echo "not ready yet, waiting 15 seconds"; sleep 15
           done
           {

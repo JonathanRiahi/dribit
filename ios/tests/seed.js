@@ -1,5 +1,6 @@
 // Test builds only. Puts a made-up progress on the simulator and reloads, so the workflow can open the app in a known
-// state: `window.__seed` = 'ask' (one lesson done yesterday: the reminder question comes up) or 'reminder' (reminder on).
+// state: `window.__seed` = 'ask' (one lesson done yesterday: the reminder question comes up), 'reminder' (reminder on) or
+// 'widget' (a streak of 4 days with a day off in it, nothing done today, the tools open).
 (async function () {
   var N = window.DribitNative;
   if (!N) return;
@@ -15,10 +16,19 @@
     tools: { seen: [], introSeen: true, check: null, growth: null, fees: null, plan: null }, skins: { id: 'forest', seen: [], introSeen: true },
     checks: { start: null, done: {} }, energy: { n: 5, at: 0, seen: true }
   };
+  if (mode === 'widget') {
+    [-2, -4, -5].forEach(function (o) { days[key(o)] = 60; });
+    ['2.1', '0.5'].forEach(function (id) { state.lessons[id] = { done: true, best: 100, plays: 1 }; });
+    state.xp = 2000; state.streak = 4; state.bestStreak = 4; state.offUsed = [key(-3)]; state.firstDay = state.offSince = key(-9); state.offLevel = 9;
+  }
   if (mode === 'reminder') await N.call('debug.log', { text: 'seed provisional = ' + JSON.stringify(await N.call('debug.provisional')) });
   var json = JSON.stringify(state);
   localStorage.setItem('dribit.progress.v1', json);
-  window.addEventListener('pagehide', function () { localStorage.setItem('dribit.progress.v1', json); }); // the page leaving must not put its own back
+  // The page leaving must not put its own back. Since 0.76 a new phone opens inside the first lesson, and a lesson is
+  // saved again every time the page is put away (pagehide, and then visibilitychange, which comes after it), so until
+  // the reload nothing else may be written under this key.
+  var put = Storage.prototype.setItem;
+  Storage.prototype.setItem = function (k) { if (k === 'dribit.progress.v1') return; return put.apply(this, arguments); };
   await N.call('debug.log', { text: 'seed ' + mode + ' = saved' });
   location.reload();
 })();

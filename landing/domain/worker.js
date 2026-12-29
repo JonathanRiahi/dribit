@@ -13,6 +13,8 @@
 //   dribit.app/media/...   -> github.io/dribit/landing/media/...
 //   dribit.app/config.js   -> github.io/dribit/config.js   (the page loads ../config.js)
 //   dribit.app/icons/...   -> github.io/dribit/icons/...
+//   dribit.app/i/, /g/     -> github.io/dribit/landing/i/, /g/   (the invitation pages: a friend, a group)
+//   dribit.app/.well-known/apple-app-site-association   -> which links the iPhone app opens by itself (written below)
 //   www.dribit.app/...     -> redirect to dribit.app/...
 //
 // Deployed by the GitHub Action "Domain deploy" (.github/workflows/domain.yml) on every change to this folder.
@@ -20,8 +22,26 @@
 
 const ORIGIN = 'https://jonathanriahi.github.io';
 
+// 0.71.5: on an iPhone with the app (from version 1.0.2) a tap on an invitation opens the app itself, not the browser.
+// Apple's servers read this file, and every iPhone gets it from them when the app is installed or updated. Only links
+// that carry an invitation: everything else at dribit.app stays in the browser. The team id comes from the deploy.
+function appLinks(team) {
+  return {
+    applinks: {
+      details: [{
+        appIDs: [team + '.com.dribit.app'],
+        components: [
+          { '/': '/g/*', comment: 'an invitation to a group' },
+          { '/': '/i/*', comment: 'an invitation from a friend' },
+          { '/': '/app/', '?': { ref: 'share' }, comment: 'the invitations sent before 0.71.5' },
+        ],
+      }],
+    },
+  };
+}
+
 export default {
-  async fetch(request) {
+  async fetch(request, env) {
     const url = new URL(request.url);
 
     if (url.hostname.startsWith('www.')) {
@@ -33,6 +53,11 @@ export default {
     }
 
     const path = url.pathname;
+    if (path === '/.well-known/apple-app-site-association') {
+      if (!env || !/^[A-Z0-9]{10}$/.test(env.APPLE_TEAM_ID || '')) return new Response('Not found', { status: 404 });
+      return new Response(JSON.stringify(appLinks(env.APPLE_TEAM_ID)), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=3600' } });
+    }
+    if (path === '/g' || path === '/i') return Response.redirect(url.origin + path + '/' + url.search, 302);
     if (path === '/app') {
       return Response.redirect(url.origin + '/app/' + url.search, 302);
     }
