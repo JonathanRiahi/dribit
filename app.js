@@ -4441,7 +4441,7 @@
   }
   function packSteps(steps) {
     return steps.map(function (st) {
-      if (st.kind === 'screen') return { k: 's', n: st.n, g: st.g ? st.g.n : undefined };
+      if (st.kind === 'screen') return { k: 's', n: st.n, g: st.g ? st.g.n : undefined, p: st.g ? st.g.peak : undefined, gs: st.g ? st.g.guess : undefined };
       return {
         k: 'q', id: st.q.id, review: st.review, retry: st.retry, checked: st.checked, sel: st.sel, right: st.right,
         soft: st.soft || undefined, taught: st.taught || undefined, again: st.again || undefined,
@@ -4471,7 +4471,7 @@
         if (!sc) { ok = false; return; }
         var scSt = { kind: 'screen', s: sc, n: x.n, of: l.vScreens.length };
         if (l.f2on) scSt.f2 = true;
-        if (x.g != null && sc.type === 'grow') scSt.g = { n: +x.g || 0 };
+        if (x.g != null && sc.type === 'grow') scSt.g = { n: +x.g || 0, peak: +x.p || 0, guess: +x.gs || undefined };
         steps.push(scSt);
         return;
       }
@@ -4673,7 +4673,7 @@
     return (g.goals || []).filter(function (x) { return +g.rate < 0 ? v <= x[0] : v >= x[0]; }).length;
   }
   function growMin(g) { return Math.min(+g.min || 3, +g.max || 30); } // years before "המשך" opens
-  function growLocked(st) { return st.s.type === 'grow' && (st.g ? st.g.n : 0) < growMin(st.s.grow || {}); }
+  function growLocked(st) { return st.s.type === 'grow' && !(st.s.grow || {}).compare && (st.g ? Math.max(st.g.n, st.g.peak || 0) : 0) < growMin(st.s.grow || {}); } // going back a year locks nothing
   function growInner(st) {
     var s = st.s, g = s.grow || {}, n = st.g ? st.g.n : 0, max = +g.max || 30, per = g.per || ['שנה', 'שנים'], lit = growGoals(g, n);
     var top = Math.max(growAt(g, Math.max(n, +g.span || 5)).v, growAt(g, 0).v, 1), bars = '';
@@ -4697,7 +4697,154 @@
         '<span>' + esc(n >= max ? (g.end || 'זהו, הגענו לסוף') : n < 3 ? 'נוגעים בכל מקום במסך: עוד ' + per[0] : 'לחיצה ארוכה מריצה את ה' + per[1]) + '</span></button>' +
       (g.fine ? '<p class="fine">' + esc(g.fine) + '</p>' : '');
   }
+  // 0.83.4 (Jonathan, 29.12: "תעשה שאפשר לחזור אחורה בשנים" + the graph "did not get the power of the math across"):
+  // g.story. The scale is fixed at the last year from the start (before, it grew with every tap, so the newest bar was
+  // always full height and nothing seemed to grow), one button runs all the years, and a slider goes back and forth.
+  // g.guess ([min, max, step]): the person says a number first, and it stays on the graph as a line. Nobody is surprised
+  // by a number they had no guess about (Jonathan, 29.12: she got the logic, "אבל היא לא התפוצצה").
+  function guessOpen(st) { return !!(st.s.grow || {}).guess && !(st.g && st.g.guess); }
+  function guessLine(g, guess) {
+    var v = growAt(g, +g.max || 30).v, r = v / guess, end = 'כ-' + fmt(Math.round(v / 1000) * 1000) + ' ₪', you = 'ניחשת ' + fmt(guess) + ' ₪';
+    return r > 1.15 || r < 0.87 ? you + '. יצאו ' + end + '.' : you + '. כמעט בול!';
+  }
+  function storyOf(g, n, guess) {
+    var max = +g.max || 30, a = growAt(g, n), top = Math.max(growAt(g, max).v || 1, guess || 0), per = g.per || ['שנה', 'שנים'], hint = '', bars = [];
+    (g.hints || []).forEach(function (h) { if (n >= h[0]) hint = h[1]; });
+    for (var y = 0; y <= max; y++) {
+      var b = growAt(g, y);
+      bars.push({ h: y <= n ? Math.max(1.5, Math.round(b.v / top * 1000) / 10) : 0, p: Math.round(Math.min(b.v, b.base) / (b.v || 1) * 1000) / 10, past: n === max && y <= max - 10 });
+    }
+    if (guess && n === max) hint = guessLine(g, guess) + '\n' + hint;
+    return { max: max, bars: bars, line: guess ? Math.round(guess / top * 1000) / 10 : 0, hint: hint, lit: growGoals(g, n), paid: shekels(Math.round(a.base)), have: shekels(Math.round(a.v)),
+      times: n >= 5 && a.base ? 'פי ' + (Math.round(a.v / a.base * 10) / 10) : '', when: n ? 'אחרי ' + plural(n, per[0], per[1]) : (g.zero || 'היום') };
+  }
+  function storyIcon(st, max) {
+    return st.g && st.g.run ? '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>'
+      : st.g && st.g.n >= max ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 108-8 8 8 0 00-6 2.7"/><path d="M5 2.5v4.5h4.5"/></svg>' : ICON.play;
+  }
+  function storyLabel(st, max) { return st.g && st.g.run ? 'עצירה' : st.g && st.g.n >= max ? 'שוב מההתחלה' : 'להריץ את השנים'; }
+  function storyInner(st) {
+    var g = st.s.grow || {}, n = st.g ? st.g.n : 0, v = storyOf(g, n, st.g && st.g.guess);
+    return '<div class="grow-goals">' + (g.goals || []).map(function (x, i) {
+        return '<span class="' + (i < v.lit ? 'on' : i === v.lit ? 'next' : '') + '">' + ICON.star + '<b>' + esc(x[1]) + '</b></span>';
+      }).join('') + '</div>' +
+      '<div class="story-nums"><div class="paid"><span>' + esc(g.base || 'מה ששמת') + '</span><b>' + v.paid + '</b></div>' +
+        '<div class="have"><span>יש לך<em' + (v.times ? '' : ' hidden') + '>' + v.times + '</em></span><b>' + v.have + '</b></div></div>' +
+      '<div class="grow-bars" aria-hidden="true">' + v.bars.map(function (b) {
+        return '<span class="' + (b.past ? 'past' : '') + '" style="height:' + b.h + '%"><i style="height:' + b.p + '%"></i></span>';
+      }).join('') + (v.line ? '<em class="guess-line" style="bottom:' + v.line + '%"><b>הניחוש שלך: ' + shekels(st.g.guess) + '</b></em>' : '') + '</div>' +
+      '<div class="story-when"><span class="grow-when">' + v.when + '</span><span class="grow-legend"><span><i class="b"></i>מהכיס</span><span><i class="g"></i>' + esc(g.gain || 'הרווח') + '</span></span></div>' +
+      '<div class="story-ctl"><button class="story-play' + (n ? '' : ' first') + '" data-act="grow-play" aria-label="' + storyLabel(st, v.max) + '">' + storyIcon(st, v.max) + '</button>' +
+        '<input type="range" class="left-range" dir="rtl" min="0" max="' + v.max + '" step="1" value="' + n + '" data-act="grow-range" aria-label="' + esc((g.per || ['', 'שנים'])[1]) + '" style="--p:' + leftPct(n, 0, v.max) + '"></div>' +
+      '<p class="grow-hint">' + esc(v.hint) + '</p>' +
+      (g.fine ? '<p class="fine">' + esc(g.fine) + '</p>' : '');
+  }
+  // only texts and heights change: the slider is never redrawn under the finger
+  function storyPaint(st) {
+    var box = root.querySelector('.grow-story');
+    if (!box) return;
+    var g = st.s.grow || {}, n = st.g.n, v = storyOf(g, n, st.g.guess), q = function (sel) { return box.querySelector(sel); };
+    box.querySelectorAll('.grow-goals span').forEach(function (el, i) { el.classList.toggle('on', i < v.lit); el.classList.toggle('next', i === v.lit); });
+    q('.paid b').innerHTML = v.paid; q('.have b').innerHTML = v.have;
+    var em = q('.have em'); em.textContent = v.times; em.hidden = !v.times;
+    box.querySelectorAll('.grow-bars > span').forEach(function (el, i) { el.style.height = v.bars[i].h + '%'; el.classList.toggle('past', v.bars[i].past); });
+    q('.grow-when').textContent = v.when; q('.grow-hint').textContent = v.hint;
+    var range = q('input');
+    if (+range.value !== n) range.value = n;
+    range.style.setProperty('--p', leftPct(n, 0, v.max));
+    var play = q('.story-play');
+    play.innerHTML = storyIcon(st, v.max); play.setAttribute('aria-label', storyLabel(st, v.max)); play.classList.toggle('first', !n);
+  }
+  function storySet(st, n, how) {
+    var g = st.s.grow || {}, max = +g.max || 30;
+    n = Math.max(0, Math.min(max, n));
+    var had = growGoals(g, st.g.n), peak = st.g.peak || 0;
+    st.g.n = n; st.g.peak = Math.max(peak, n);
+    [1, growMin(g), max].forEach(function (t) {
+      if (peak < t && st.g.peak >= t) track('grow_tapped', { lesson_id: session.lesson ? session.lesson.id : null, screen_id: st.s.id || null, taps: t, max: max, held: false, how: how });
+    });
+    storyPaint(st);
+    var lit = growGoals(g, n);
+    if (lit > had) {
+      var chip = root.querySelectorAll('.grow-story .grow-goals span')[lit - 1];
+      if (chip) { chip.classList.add('won'); burst(chip); }
+      buzz(12, 'light');
+      if (lit === (g.goals || []).length && peak < max) { sfx.done(); confetti(); } else sfx.pair();
+    }
+    var nx = root.querySelector('.player-foot [data-act="next"]');
+    if (nx) nx.disabled = growLocked(st);
+    snapshot();
+  }
+  var storyT = 0;
+  // the button (or a touch anywhere on the screen) runs the years, with a stop at 10 and at 20; again = pause
+  function storyPlay(fromButton) {
+    var st = session && step();
+    if (!st || st.kind !== 'screen' || st.s.type !== 'grow' || !(st.s.grow || {}).story || guessOpen(st)) return;
+    var g = st.s.grow, max = +g.max || 30;
+    st.g = st.g || { n: 0 };
+    clearTimeout(storyT);
+    if (st.g.run) { st.g.run = false; storyPaint(st); return; }
+    if (st.g.n >= max) { if (!fromButton) return; st.g.n = 0; } // a stray touch at the end does not wipe the picture
+    if (reducedMotion()) { storySet(st, max, 'play'); return; }
+    st.g.run = true; storyPaint(st);
+    var tick = function () {
+      if (view !== 'lesson' || !session || step() !== st || !st.g.run || !root.querySelector('.grow-story')) { st.g.run = false; return; }
+      var n = st.g.n + 1;
+      if (n >= max) st.g.run = false;
+      note(440 + n / max * 620, 0, 0.07, 'sine', 0.05);
+      storySet(st, n, 'play');
+      if (st.g.run) storyT = setTimeout(tick, n % 10 === 0 ? 900 : n > max - 10 ? 170 : 110);
+    };
+    storyT = setTimeout(tick, 150);
+  }
+  function guessNum(st) { return st.g && st.g.draft || +st.s.grow.guess[0]; }
+  function guessInner(st) {
+    var c = st.s.grow.guess, d = guessNum(st), base = growAt(st.s.grow, +st.s.grow.max || 30).base;
+    return '<div class="guess-cols" aria-hidden="true"><div><b>' + shekels(base) + '</b><i class="p" style="--h:' + (base / c[1]).toFixed(3) + '"></i><span>יוצא מהכיס</span></div>' +
+        '<div class="you"><b>' + shekels(d) + '</b><i style="--h:' + (d / c[1]).toFixed(3) + '"></i><span>הניחוש שלך</span></div></div>' +
+      '<input type="range" class="left-range" dir="rtl" min="' + c[0] + '" max="' + c[1] + '" step="' + c[2] + '" value="' + d + '" data-act="grow-guess-range" aria-label="הניחוש שלך" aria-valuetext="' + fmt(d) + ' שקלים" style="--p:' + leftPct(d, c[0], c[1]) + '">' +
+      '<p class="guess-note">גוררים את העיגול. זה רק ניחוש, בלי ציון.</p>';
+  }
+  function guessMoved(el) {
+    var st = session && step();
+    if (!st || st.kind !== 'screen' || st.s.type !== 'grow' || !guessOpen(st)) return;
+    var c = st.s.grow.guess, d = +el.value;
+    st.g = st.g || { n: 0 }; st.g.draft = d;
+    var col = root.querySelector('.guess-cols .you');
+    col.querySelector('b').innerHTML = shekels(d); col.querySelector('i').style.setProperty('--h', (d / c[1]).toFixed(3));
+    el.style.setProperty('--p', leftPct(d, c[0], c[1])); el.setAttribute('aria-valuetext', fmt(d) + ' שקלים');
+    var btn = root.querySelector('[data-act="grow-guess"]');
+    if (btn) btn.disabled = false;
+  }
+  function guessDone() {
+    var st = session && step();
+    if (!st || st.kind !== 'screen' || !guessOpen(st) || !st.g || !st.g.draft) return;
+    st.g.guess = st.g.draft; st.g.n = 0;
+    track('grow_guessed', { lesson_id: session.lesson ? session.lesson.id : null, screen_id: st.s.id || null, guess: st.g.guess, real: Math.round(growAt(st.s.grow, +st.s.grow.max || 30).v) });
+    sfx.tap(); snapshot(); render(); window.scrollTo(0, 0);
+    storyPlay(true); // the years run at once: no second button between the guess and the answer
+  }
+  // g.compare { age, late }: the same deposit started now or `late` years from now, both read at the same age
+  function compareInner(st) {
+    var g = st.s.grow, c = g.compare, max = +g.max || 30, end = c.age + max, a = growAt(g, max), b = growAt(g, max - c.late);
+    var col = function (x, age, cls) {
+      return '<div class="' + cls + '"><b>' + shekels(Math.round(x.v)) + '</b><i style="--h:' + (x.v / a.v).toFixed(3) + '"><u style="height:' + Math.round(x.base / x.v * 1000) / 10 + '%"></u></i><span>מתחילים בגיל ' + age + '</span></div>';
+    };
+    return '<p class="cmp-sub">כמה יש בגיל ' + end + '</p><div class="cmp-cols">' + col(a, c.age, 'now') + col(b, c.age + c.late, 'late') + '</div>' +
+      '<div class="grow-legend"><span><i class="b"></i>' + esc(g.base || 'מה ששמת') + '</span><span><i class="g"></i>' + esc(g.gain || 'הרווח') + '</span></div>' +
+      '<p class="cmp-punch">' + esc(g.punch || '') + '</p>' + (g.fine ? '<p class="fine">' + esc(g.fine) + '</p>' : '');
+  }
+  function storyScrub(el) {
+    var st = session && step();
+    if (!st || st.kind !== 'screen' || st.s.type !== 'grow') return;
+    st.g = st.g || { n: 0 };
+    clearTimeout(storyT); st.g.run = false;
+    storySet(st, +el.value, 'slider');
+  }
   function growWidget(st) {
+    if ((st.s.grow || {}).compare) return '<div class="grow grow-cmp">' + compareInner(st) + '</div>';
+    if (guessOpen(st)) return '<div class="grow grow-guess">' + guessInner(st) + '</div>';
+    if ((st.s.grow || {}).story) return '<div class="grow grow-story">' + storyInner(st) + '</div>';
     var g = st.s.grow || {}, now = growAt(g, st.g ? st.g.n : 0);
     return '<div class="grow' + (g.debt ? ' debt' : '') + (now.v < now.base || +g.rate < 0 ? ' loss' : '') + '">' + growInner(st) + '</div>';
   }
@@ -4706,6 +4853,8 @@
   function growMore() {
     var st = step();
     if (!st || st.kind !== 'screen' || st.s.type !== 'grow') return false;
+    if ((st.s.grow || {}).compare) return false;
+    if ((st.s.grow || {}).story) { storyPlay(false); return false; }
     var g = st.s.grow || {}, max = +g.max || 30, bad = growBad(g), box = root.querySelector('.grow');
     st.g = st.g || { n: 0 };
     if (!box || st.g.n >= max) return false;
@@ -4741,6 +4890,7 @@
     if (view !== 'lesson' || !session || sheetOpen || e.button > 0 || !t.closest || !t.closest('.grow-stage')) return;
     var own = t.closest('[data-act]');
     if (!own || own.getAttribute('data-act') !== 'grow-more') return; // a term with an explanation keeps its own tap
+    if (root.querySelector('.grow-story, .grow-guess, .grow-cmp')) return; // no holding there
     growHold.x = e.clientX; growHold.y = e.clientY;
     var run = function () {
       if (!root.querySelector('.grow-stage')) return growUp();
@@ -4793,16 +4943,17 @@
         '<div class="stage gutter' + enter + (st.s.type === 'grow' ? ' grow-stage" data-act="grow-more' : '') + '">' +
           '<div class="kicker">' + esc(session.lesson.title) + (st.f2 ? '' : ' · הסבר ' + (st.n + 1) + ' מתוך ' + st.of) + '</div>' +
           '<article class="explain-card' + (st.s.type === 'calculator' ? ' calc-screen' : '') + (st.s.type === 'grow' ? ' grow-screen' : '') + (st.s.pic && st.s.type !== 'grow' ? ' has-pic' : '') + '">' +
-            (st.s.type === 'grow' ? '' : picHtml(st.s)) + '<h2>' + esc((st.f2 && miniOf(st.s) && miniOf(st.s).title) || st.s.title) + '</h2>' +
-            (st.s.type === 'grow' ? (st.s.lead ? '<p class="lead-line">' + gl(st.s.lead, seen) + '</p>' : '') + growWidget(st)
+            (st.s.type === 'grow' ? '' : picHtml(st.s)) + '<h2>' + esc((st.f2 && miniOf(st.s) && miniOf(st.s).title) || (st.s.type === 'grow' && guessOpen(st) && st.s.grow.ask) || st.s.title) + '</h2>' +
+            (st.s.type === 'grow' ? (st.s.lead && !guessOpen(st) ? '<p class="lead-line">' + gl(st.s.lead, seen) + '</p>' : '') + growWidget(st)
               : st.f2 && miniOf(st.s) ? screenText2(st, seen) + echoBox(st)
               : screenText(st.s, seen) + echoBox(st) + (st.s.type === 'calculator' ? calcWidget('lesson') : screenBox(st.s, seen))) + // 0.67: their own number first
           '</article>' +
           (st.f2 ? '' : '<div class="dots" aria-hidden="true">' + dots + '</div>') + swipeHint() +
           legalLine(false) +
         '</div>' +
-        '<div class="player-foot gutter"><button class="btn" data-act="next"' + (growLocked(st) ? ' disabled' : '') + '>' +
-          (st.n + 1 === st.of && !session.lesson.flow ? 'לשאלות' : 'המשך') + '</button></div></div>';
+        '<div class="player-foot gutter">' + (st.s.type === 'grow' && guessOpen(st) ? '<button class="btn" data-act="grow-guess"' + (st.g && st.g.draft ? '' : ' disabled') + '>זה הניחוש שלי</button></div></div>'
+          : '<button class="btn" data-act="next"' + (growLocked(st) ? ' disabled' : '') + '>' +
+          (st.n + 1 === st.of && !session.lesson.flow ? 'לשאלות' : 'המשך') + '</button></div></div>');
     }
     return '<div class="' + cls + ' qt' + (session.idx % 4) + '">' + playerTop() +
       '<div class="stage gutter' + enter + '">' + questionHead(st, seen) + questionBody(st) + legalLine(true) + '</div>' + questionFoot(st) + '</div>';
@@ -11281,6 +11432,8 @@
       case 'q-extra': openExtra(el); break;
       case 'card-more': cardMore(); break;
       case 'grow-more': if (growHold.on) growHold.on = false; else growMore(); break; // the click that ends a hold is not one more year
+      case 'grow-play': storyPlay(true); break;
+      case 'grow-guess': guessDone(); break;
       case 'open-go': openGo(); break;
       case 'next': next(); break;
       case 'back': back(); break;
@@ -11708,6 +11861,8 @@
     if (e.target.getAttribute && e.target.getAttribute('data-act') === 'tm-time') { tmOtherTyped(e.target); return; }
     if (e.target.getAttribute && e.target.getAttribute('data-act') === 'tool-range') { leftRanged(e.target, false); return; }
     if (e.target.getAttribute && e.target.getAttribute('data-act') === 'grant-range') { grantRanged(e.target, false); return; }
+    if (e.target.getAttribute && e.target.getAttribute('data-act') === 'grow-range') { storyScrub(e.target); return; }
+    if (e.target.getAttribute && e.target.getAttribute('data-act') === 'grow-guess-range') { guessMoved(e.target); return; }
     if (e.target.classList && e.target.classList.contains('num') && session) {
       var st = step();
       st.input = e.target.value;
