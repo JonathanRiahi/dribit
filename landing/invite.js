@@ -11,7 +11,9 @@
   var code = function (k) { var v = (q.get(k) || '').toUpperCase(); return /^[A-Z0-9]{4,8}$/.test(v) ? v : ''; };
   var g = code('g'), r = code('r'), group = doc.documentElement.getAttribute('data-kind') === 'group';
   var APP = /(^|\.)dribit\.app$/.test(location.hostname) ? 'https://dribit.app/app/' : '../../';
-  var web = APP + '?ref=share' + (r ? '&r=' + r : '') + (g ? '&g=' + g : '');
+  // 0.85: s=grant, a friend's sum from the grant calculator ("גם לך יוצא ככה?"): the web app opens on that calculator
+  var grant = !group && q.get('s') === 'grant';
+  var web = APP + '?ref=share' + (grant ? '_grant' : '') + (r ? '&r=' + r : '') + (g ? '&g=' + g : '');
 
   function hasProgress() {
     try { var s = JSON.parse(localStorage.getItem('dribit.progress.v1')); return !!s && Object.keys(s.lessons || {}).length > 0; } catch (e) { return false; }
@@ -28,7 +30,7 @@
       uid = localStorage.getItem('dribit.landing.uid');
       if (!uid) { uid = 'lp-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12); localStorage.setItem('dribit.landing.uid', uid); }
     } catch (e) { uid = uid || 'lp-' + Math.random().toString(36).slice(2, 14); }
-    var p = { distinct_id: uid, landing_version: 'invite-1', kind: group ? 'group' : 'friend', ios_links: !!V.iosLinks, $current_url: location.href.split('#')[0] };
+    var p = { distinct_id: uid, landing_version: 'invite-1', kind: group ? 'group' : 'friend', from: grant ? 'grant_tool' : null, ios_links: !!V.iosLinks, $current_url: location.href.split('#')[0] };
     for (var k in props || {}) p[k] = props[k];
     try {
       navigator.sendBeacon(A.host.replace(/\/$/, '') + '/batch/', new Blob([JSON.stringify({ api_key: A.posthogKey, batch: [{ event: event, timestamp: new Date().toISOString(), properties: p }] })], { type: 'text/plain' }));
@@ -48,6 +50,10 @@
   $('web').href = web + '&here=1'; // here: index.html would send an old group link back to this page
   $('web').onclick = function () { track('invite_page_tap', { to: 'web' }); };
   $('store').onclick = function () { if (group) copy(); track('invite_page_tap', { to: 'app_store' }); };
+  if (grant) {
+    doc.querySelector('h1').textContent = 'כמה מענק יוצא לך?';
+    doc.querySelector('.lead').textContent = 'חבר שלח לך את המענק שלו. את שלך רואים תוך חצי דקה: באפליקציה, בלשונית "כלים", או כאן בדפדפן.';
+  }
   track('invite_page_view');
   if (!group) return;
 

@@ -39,7 +39,7 @@ const SINCE = "timestamp >= toDateTime('2026-10-01 00:00:00')";
 const FROM19 = "timestamp >= toDateTime('2026-11-19 00:00:00', 'Asia/Jerusalem')";
 const P = (k) => `toString(properties.${k})`;
 // one tool id for every event of a tool (the discharge calculator sends calculator_*; the rest send tool_id)
-const TID = `if(event IN ('calculator_used', 'calculator_opened', 'calculator_official_clicked'), 'discharge', if(event = 'share_completed', 'left_at_discharge', if(event = 'plan_copied', 'my_plan', ${P('tool_id')})))`;
+const TID = `if(event IN ('calculator_used', 'calculator_opened', 'calculator_official_clicked'), 'discharge', if(event = 'share_completed', if(${P('from')} = 'grant_tool', 'discharge', 'left_at_discharge'), if(event = 'plan_copied', 'my_plan', ${P('tool_id')})))`;
 const TOOL_EV = "('tool_unlocked', 'tool_locked_tapped', 'tool_opened', 'tool_used', 'tool_completed', 'calculator_used', 'tool_returned', 'lesson_started_from_tool', 'share_completed', 'plan_copied')";
 const USED = "event IN ('tool_used', 'tool_completed', 'calculator_used')";
 
@@ -94,6 +94,26 @@ const USED = "event IN ('tool_used', 'tool_completed', 'calculator_used')";
       GROUP BY s.person_id
     ) GROUP BY a ORDER BY count() DESC`);
 
+  // 0c. 0.85: the grant as a message to a friend (config.calculator.share). The other calculator's card is from 'left_tool', never here.
+  // Goal (Nehorai, 29.12, the same as the other card's): 10% of the people who saw the button finish a share.
+  await section('0ג. 0.85: "לשלוח לחבר ולהשוות" במחשבון המענק: מי שראה את הכפתור, ומה עשה (היעד: 10% שיתפו)',
+    ['came from', 'saw the button', 'tapped', '% tapped', 'shared (or WhatsApp opened)', '% shared'], `
+    SELECT src, count(), countIf(tp), round(100 * countIf(tp) / count()), countIf(sh), round(100 * countIf(sh) / count())
+    FROM (
+      SELECT person_id, if(countIf(event = 'grant_share_shown' AND ${P('tool_from')} = 'share_link') > 0, 'a friend', 'by themselves') AS src,
+        countIf(event = 'share_clicked') > 0 AS tp,
+        countIf(event = 'share_completed' OR (event = 'share_clicked' AND ${P('method')} = 'wa_link')) > 0 AS sh
+      FROM events WHERE ${FROM19} AND ${T} AND ${ILP} AND (event = 'grant_share_shown' OR (event IN ('share_clicked', 'share_completed') AND ${P('from')} = 'grant_tool'))
+      GROUP BY person_id HAVING countIf(event = 'grant_share_shown') > 0
+    ) GROUP BY src ORDER BY src`);
+
+  await section('0ג. חדשים שהגיעו מכפתור המענק של חבר (בלי מי שהוריד מהאפ סטור: שם הקישור לא עובר)',
+    ['new people', 'used the grant calculator', 'finished a lesson'], `
+    SELECT count(), countIf(cu), countIf(ls) FROM (
+      SELECT person_id, countIf(event = 'calculator_used') > 0 AS cu, countIf(event = 'lesson_completed') > 0 AS ls
+      FROM events WHERE ${FROM19} AND ${T} AND ${ILP} GROUP BY person_id
+      HAVING countIf(event = 'first_open' AND ${P('ref')} IN ('share_grant', 'lp_share_grant')) > 0)`);
+
   // 1. how many reach the tools page at all
   await section('1. מי מגיע לעמוד הכלים: חדשים מישראל מאז 19.11 (כמה מהם ראו את העמוד אי פעם, פתחו כלי, השתמשו בכלי)',
     ['group', 'people', 'saw the tools page', '% saw', 'opened a tool (any way)', '% opened', 'used a tool (got a result)', '% used', 'came back to a tool on another day', 'went from a tool to a lesson'], `
@@ -143,9 +163,9 @@ const USED = "event IN ('tool_used', 'tool_completed', 'calculator_used')";
       countIf(event IN ('tool_opened', 'calculator_opened')), countIf(event = 'tool_opened' AND ${P('first_open')} = 'true'), uniqIf(person_id, ${USED}),
       round(100 * uniqIf(person_id, ${USED}) / greatest(uniqIf(person_id, event IN ('tool_opened', 'calculator_opened')), 1)),
       uniqIf(person_id, event = 'tool_returned'), uniqIf(person_id, event = 'lesson_started_from_tool'),
-      uniqIf(person_id, (event = 'share_completed' AND ${P('from')} = 'left_tool') OR (event = 'plan_copied' AND ${P('ok')} = 'true'))
+      uniqIf(person_id, (event = 'share_completed' AND ${P('from')} IN ('left_tool', 'grant_tool')) OR (event = 'plan_copied' AND ${P('ok')} = 'true'))
     FROM events WHERE (event IN ${TOOL_EV} OR event = 'calculator_opened') AND ${FROM19} AND ${T} AND ${ILP}
-      AND (event != 'share_completed' OR ${P('from')} = 'left_tool')
+      AND (event != 'share_completed' OR ${P('from')} IN ('left_tool', 'grant_tool'))
     GROUP BY tid ORDER BY 4 DESC`);
 
   // 5. where each tool is opened from (the tools page, a lesson card, the profile...)
