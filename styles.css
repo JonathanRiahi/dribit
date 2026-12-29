@@ -2614,6 +2614,9 @@ details.sec-fold[open] summary svg { transform: rotate(90deg); }
 .grow * { pointer-events: none; } /* the finger stays on the same element while the bars change under it */
 .float-pts.bad { color: var(--bad); -webkit-text-stroke-color: var(--bad-ink); }
 @media (max-height: 700px) { .grow-bars { height: 130px; } }
+/* 0.83.2: on a phone the whole graph card fits, so "a past average, not a promise" is seen without scrolling */
+@media (max-height: 860px) { .explain-card .grow { gap: 5px; } .explain-card .grow-bars { height: 112px; } }
+@media (max-height: 700px) { .explain-card .grow-bars { height: 84px; } }
 .grow-goals { display: flex; gap: 8px; }
 .grow-goals span { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 8px 6px; border-radius: 999px; border: 2px dashed var(--line); color: var(--ink-3); font-size: 14px; white-space: nowrap; }
 .grow-goals svg { width: 17px; height: 17px; flex: none; opacity: .45; }
