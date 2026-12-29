@@ -1,0 +1,18 @@
+2026-12-29 08:29:43.479 Dribit[26533:78917] DRIBIT-APP opened kept
+2026-12-29 08:29:43.493 Dribit[26533:78917] DRIBIT-APP load http://localhost:8765/?source=ios
+2026-12-29 08:29:44.534 Dribit[26533:78917] DRIBIT-APP asked the site
+2026-12-29 08:29:44.723 Dribit[26533:78917] DRIBIT-APP the site answered
+2026-12-29 08:29:44.849 Dribit[26533:78917] DRIBIT-APP page ready
+2026-12-29 08:29:44.862 Dribit[26533:78917] DRIBIT-APP finished http://localhost:8765/?source=ios
+2026-12-29 08:29:45.392 Dribit[26533:78917] DRIBIT-APP widget plan kept, streak 1
+2026-12-29 08:29:45.407 Dribit[26533:78917] DRIBIT-APP icon menu השיעור הבא | כמה יישאר לי בשחרור?
+2026-12-29 08:29:49.055 Dribit[26533:78917] DRIBIT-TEST app version = 0.83.0
+2026-12-29 08:29:49.067 Dribit[26533:78917] DRIBIT-TEST app sheet = (closed)
+2026-12-29 08:29:49.070 Dribit[26533:78917] DRIBIT-TEST app install-asks = false
+2026-12-29 08:29:49.075 Dribit[26533:78917] DRIBIT-TEST app online = true
+2026-12-29 08:29:49.078 Dribit[26533:78917] DRIBIT-TEST app offline-copy = {"registered":true,"controlled":true}
+2026-12-29 08:29:49.083 Dribit[26533:78917] DRIBIT-TEST app status = {"permission":"default","show":""}
+2026-12-29 08:29:49.092 Dribit[26533:78917] DRIBIT-TEST app pending-count = 0
+2026-12-29 08:29:49.093 Dribit[26533:78917] DRIBIT-TEST app state = {"reminder":null,"installSeen":true,"lessons":1}
+2026-12-29 08:29:49.094 Dribit[26533:78917] DRIBIT-TEST app tap #sheet [data-act="popup-reminder-on"] = false
+2026-12-29 08:29:49.095 Dribit[26533:78917] DRIBIT-TEST app done = true

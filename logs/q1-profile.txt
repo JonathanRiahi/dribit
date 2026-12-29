@@ -1,0 +1,43 @@
+Attributes: Application, 0x113fcda40, pid: 31845, label: 'דריבית'
+Element subtree:
+ →Application, 0x113fcda40, pid: 31845, label: 'דריבית'
+    Window (Main), 0x113fcdb80, {{0.0, 0.0}, {440.0, 956.0}}
+      Other, 0x113fcdcc0, {{0.0, 0.0}, {440.0, 956.0}}
+        Other, 0x113fcde00, {{0.0, 0.0}, {440.0, 956.0}}
+          Other, 0x113fcdf40, {{0.0, 0.0}, {440.0, 956.0}}
+            StaticText, 0x113fce080, {{0.0, 0.0}, {8.0, 8.0}}, identifier: 'screen-sign', label: 'profile', value: saved false, same ...
+            WebView, 0x113fcd2c0, {{0.0, 62.0}, {440.0, 894.0}}
+              WebView, 0x113fcd400, {{0.0, 62.0}, {440.0, 894.0}}
+                WebView, 0x113fcd540, {{0.0, 62.0}, {440.0, 894.0}}
+                  Other, 0x113fcd680, {{0.0, 0.0}, {440.0, 894.0}}
+                    Other, 0x113fcd7c0, {{0.0, 0.0}, {440.0, 894.0}}
+                      Other, 0x113fcd900, {{0.0, 62.0}, {440.0, 894.0}}
+                        Other, 0x113fce1c0, {{0.0, 62.0}, {440.0, 3187.0}}, label: 'דריבית'
+                          Other, 0x113fce300, {{0.0, 62.0}, {440.0, 894.0}}, label: 'הסבר קצר על המסך, web dialog'
+                            Other, 0x113fce440, {{12.0, 394.0}, {416.0, 217.0}}
+                            Other, 0x113fce580, {{30.0, 627.0}, {380.0, 185.0}}, Focused
+                              Other, 0x113fce6c0, {{348.0, 651.0}, {44.0, 8.0}}, label: '1 מתוך 3', Focused
+                              Button, 0x113fce800, {{48.0, 633.0}, {45.0, 44.0}}, label: 'דילוג', Focused
+                              Other, 0x113fce940, {{48.0, 673.0}, {344.0, 26.0}}, label: 'הפרס הבא', value: 3, Focused
+                                StaticText, 0x113fcea80, {{299.0, 673.0}, {93.0, 26.0}}, label: 'הפרס הבא', value: הפרס הבא, Focused
+                              Other, 0x113fcebc0, {{48.0, 703.0}, {344.0, 24.0}}, Focused
+                                StaticText, 0x113fced00, {{71.0, 704.0}, {321.0, 22.0}}, label: 'מה נפתח לך בשלב הבא, וכמה נקודות נשארו עד אליו.', value: מה נפתח לך בשלב הב..., Focused
+                              Button, 0x113fcee40, {{48.0, 741.0}, {344.0, 55.0}}, label: 'הבא', Focused
+                Other, 0x113fcef80, {{-24.0, 62.0}, {30.0, 832.0}}, label: 'סרגל גלילה אנכי, ‏4 עמודים', value: ‏0%
+                  Other, 0x113fcf0c0, {{3.0, 65.0}, {3.0, 231.7}}
+                Other, 0x113fcf200, {{62.0, 923.0}, {316.0, 30.0}}, label: 'סרגל גלילה אופקי, עמוד אחד', value: ‏100%
+                  Other, 0x113fcf340, {{65.0, 950.0}, {310.0, 3.0}}
+                Other, 0x113fcf480, {{-24.0, 62.0}, {30.0, 832.0}}, label: 'סרגל גלילה אנכי, ‏4 עמודים', value: ‏0%
+                  Other, 0x113fcf5c0, {{3.0, 65.0}, {3.0, 231.7}}
+                Other, 0x113fcf700, {{62.0, 923.0}, {316.0, 30.0}}, label: 'סרגל גלילה אופקי, עמוד אחד', value: ‏100%
+                  Other, 0x113fcf840, {{65.0, 950.0}, {310.0, 3.0}}
+    Window, 0x113fcf980, {{0.0, 0.0}, {440.0, 956.0}}
+      Other, 0x113fcfac0, {{0.0, 0.0}, {440.0, 956.0}}
+        Other, 0x113fcfc00, {{0.0, 0.0}, {440.0, 956.0}}
+Path to element:
+ →Application, 0x113fcda40, pid: 31845, label: 'דריבית'
+Query chain:
+ →Find: Target Application 'com.dribit.app'
+  Output: {
+    Application, 0x113fccb40, pid: 31845, label: 'דריבית'
+  }
