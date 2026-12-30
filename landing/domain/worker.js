@@ -40,6 +40,22 @@ function appLinks(team) {
   };
 }
 
+// 30.12: a friend's grant from the calculator (the same invitation page, with s=grant) comes with a picture of its own.
+// WhatsApp reads the picture, the title and the line from the HTML itself and never runs invite.js, so they are changed here.
+// A changed picture needs a new ?v=, here and nowhere else.
+const GRANT = { title: 'כמה מענק יוצא לך בשחרור?', line: 'בודקים בחצי דקה. בחינם, בלי הרשמה.', picture: 'media/invite-grant.jpg?v=1' };
+function grantPreview(res) {
+  res.headers.delete('Content-Length'); // the page is no longer the length GitHub sent
+  const set = (name, value) => ({ element(el) { el.setAttribute(name, value); } });
+  return new HTMLRewriter()
+    .on('title', { element(el) { el.setInnerContent(GRANT.title); } })
+    .on('meta[property="og:title"]', set('content', GRANT.title))
+    .on('meta[property="og:description"]', set('content', GRANT.line))
+    .on('meta[property="og:image"]', set('content', 'https://dribit.app/' + GRANT.picture))
+    .on('img.pic', set('src', '../' + GRANT.picture))
+    .transform(res);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -79,6 +95,7 @@ export default {
     out.headers.set('X-Frame-Options', 'SAMEORIGIN');
     out.headers.set('X-Content-Type-Options', 'nosniff');
     out.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+    if (path === '/i/' && url.searchParams.get('s') === 'grant' && res.status === 200) return grantPreview(out);
     return out;
   },
 };
