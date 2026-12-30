@@ -900,7 +900,7 @@
     copy: { cfg: 'reminderCopyTest', b: 'new', salt: 'copy1' },
     // 0.70: lessons with almost no reading (config.lessonFlow2), ?flow=new|base
     flow: { cfg: 'lessonFlow2', b: 'new', salt: 'flow1' },
-    // 0.86: one ready offer for tomorrow's reminder instead of three hours (config.oneOfferTest), ?ask1=one|base
+    // 0.87: one ready offer for tomorrow's reminder instead of three hours (config.oneOfferTest), ?ask1=one|base
     ask1: { cfg: 'oneOfferTest', b: 'one', salt: 'ask1' } };
   var abCache = {};
   function abArm(name) {
@@ -6121,7 +6121,7 @@
   function tmOtherOn() { return !!(TM.other && TM.other.enabled && TM.other.label); }
   function tmOtherNew(min, cur) { var a = tmMin((TM.other || {}).at); return { min: min != null ? min : a != null ? a : 18 * 60, open: !!cur, cur: !!cur }; }
   function tmOtherGo(min) { return esc(TM.other.button || '{t}').replace('{t}', ltr(hhmm(min))); }
-  function tmOtherHtml(O, place, label) { // label: 0.86, when the link that led here already said "שעה אחרת"
+  function tmOtherHtml(O, place, label) { // label: 0.87, when the link that led here already said "שעה אחרת"
     if (!O || !tmOtherOn()) return '';
     if (!O.open) return '<div class="tm-other"><button class="link" data-act="tm-other" data-v="' + place + '">' + esc(label || TM.other.label) + '</button></div>';
     return '<div class="tm-other open' + (O.cur ? ' first' : '') + '"><label><b>' + esc(TM.other.title || TM.other.label) + '</b>' +
@@ -6218,7 +6218,7 @@
     if (!quiet) { viewIn = true; render(); window.scrollTo(0, 0); }
     return true;
   }
-  // --- 0.86: one ready offer (config.oneOfferTest; Jonathan, 30.12: "להכין עכשיו, להעלות אחרי 1.1") ---
+  // --- 0.87: one ready offer (config.oneOfferTest; Jonathan, 30.12: "להכין עכשיו, להעלות אחרי 1.1") ---
   // Of 497 new people who saw the three hours, 178 left with no reminder and about 74 picked an hour and then refused the
   // phone's question. The 'one' group gets a single offer tied to the goal ("מחר ב-20:00 נבדוק אם עמדת ביעד"), with tomorrow's
   // message drawn on a phone and one button. "שעה אחרת" opens the three hours, as they were. While the phone asks, the screen
@@ -6303,7 +6303,7 @@
     if (pushState() === 'on') { nativeReminderPlan(); tmEnd(s); return; }
     [].forEach.call(root.querySelectorAll('.tm-opt'), function (b, j) { b.disabled = true; if (j === i) b.classList.add('picked'); }); // the phone's own question is up
     [].forEach.call(root.querySelectorAll('.tm-other input, .tm-other button'), function (b) { b.disabled = true; });
-    // 0.86: the phone's question comes up over a screen that says what it is for (nothing to say when it was allowed before)
+    // 0.87: the phone's question comes up over a screen that says what it is for (nothing to say when it was allowed before)
     if (s.pa.one && !s.pa.more && nativePerm !== 'granted') { s.pa.asking = true; render(); window.scrollTo(0, 0); }
     // 0.79: after the second ask the usual done screen follows, which does not name the hour, so 'time_reask' keeps the toast that does
     enableReminder(s.pa.reask ? 'time_reask' : 'time_pick', true, function () { if (session === s && s.pa) tmEnd(s); });
@@ -11766,7 +11766,7 @@
       case 'mm-amount': mmAmountTap(+el.getAttribute('data-v')); break;
       case 'tm-pick': tmPick(+el.getAttribute('data-i')); break;
       case 'tm-skip': tmSkip(); break;
-      case 'tm-more': tmMoreHours(); break; // 0.86: the three hours, from the one offer
+      case 'tm-more': tmMoreHours(); break; // 0.87: the three hours, from the one offer
       case 'tm-other': tmOtherOpen(el.getAttribute('data-v'), el); break; // 0.83: an exact hour
       case 'tm-other-go': tmOtherPick(el.getAttribute('data-v')); break;
       case 'sy-go': tmGo(); break;
