@@ -95,10 +95,11 @@ const CUT = "toDateTime('2026-12-27 22:00:00')"; // 28.12 00:00 in Israel: the d
   by('exit question', 'lesson_exit_reason_answered', P('reason'));
   by('exit question, how it was closed', 'lesson_exit_reason_skipped', P('how'));
   // 0.83.3: the order is random. pos = the place of the tapped answer (1 = the top button)
-  by('exit question since the random order (0.83.3): place of the answer', 'lesson_exit_reason_answered', P('pos'), `${P('order')} NOT IN ('', 'null')`);
-  by('exit question since the random order (0.83.3): reason', 'lesson_exit_reason_answered', P('reason'), `${P('order')} NOT IN ('', 'null')`);
+  by('exit question since the random order (0.83.3): place of the answer', 'lesson_exit_reason_answered', P('pos'), `${P('pos')} IN ('1', '2', '3', '4', '5', '6')`);
+  by('exit question since the random order (0.83.3): reason', 'lesson_exit_reason_answered', P('reason'), `${P('pos')} IN ('1', '2', '3', '4', '5', '6')`);
   by('what got in the way (0.84), by lesson', 'feedback_reason_answered', `concat(${P('lesson_id')}, ' / ', ${P('reason')})`);
   by('the question that was not clear (0.84)', 'feedback_question_picked', P('question_id'));
+  by('exit question since the random order (0.83.3): lesson, place, reason', 'lesson_exit_reason_answered', `concat(${P('lesson_id')}, ' / ', ${P('pos')}, ' / ', ${P('reason')})`, `${P('pos')} IN ('1', '2', '3', '4', '5', '6')`);
   by('exit question by lesson', 'lesson_exit_reason_answered', `concat(${P('lesson_id')}, ' / ', ${P('reason')})`);
   by('lesson rating', 'lesson_rated', RATING);
   section('ANSWERS lesson rating by lesson', ['lesson', 'people rated', 'great', 'ok', 'not clear'], `
