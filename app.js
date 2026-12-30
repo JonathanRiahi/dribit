@@ -899,7 +899,9 @@
     // 0.68.1: the reminder wording test (config.reminderCopyTest): 'new' = the 0.68 lines, 'base' = the lines before them
     copy: { cfg: 'reminderCopyTest', b: 'new', salt: 'copy1' },
     // 0.70: lessons with almost no reading (config.lessonFlow2), ?flow=new|base
-    flow: { cfg: 'lessonFlow2', b: 'new', salt: 'flow1' } };
+    flow: { cfg: 'lessonFlow2', b: 'new', salt: 'flow1' },
+    // 0.86: one ready offer for tomorrow's reminder instead of three hours (config.oneOfferTest), ?ask1=one|base
+    ask1: { cfg: 'oneOfferTest', b: 'one', salt: 'ask1' } };
   var abCache = {};
   function abArm(name) {
     if (abCache.hasOwnProperty(name)) return abCache[name];
@@ -1778,7 +1780,7 @@
     if (CHG) p.join_wave = joinWave(); // 0.79.2: which versions were live at the first open
     p.fx = fxGroup(); // 0.59: the answer-effects test group
     try { p.rem_ask = remAskGroup(); } catch (e) { /* 0.60: the reminder-ask test group; never stops an event */ }
-    try { ['ret', 'val', 'short', 'back', 'flow'].forEach(function (n) { var a = abArm(n); if (a) p[n] = a; }); } catch (e) { /* 0.60: the other tests' groups */ }
+    try { ['ret', 'val', 'short', 'back', 'flow', 'ask1'].forEach(function (n) { var a = abArm(n); if (a) p[n] = a; }); } catch (e) { /* 0.60: the other tests' groups */ }
     p.f2 = F2; // 0.70: the lessons this device gets right now (the new flow or the old one)
     try { p.rem_copy = remCopy(); } catch (e) { /* 0.68.1: the reminder wording test group */ }
     var d = new Date(); p.local_hour = d.getHours(); p.weekday = d.getDay(); // 0 = Sunday
@@ -6119,9 +6121,9 @@
   function tmOtherOn() { return !!(TM.other && TM.other.enabled && TM.other.label); }
   function tmOtherNew(min, cur) { var a = tmMin((TM.other || {}).at); return { min: min != null ? min : a != null ? a : 18 * 60, open: !!cur, cur: !!cur }; }
   function tmOtherGo(min) { return esc(TM.other.button || '{t}').replace('{t}', ltr(hhmm(min))); }
-  function tmOtherHtml(O, place) {
+  function tmOtherHtml(O, place, label) { // label: 0.86, when the link that led here already said "שעה אחרת"
     if (!O || !tmOtherOn()) return '';
-    if (!O.open) return '<div class="tm-other"><button class="link" data-act="tm-other" data-v="' + place + '">' + esc(TM.other.label) + '</button></div>';
+    if (!O.open) return '<div class="tm-other"><button class="link" data-act="tm-other" data-v="' + place + '">' + esc(label || TM.other.label) + '</button></div>';
     return '<div class="tm-other open' + (O.cur ? ' first' : '') + '"><label><b>' + esc(TM.other.title || TM.other.label) + '</b>' +
       // the hour is written by us, as on every screen (17:25): the phone's own field, laid over it unseen, may say 5:25 PM
       '<span class="tm-clock"><i>' + hhmm(O.min) + '</i>' + ICON.chevron + '<input type="time" required value="' + hhmm(O.min) + '" data-act="tm-time" data-v="' + place + '"></span></label>' +
@@ -6203,19 +6205,72 @@
   }
   function tmTimeStart(s, quiet) {
     if (tmAskKind() !== 'pick') return false;
-    var opts = tmOptions(), g = s.paGoal ? paGoal(s.paGoal) : null, on = pushState() === 'on';
+    var opts = tmOptions(), g = s.paGoal ? paGoal(s.paGoal) : null, on = pushState() === 'on', one = tmOneOpt(s, on);
     if (!opts.length) return false;
-    s.pa.stage = 'time'; s.pa.opts = opts; s.pa.other = tmOtherNew(); s.pa.timeAt = Date.now(); s.pa.busy = false;
+    if (one) opts = [one];
+    s.pa.stage = 'time'; s.pa.opts = opts; s.pa.one = !!one; s.pa.more = false; s.pa.other = tmOtherNew(); s.pa.timeAt = Date.now(); s.pa.busy = false;
     openAsked = true; // no second popup over home in this open
     try { localStorage.setItem(DONE_ASK_KEY, dayKey()); } catch (e) { /* ignore */ } // and no second ask on leaving a done screen today
     track('time_pick_shown', { goal_set: !!g, options: opts.map(function (o) { return o.id; }).join(','), hour_now: new Date().getHours(), reminders_on: on,
-      lesson_id: s.lesson ? s.lesson.id : null, reask: !!s.pa.reask }); // 0.79: reask = the second ask (every event carries the streak)
+      lesson_id: s.lesson ? s.lesson.id : null, reask: !!s.pa.reask, ask: tmAskForm(s) }); // 0.79: reask = the second ask (every event carries the streak)
     // the same funnel as every other reminder ask: push_popup_shown, then reminder_ask_result
     if (!on) track('push_popup_shown', { state: 'off', placement: s.pa.reask ? 'streak' : 'time_pick', n: askCount('notif'), lessons_done: doneCount(), goal_set: !!g, goal: g ? g.id : null });
     if (!quiet) { viewIn = true; render(); window.scrollTo(0, 0); }
     return true;
   }
+  // --- 0.86: one ready offer (config.oneOfferTest; Jonathan, 30.12: "להכין עכשיו, להעלות אחרי 1.1") ---
+  // Of 497 new people who saw the three hours, 178 left with no reminder and about 74 picked an hour and then refused the
+  // phone's question. The 'one' group gets a single offer tied to the goal ("מחר ב-20:00 נבדוק אם עמדת ביעד"), with tomorrow's
+  // message drawn on a phone and one button. "שעה אחרת" opens the three hours, as they were. While the phone asks, the screen
+  // says what is left to do. The second ask (reask) and someone whose reminder is already on keep the three hours.
+  var ONE = CFG.oneOfferTest || {};
+  function tmOneOpt(s, on) {
+    var m = tmMin(ONE.at);
+    if (on || s.pa.reask || m == null || abArm('ask1') !== 'one') return null;
+    return { id: 'eve', min: m, early: 0, label: '', note: '', def: true };
+  }
+  function tmAskForm(s) { return !s.pa.one ? 'three' : s.pa.more ? 'one_more' : 'one'; }
+  // tomorrow's message at that hour, from the same function that plans it. The goal's line says "the number that was locked
+  // yesterday", which nobody has seen yet at this point, so here it says the same thing from today's side
+  function tmOneMessage(min) {
+    try {
+      var d = new Date(), at = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, Math.floor(min / 60), min % 60, 0, 0).getTime();
+      var r = reminderPersonal([{ id: 'preview', day: 1, slot: 0, at: at, pick: true, main: true }])[0];
+      if (!r) return null;
+      var g = r.kind === 'goal' && remGoalLocked() ? paGoal(S.pa.goal) : null;
+      return { t: r.title, b: g ? 'אמרת ' + remGoalSay(g) + '. ' + (ONE.locked || 'עונים, ונפתח מספר חדש.') : r.body };
+    } catch (e) { return null; }
+  }
+  function renderTimeOne(s, g) {
+    var o = s.pa.opts[0], h = hhmm(o.min), nx = currentLesson(), msg = tmOneMessage(o.min);
+    if (s.pa.asking) {
+      return '<div class="pa-wrap gutter tm-time tm-one"><div class="tm-top" role="status"><h1>' + esc(ONE.askTitle || 'נשאר רק לאשר באייפון') + '</h1>' +
+        '<p>' + esc(ONE.askLead || 'בלי האישור, ההודעה של מחר לא תגיע.') + '</p></div></div>';
+    }
+    var what = !g ? (nx ? 'ממשיכים לשיעור ' + (doneCount() + 1) : 'ממשיכים ללמוד') : g.share > 0 || g.id === 'cap' ? 'נבדוק אם עמדת ביעד' : 'נבדוק כמה יצא';
+    return '<div class="pa-wrap gutter tm-time tm-one">' +
+      '<div class="tm-top">' + (g ? '<span class="tm-goal">' + ICON.target + '<span>היעד שלך למחר: ' + tmGoalShort(g) + '</span></span>' : '') +
+        '<h1>מחר ב-<em>' + ltr(h) + '</em><br>' + what + '</h1></div>' +
+      '<div class="tm-phone" role="img" aria-label="' + esc('ההודעה של מחר ב-' + h + (msg ? ': ' + msg.t + '. ' + msg.b : '')) + '">' +
+        '<div class="tm-screen"><i></i><span>מחר</span><b>' + h + '</b></div>' +
+        (msg ? '<div class="tm-msg"><img src="icons/icon-192.png" alt="" width="40" height="40"><span><b>' + esc(msg.t) + '</b><span>' + esc(msg.b) + '</span></span></div>' : '') +
+      '</div>' +
+      '<button class="btn gold" data-act="tm-pick" data-i="0">' + ICON.bell + esc(ONE.yes || 'כן, להזכיר לי מחר') + '</button>' +
+      '<p class="tm-note">' + esc(ONE.note || 'האייפון ישאל אם לאשר. אפשר לכבות בכל רגע.') + '</p>' +
+      '<div class="pa-links"><button class="link" data-act="tm-more">' + esc(ONE.other || 'שעה אחרת') + '</button>' +
+        '<button class="link" data-act="tm-skip">' + esc(ONE.no || 'בלי תזכורת') + '</button></div></div>';
+  }
+  // "שעה אחרת" under the one offer: the three hours, on the same step
+  function tmMoreHours() {
+    var s = session;
+    if (!s || !s.pa || s.pa.stage !== 'time' || !s.pa.one || s.pa.more || s.pa.busy) return;
+    s.pa.more = true; s.pa.opts = tmOptions();
+    sfx.tap();
+    track('time_pick_more', { options: s.pa.opts.map(function (o) { return o.id; }).join(','), sec: tmSec(s) });
+    viewIn = true; render(); window.scrollTo(0, 0);
+  }
   function renderTime(s) {
+    if (s.pa.one && !s.pa.more) return renderTimeOne(s, s.paGoal ? paGoal(s.paGoal) : null);
     var g = s.paGoal ? paGoal(s.paGoal) : null, on = pushState() === 'on';
     // 0.79: asked once more with the streak alive (reaskStart): the streak leads, and the words are config.tomorrow.reask's
     var R = s.pa.reask ? TM.reask || {} : null, n = currentStreak();
@@ -6227,10 +6282,10 @@
       '<div class="tm-opts">' + s.pa.opts.map(function (o, i) {
         return '<button class="tm-opt' + (o.def ? ' first' : '') + '" data-act="tm-pick" data-i="' + i + '"><span><b>' + esc(o.label) + '</b>' +
           (o.note ? '<span>' + esc(o.note) + '</span>' : '') + '</span><i>' + hhmm(o.min) + '</i></button>';
-      }).join('') + '</div>' + tmOtherHtml(s.pa.other, 'pick') +
+      }).join('') + '</div>' + tmOtherHtml(s.pa.other, 'pick', s.pa.more && ONE.exact) +
       '<p class="tm-note">הודעה מגיעה רק אם עוד לא למדת באותו יום. אפשר לכבות בכל רגע.</p>' +
       '<div class="spacer"></div>' +
-      '<button class="link tm-skip" data-act="tm-skip">' + (on ? 'להשאיר את התזכורת כמו שהיא' : 'בלי תזכורת, אזכור לבד') + '</button></div>';
+      '<button class="link tm-skip" data-act="tm-skip">' + (on ? 'להשאיר את התזכורת כמו שהיא' : s.pa.more ? esc(ONE.no || 'בלי תזכורת') : 'בלי תזכורת, אזכור לבד') + '</button></div>';
   }
   function tmPick(i) {
     var s = session, o = s && s.pa && s.pa.stage === 'time' && !s.pa.busy ? s.pa.opts[i] : null;
@@ -6244,10 +6299,12 @@
     S.remAt = { min: o.min, early: o.early, pick: o.id, day: dayKey() }; save();
     sfx.tap();
     track('time_pick_chosen', { option: o.id, hour: Math.floor(Math.max(0, o.min - o.early) / 60), is_default: !!o.def, goal_set: !!(s.paGoal && paGoal(s.paGoal)),
-      sec: tmSec(s), reminders_on: pushState() === 'on', reask: !!s.pa.reask, $set: { reminder_pick: o.id } });
+      sec: tmSec(s), reminders_on: pushState() === 'on', reask: !!s.pa.reask, ask: tmAskForm(s), $set: { reminder_pick: o.id } });
     if (pushState() === 'on') { nativeReminderPlan(); tmEnd(s); return; }
     [].forEach.call(root.querySelectorAll('.tm-opt'), function (b, j) { b.disabled = true; if (j === i) b.classList.add('picked'); }); // the phone's own question is up
     [].forEach.call(root.querySelectorAll('.tm-other input, .tm-other button'), function (b) { b.disabled = true; });
+    // 0.86: the phone's question comes up over a screen that says what it is for (nothing to say when it was allowed before)
+    if (s.pa.one && !s.pa.more && nativePerm !== 'granted') { s.pa.asking = true; render(); window.scrollTo(0, 0); }
     // 0.79: after the second ask the usual done screen follows, which does not name the hour, so 'time_reask' keeps the toast that does
     enableReminder(s.pa.reask ? 'time_reask' : 'time_pick', true, function () { if (session === s && s.pa) tmEnd(s); });
   }
@@ -6255,7 +6312,7 @@
     var s = session;
     if (!s || !s.pa || s.pa.stage !== 'time' || s.pa.busy) return;
     var on = pushState() === 'on', from = s.pa.reask ? 'time_reask' : 'time_pick';
-    track('time_pick_skipped', { goal_set: !!(s.paGoal && paGoal(s.paGoal)), sec: tmSec(s), reminders_on: on, reask: !!s.pa.reask });
+    track('time_pick_skipped', { goal_set: !!(s.paGoal && paGoal(s.paGoal)), sec: tmSec(s), reminders_on: on, reask: !!s.pa.reask, ask: tmAskForm(s) });
     if (!on) {
       // like "לא צריך" at the goal: the home reminder card waits a week (turning the reminder on clears it)
       S.reminderNo = { count: ((S.reminderNo && S.reminderNo.count) || 0) + 1, day: dayKey() }; save();
@@ -11709,6 +11766,7 @@
       case 'mm-amount': mmAmountTap(+el.getAttribute('data-v')); break;
       case 'tm-pick': tmPick(+el.getAttribute('data-i')); break;
       case 'tm-skip': tmSkip(); break;
+      case 'tm-more': tmMoreHours(); break; // 0.86: the three hours, from the one offer
       case 'tm-other': tmOtherOpen(el.getAttribute('data-v'), el); break; // 0.83: an exact hour
       case 'tm-other-go': tmOtherPick(el.getAttribute('data-v')); break;
       case 'sy-go': tmGo(); break;

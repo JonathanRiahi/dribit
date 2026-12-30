@@ -746,4 +746,17 @@ const V53 = (v) => `match(${v}, '^(0\\\\.(5[3-9]|[6-9][0-9])|[1-9])')`;
     WHERE ((event IN ('time_pick_shown', 'time_pick_chosen', 'time_pick_skipped') AND ${P('reask')} = 'true')
         OR (event IN ('reminder_ask_result', 'native_reminder_on', 'push_denied') AND ${P('from')} = 'time_reask'))
       AND timestamp >= toDateTime('2026-12-27 00:00:00') AND ${T} AND ${ILP} GROUP BY 1, 2 ORDER BY 1, 2`);
+  // 0.86.0: one ready offer for tomorrow's reminder instead of three hours (config.oneOfferTest, ask1 = 'one' | 'base'), the
+  // iPhone app, the end of lesson 1. Primary: % with the reminder on among those who saw the screen; guard: D1 of the same
+  // people. Before it (27-30.12): 497 saw the three hours, 178 skipped, 242 ended with the reminder on (49%).
+  await section('הצעה אחת לתזכורת (0.86, A/B, אפליקציית האייפון, ישראל): מי שראה את המסך בסוף שיעור 1. one = הצעה אחת, base = שלוש שעות',
+    ['ask1', 'saw the screen', 'said yes / picked an hour', 'skipped', 'refused on the phone', 'reminder on', '% on of those who saw', 'opened "another hour"', ...R.HEAD], `
+    SELECT g, count(), countIf(ch), countIf(sk), countIf(dn), countIf(ron), ${R.pct('countIf(ron)', 'count()')}, countIf(mo), ${R.cols('d0', 'ds', 'td')} FROM (
+      SELECT person_id, toDate(toTimeZone(minIf(timestamp, ${OPEN}), 'Asia/Jerusalem')) AS d0, argMinIf(${CTRY}, timestamp, ${OPEN}) AS c, ${R.TODAY} AS td, groupUniqArrayIf(toDate(${IL}), ${OPEN}) AS ds,
+        argMinIf(${P('ask1')}, timestamp, event = 'time_pick_shown' AND ${P('reask')} != 'true' AND ${P('reminders_on')} != 'true') AS g,
+        countIf(event = 'time_pick_chosen' AND ${P('reask')} != 'true') > 0 AS ch, countIf(event = 'time_pick_skipped' AND ${P('reask')} != 'true') > 0 AS sk,
+        countIf(event = 'push_denied' AND ${P('from')} = 'time_pick') > 0 AS dn, countIf(event = 'native_reminder_on' AND ${P('from')} = 'time_pick') > 0 AS ron, countIf(event = 'time_pick_more') > 0 AS mo
+      FROM events WHERE (${OPEN} OR event IN ('time_pick_shown', 'time_pick_chosen', 'time_pick_skipped', 'time_pick_more', 'push_denied', 'native_reminder_on')) AND ${SINCE} AND ${T}
+      GROUP BY person_id HAVING countIf(${OPEN}) > 0
+    ) WHERE c = 'IL' AND g IN ('one', 'base') GROUP BY g ORDER BY g`);
 })().catch((e) => { console.error(e.message); process.exit(1); });
