@@ -2983,3 +2983,22 @@ p.land-again svg { width: 20px; height: 20px; flex: none; }
 .fw-q.dunno { align-items: center; background: none; border-style: dashed; box-shadow: none; }
 .fw-q.dunno b { font-weight: 600; color: var(--ink-2); }
 .sheet.ask-why textarea { min-height: 92px; }
+
+/* ---------- 0.88: the calculator path (config.calcPathTest) ---------- */
+/* the line that opens the grant calculator: under the first question of the first open, and in lesson 1's exit window */
+.calc-in { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 6px; min-height: 44px; font-size: 16px; line-height: 1.4; color: var(--ink-2); }
+.calc-in img { width: 22px; height: 22px; }
+.calc-in .link { display: inline-flex; align-items: center; min-height: 44px; }
+.sheet .calc-in { margin-top: -4px; }
+/* the way forward under the calculator's result: it stays at the bottom of the sheet while the sheet scrolls */
+.calc-next {
+  position: sticky; bottom: calc(-20px - env(safe-area-inset-bottom, 0px)); z-index: 2;
+  margin: 0 calc(-1 * max(16px, env(safe-area-inset-right, 0px))) calc(-20px - env(safe-area-inset-bottom, 0px)) calc(-1 * max(16px, env(safe-area-inset-left, 0px)));
+  padding: 12px max(16px, env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  background: var(--surface); border-top: 2px solid var(--line);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.calc-next p { text-align: center; font-size: 16px; line-height: 1.4; color: var(--ink-2); }
+.calc-next::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; margin-bottom: 2px; height: 30px; background: linear-gradient(rgba(255, 255, 255, 0), var(--surface) 30%); pointer-events: none; }
+/* in the path the share button stands under the two quiet lines */
+.sheet.tall .calc-result .btn.ghost.grant-share { margin-top: 4px; }
