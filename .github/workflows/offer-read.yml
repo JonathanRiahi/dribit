@@ -1,0 +1,23 @@
+# One-off read (30.12.2026): the road from the benefits card to a link tap, by lock state, by the answer to the question
+# above the offers and by the grant question. Counts only. Runs on a push to its branch. Changes nothing in the app.
+name: Offer read
+on:
+  push:
+    branches: [claude/project-thread-n70u7p]
+    paths: [tools/offer-read.js, .github/workflows/offer-read.yml]
+permissions:
+  contents: read
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node tools/offer-read.js
+        env:
+          POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
+          POSTHOG_PROJECT_ID: ${{ secrets.POSTHOG_PROJECT_ID }}
+          TEAM_IDS: ${{ secrets.TEAM_IDS }}
