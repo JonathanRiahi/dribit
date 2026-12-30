@@ -27,6 +27,7 @@ const print = (title, head, rows) => {
   for (const r of rows) console.log('  ' + r.map((x) => (x === null || x === undefined || x === '' ? '-' : String(x))).join(' | '));
 };
 async function section(title, head, query) {
+  if (parseInt(title, 10) <= 20 && !process.env.ALL) return; // round 1 already ran (30.12 18:20 IL); this run adds 21+
   try { print(title, head, await hogql(query)); } catch (e) { console.log(`\n=== ${title} === FAILED: ${String(e.message || e).slice(0, 500)}`); }
 }
 
@@ -48,20 +49,22 @@ const TODAY = "toDate(toTimeZone(now(), 'Asia/Jerusalem'))";
 
   // every person from Israel: day 0, hour of the first open, iPhone app or not, cohort
   const PPL = `
-    SELECT person_id, d0, h0, ia,
+    SELECT person_id, d0, h0, m0, ia,
       multiIf(d0 = toDate('2026-12-29'), 'c 29.12', d0 = toDate('2026-12-28'), 'b 28.12', d0 >= toDate('2026-11-19') AND d0 <= toDate('2026-12-27'), 'a 19.11-27.12', 'z other') AS coh
     FROM (
-      SELECT person_id, toDate(${TZ('min(timestamp)')}) AS d0, toHour(${TZ('min(timestamp)')}) AS h0, argMin(${CTRY}, timestamp) AS c, max(${IOS_APP}) AS ia
+      SELECT person_id, toDate(${TZ('min(timestamp)')}) AS d0, toHour(${TZ('min(timestamp)')}) AS h0, toMinute(${TZ('min(timestamp)')}) AS m0, argMin(${CTRY}, timestamp) AS c, max(${IOS_APP}) AS ia
       FROM events WHERE ${OPEN} AND ${SINCE} AND ${T} GROUP BY person_id
     ) WHERE c = 'IL'`;
 
   const EVS = ['app_opened', 'day_started', 'lesson_started', 'lesson_completed', 'calculator_used', 'tool_used', 'tool_completed', 'native_reminder_on', 'native_reminder_off',
     'land_shown', 'land_next_tapped', 'land_home_tapped', 'practical_goal_checked', 'push_clicked', 'app_hidden', 'came_back', 'time_pick_shown', 'time_pick_chosen', 'time_pick_skipped',
-    'see_you_shown', 'see_you_tapped', 'lesson_exited', 'practical_action_answered', 'goal_set', 'widget_added', 'quiet_planned'];
+    'see_you_shown', 'see_you_tapped', 'lesson_exited', 'practical_action_answered', 'goal_set', 'widget_added', 'quiet_planned',
+    'calculator_opened', 'tool_opened', 'calc_lesson_shown', 'calc_lesson_tapped', 'lesson_started_from_tool'];
   const E = `
     SELECT person_id, event, timestamp, toDate(${TZ('timestamp')}) AS ed, toString(properties.lesson_id) AS lid,
       ifNull(toFloat(toString(properties.visible_sec)), 0) AS vis, toString(properties.by) AS cb, toString(properties.option) AS opt,
-      toString(properties.hour) AS hr, toString(properties.button) AS btn, toString(properties.kind) AS knd
+      toString(properties.hour) AS hr, toString(properties.button) AS btn, toString(properties.kind) AS knd,
+      toString(properties.tool_id) AS tid, toString(properties.reason) AS rsn
     FROM events WHERE timestamp >= toDateTime('2026-11-18 00:00:00') AND ${T} AND event IN (${EVS.map((x) => `'${x}'`).join(', ')})`;
 
   // one row per person (iPhone app, IL, cohorts a / b / c) with everything the sections below need
@@ -211,6 +214,73 @@ const TODAY = "toDate(toTimeZone(now(), 'Asia/Jerusalem'))";
        FROM (${PPL}) p LEFT JOIN (${E}) e ON e.person_id = p.person_id
        WHERE p.ia = 1 AND p.coh = 'b 28.12' GROUP BY p.person_id
      ) WHERE b1 GROUP BY rem, hb ORDER BY rem, hb`);
+
+  // ================= round 2 (30.12 evening): what ChatGPT asked to check, and the calculator door =================
+  const CALC = "(e.event IN ('calculator_opened', 'calculator_used') OR (e.event = 'tool_opened' AND e.tid IN ('discharge', 'left_at_discharge')))";
+  const XQ = "(e.event = 'lesson_exited' AND e.lid = '0.2' AND e.ed = p.d0)";
+  // one row per person: first exit from lesson 1 on day 0, calculator opens of day 0, lesson 1 finished, back next day
+  const Q = `
+    SELECT p.person_id AS pid, any(p.coh) AS coh,
+      countIf(${XQ}) AS nq, minIf(e.timestamp, ${XQ}) AS tq, argMinIf(e.rsn, e.timestamp, ${XQ}) AS rsn1,
+      groupArrayIf(e.timestamp, ${CALC} AND e.ed = p.d0) AS tcs,
+      countIf(e.event = 'lesson_completed' AND e.lid = '0.2' AND e.ed = p.d0) > 0 AS l1,
+      uniqIf(e.lid, e.event = 'lesson_completed' AND e.ed = p.d0) AS n0,
+      countIf(e.event IN ('app_opened', 'day_started') AND e.ed = addDays(p.d0, 1)) > 0 AS b1,
+      countIf(e.event = 'lesson_completed' AND e.ed = addDays(p.d0, 1)) > 0 AS l_d1
+    FROM (${PPL}) p LEFT JOIN (${E}) e ON e.person_id = p.person_id
+    WHERE p.ia = 1 AND p.coh IN ('b 28.12', 'c 29.12')
+    GROUP BY p.person_id`;
+
+  await section('21. left lesson 1 on day 0 (first exit) by the way they left (cohorts b and c)', ['cohort', 'way (quit = X then the dialog, back = phone back, away = came back after a long pause, shortcut = icon menu)', 'people', 'did not finish lesson 1 that day', 'back d1'],
+    `SELECT coh, rsn1, count(), countIf(NOT l1), countIf(b1) FROM (${Q}) WHERE nq > 0 GROUP BY coh, rsn1 ORDER BY coh, count() DESC`);
+
+  await section('22. people who left lesson 1 on day 0 and the grant calculator (cohorts b and c)', ['cohort', 'finished lesson 1 later that day', 'people who left', 'opened the calculator before the first exit', 'within 60 s after it', 'within 5 min after it', 'any time later that day', 'never opened it that day', 'back d1'],
+    `SELECT coh, l1, count(), countIf(arrayExists(x -> x < tq, tcs)), countIf(arrayExists(x -> x >= tq AND dateDiff('second', tq, x) <= 60, tcs)),
+       countIf(arrayExists(x -> x >= tq AND dateDiff('second', tq, x) <= 300, tcs)), countIf(arrayExists(x -> x >= tq, tcs)), countIf(length(tcs) = 0), countIf(b1)
+     FROM (${Q}) WHERE nq > 0 GROUP BY coh, l1 ORDER BY coh, l1`);
+
+  // order of the calculator against the first lesson of day 0
+  const ORD = `
+    SELECT p.person_id AS pid, any(p.coh) AS coh,
+      minIf(e.timestamp, ${CALC} AND e.ed = p.d0) AS tc, countIf(${CALC} AND e.ed = p.d0) AS nc,
+      minIf(e.timestamp, e.event = 'lesson_started' AND e.ed = p.d0) AS ts, countIf(e.event = 'lesson_started' AND e.ed = p.d0) AS ns,
+      minIf(e.timestamp, e.event = 'lesson_completed' AND e.ed = p.d0) AS tf, countIf(e.event = 'lesson_completed' AND e.ed = p.d0) AS nf,
+      argMinIf(e.lid, e.timestamp, e.event = 'lesson_completed' AND e.ed = p.d0) AS first_lid,
+      argMaxIf(e.event, e.timestamp, e.event IN ('native_reminder_on', 'native_reminder_off') AND e.ed = p.d0) = 'native_reminder_on' AS rem,
+      countIf(e.event = 'calc_lesson_shown' AND e.ed = p.d0) > 0 AS door, countIf(e.event = 'calc_lesson_tapped' AND e.ed = p.d0) > 0 AS door_tap,
+      countIf(e.event = 'lesson_started_from_tool' AND e.ed = p.d0) > 0 AS from_tool,
+      countIf(e.event = 'lesson_completed' AND e.lid = '2.1' AND e.ed = p.d0) > 0 AS l21,
+      countIf(e.event = 'lesson_completed' AND e.lid = '0.2' AND e.ed = p.d0) > 0 AS l02,
+      any(p.h0) AS h0, any(p.m0) AS m0,
+      countIf(e.event IN ('app_opened', 'day_started') AND e.ed = addDays(p.d0, 1)) > 0 AS b1,
+      countIf(e.event = 'lesson_completed' AND e.ed = addDays(p.d0, 1)) > 0 AS l_d1,
+      countIf(e.event IN ('calculator_used', 'tool_used', 'tool_completed') AND e.ed = addDays(p.d0, 1)) > 0 AS t_d1,
+      sumIf(e.vis, e.event = 'app_hidden' AND e.ed = addDays(p.d0, 1)) AS vis_d1,
+      countIf(e.event IN ('app_opened', 'day_started') AND e.ed = addDays(p.d0, 2)) > 0 AS b2,
+      countIf(e.event = 'lesson_completed' AND e.ed = addDays(p.d0, 2)) > 0 AS l_d2
+    FROM (${PPL}) p LEFT JOIN (${E}) e ON e.person_id = p.person_id
+    WHERE p.ia = 1 AND p.coh IN ('a 19.11-27.12', 'b 28.12', 'c 29.12')
+    GROUP BY p.person_id`;
+
+  await section('23. the calculator against the first lesson of day 0 (cohort b)', ['order', 'people', 'finished a lesson d0', 'reminder on', 'back d1', 'lesson d1'],
+    `SELECT multiIf(nc = 0, '4 no calculator', ns = 0 OR tc < ts, '1 calculator before any lesson', nf = 0 OR tc < tf, '2 calculator in the middle of the first lesson', '3 calculator after finishing a lesson') AS o,
+       count(), countIf(nf > 0), countIf(rem), countIf(b1), countIf(l_d1)
+     FROM (${ORD}) WHERE coh = 'b 28.12' GROUP BY o ORDER BY o`);
+
+  await section('24. the button from the calculator to the deposit lesson (live 28.12 19:20 IL): joined before / after', ['group', 'people', 'opened the calculator d0', 'saw the button', 'tapped it', 'started a lesson from the tool', 'finished the deposit lesson (2.1) d0', 'finished lesson 1 (0.2) d0', 'finished any lesson d0', 'reminder on', 'back d1 (c: 30.12 not over)', 'lesson d1'],
+    `SELECT multiIf(coh = 'c 29.12', '3 joined 29.12', h0 > 19 OR (h0 = 19 AND m0 >= 20), '2 joined 28.12 from 19:20', '1 joined 28.12 before 19:20') AS g,
+       count(), countIf(nc > 0), countIf(door), countIf(door_tap), countIf(from_tool), countIf(l21), countIf(l02), countIf(nf > 0), countIf(rem), countIf(b1), countIf(l_d1)
+     FROM (${ORD}) WHERE coh IN ('b 28.12', 'c 29.12') GROUP BY g ORDER BY g`);
+
+  await section('25. which lesson was finished first on day 0 (cohorts b and c)', ['cohort', 'first lesson finished', 'people', 'finished 2+ lessons d0', 'reminder on', 'back d1 (c: not over)', 'lesson d1'],
+    `SELECT coh, if(first_lid IN ('0.2', '2.1'), first_lid, 'other'), count(), countIf(nf >= 2), countIf(rem), countIf(b1), countIf(l_d1) FROM (${ORD}) WHERE coh IN ('b 28.12', 'c 29.12') AND nf > 0 GROUP BY coh, if(first_lid IN ('0.2', '2.1'), first_lid, 'other') ORDER BY coh, count() DESC`);
+
+  await section('26. the day after the return: day 2 by what day 1 looked like (cohort b; day 2 = 30.12, not over)', ['day 1', 'people', 'back d2 so far', 'lesson finished d2 so far'],
+    `SELECT multiIf(NOT b1, '0 did not come back d1', l_d1, '1 d1: finished a lesson', t_d1, '2 d1: a tool, no lesson', vis_d1 < 30, '4 d1: under 30 s, nothing', '3 d1: nothing, 30 s or more') AS s, count(), countIf(b2), countIf(l_d2)
+     FROM (${ORD}) WHERE coh = 'b 28.12' GROUP BY s ORDER BY s`);
+
+  await section('27. came back the next day AND finished a lesson there, of all new people (all three cohorts)', ['cohort', 'people', 'back d1', 'back d1 and finished a lesson', 'finished a lesson d0', 'of them back d1 and finished a lesson'],
+    `SELECT coh, count(), countIf(b1), countIf(l_d1), countIf(nf > 0), countIf(nf > 0 AND l_d1) FROM (${ORD}) GROUP BY coh ORDER BY coh`);
 
   console.log(`\nDone. Today (IL): ${(await hogql(`SELECT toString(${TODAY})`))[0][0]}`);
 })().catch((e) => { console.error(String(e && e.message || e)); process.exit(1); });
