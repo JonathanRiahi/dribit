@@ -1,7 +1,9 @@
-# One-off read (30.12.2026): the road from the benefits card to a link tap, by lock state, by the answer to the question
-# above the offers and by the grant question. Counts only. Runs on a push to its branch. Changes nothing in the app.
+# Offer read (30.12.2026): the road from the benefits card to a link tap, by lock state, by the answer to the question
+# above the offers and by the grant question, and the watch after the card opened to everyone (0.86.2).
+# Counts only, team excluded. Runs by hand or on a push to its branch. Changes nothing in the app.
 name: Offer read
 on:
+  workflow_dispatch:
   push:
     branches: [claude/project-thread-n70u7p]
     paths: [tools/offer-read.js, .github/workflows/offer-read.yml]

@@ -1,8 +1,10 @@
-/* Offer read (30.12.2026, one-off, research "how do more people tap the offer link and open an account"):
+/* Offer read (30.12.2026, research "how do more people tap the offer link and open an account"):
    the road from the locked benefits card to a link tap, cut by lock state, by the answer to "where do you stand today",
    by the grant question's "invest" path, and what people do right after an offer is in front of them.
    People, not events. Counts only, never an id (the Actions log of this repository is public). Team devices left out.
-   Runs on a push to its branch. Changes nothing in the app. */
+   Section 9 (0.86.2) is the watch after the benefits card opened to everyone on 30.12: by join day, how many saw an
+   offer and how many came back the next day (the definition of tools/retention-def.js).
+   Runs by hand (Actions > Offer read) or on a push to its branch. Changes nothing in the app. */
 'use strict';
 const API_KEY = (process.env.POSTHOG_API_KEY || '').trim();
 const PH_API = (process.env.POSTHOG_API_HOST || 'https://eu.posthog.com').replace(/\/$/, '');
@@ -131,4 +133,34 @@ const ALL = "timestamp >= toDateTime('2026-10-01 00:00:00')";
         countIf(event = 'partner_profile_viewed' AND NOT (${YES('open')})) > 0 AS lockedSeen, countIf(event = 'vip_unlocked') > 0 AS unl,
         countIf(event = 'partner_offer_seen') > 0 AS seen, countIf(event = 'partner_offer_opened') > 0 AS op, countIf(event = 'partner_link_clicked') > 0 AS lk
       FROM events WHERE ${ALL} AND ${T} GROUP BY person_id) WHERE d >= toDate('2026-12-26') GROUP BY d ORDER BY d`);
+
+  // 9. the watch (0.86.2, Jonathan's card of 30.12 "לפתוח לכולם"): the benefits card is open to everyone, without the 250
+  // points and without the points windows. Two things are read for 14 days: do more new people get an offer on screen,
+  // and does the next-day return hold. By join day (Israel time, first open), people from Israel, team out.
+  // Lock history: 25.12 13:30 IL locked at 500 points, 29.12 02:18 IL 250 points, 0.86.2 open to all.
+  const R = require('./retention-def');
+  const IOS_APP = "(toString(properties.source) = 'ios' OR toString(properties.surface) = 'ios_app')";
+  const PEOPLE = `
+    SELECT person_id, toDate(toTimeZone(minIf(timestamp, ${R.OPEN}), 'Asia/Jerusalem')) AS d0, argMinIf(${P('$geoip_country_code')}, timestamp, ${R.OPEN}) AS c,
+      argMinIf(${IOS_APP}, timestamp, ${R.OPEN}) AS ios, groupUniqArrayIf(toDate(toTimeZone(timestamp, 'Asia/Jerusalem')), ${R.OPEN}) AS ds,
+      countIf(event = 'lesson_completed') > 0 AS fin,
+      countIf(event = 'partner_profile_viewed' AND NOT (${YES('open')})) > 0 AS cardLocked, countIf(event = 'partner_profile_viewed' AND ${YES('open')}) > 0 AS cardOpen,
+      countIf(event = 'partner_teaser_viewed' AND NOT (${YES('locked')})) > 0 AS endCard,
+      countIf(event = 'partner_offer_seen') > 0 AS seen, countIf(event = 'partner_offer_opened') > 0 AS op, countIf(event = 'partner_link_clicked') > 0 AS lk
+    FROM events WHERE ${ALL} AND ${T} AND (${R.OPEN} OR event IN ('lesson_completed', 'partner_profile_viewed', 'partner_teaser_viewed', 'partner_offer_seen', 'partner_offer_opened', 'partner_link_clicked'))
+    GROUP BY person_id HAVING countIf(${R.OPEN}) > 0`;
+  const TD = R.TODAY;
+  const WATCH_HEAD = ['join day', 'new people', 'finished a lesson', 'saw the profile card locked', 'saw it open', 'saw the open card at a lesson end', 'offer on screen', 'opened an offer', 'tapped a link', 'D1 eligible', 'D1 back', 'D1 %'];
+  const watch = (cond) => `
+    SELECT toString(d0), count(), countIf(fin), countIf(cardLocked), countIf(cardOpen), countIf(endCard), countIf(seen), countIf(op), countIf(lk),
+      countIf(${R.can1('d0', TD)}), countIf(${R.d1('d0', 'ds', TD)}), ${R.pct(`countIf(${R.d1('d0', 'ds', TD)})`, `countIf(${R.can1('d0', TD)})`)}
+    FROM (${PEOPLE}) WHERE c = 'IL' AND d0 >= toDate('2026-12-20') ${cond} GROUP BY d0 ORDER BY d0`;
+  await section('9. the watch, by join day since 20.12: everyone from Israel (people)', WATCH_HEAD, watch(''));
+  await section('9b. the same, iPhone app only', WATCH_HEAD, watch('AND ios'));
+  await section('9c. the same in three blocks: 25-27.12 (500 points), 28-30.12 (250 points from 29.12), from 31.12 (open to all); Israel, everyone and iPhone app',
+    ['block', 'surface', 'new people', 'finished a lesson', 'offer on screen', 'opened an offer', 'tapped a link', 'D1 eligible', 'D1 back', 'D1 %'], `
+    SELECT multiIf(d0 <= toDate('2026-12-27'), '1. 25-27.12', d0 <= toDate('2026-12-30'), '2. 28-30.12', '3. from 31.12') AS blk, if(ios, 'iPhone app', 'web / Android') AS sf,
+      count(), countIf(fin), countIf(seen), countIf(op), countIf(lk),
+      countIf(${R.can1('d0', TD)}), countIf(${R.d1('d0', 'ds', TD)}), ${R.pct(`countIf(${R.d1('d0', 'ds', TD)})`, `countIf(${R.can1('d0', TD)})`)}
+    FROM (${PEOPLE}) WHERE c = 'IL' AND d0 >= toDate('2026-12-25') GROUP BY blk, sf ORDER BY blk, sf`);
 })().catch((e) => { console.error(String(e.message || e)); process.exit(1); });
