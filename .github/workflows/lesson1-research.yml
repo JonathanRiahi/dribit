@@ -1,0 +1,25 @@
+# Lesson 1 research (31.12.2026): who learns on several days, and what holds people inside lesson 1. Counts only.
+name: Lesson 1 research
+
+on:
+  push:
+    branches: ['claude/project-thread-bogi6o']
+    paths: ['tools/lesson1-research.js', '.github/workflows/lesson1-research.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node tools/lesson1-research.js
+        env:
+          POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
+          POSTHOG_PROJECT_ID: ${{ secrets.POSTHOG_PROJECT_ID }}
+          TEAM_IDS: ${{ secrets.TEAM_IDS }}
