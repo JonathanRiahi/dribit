@@ -2764,6 +2764,8 @@ details.offer { scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 70px); }
 .ot-row > .offer-body > .offer-act.first:first-child { margin-top: 8px; }
 .vip-offers > .stand, .teaser-sheet > .stand { margin: 0; }
 /* 3. "how did it go?" over home, a day after a tap on a partner's link */
+.home-offer .eyebrow { margin-bottom: 8px; }
+.compare-only .compare { margin-top: 0; padding-top: 0; border-top: 0; } /* the comparison by itself in a sheet: no line above it */
 .follow { display: flex; flex-direction: column; gap: 14px; }
 .follow h3 { margin: 0; text-wrap: balance; }
 .follow h3:focus { outline: none; }
