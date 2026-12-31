@@ -1941,8 +1941,7 @@
     if (S.seenDays > 1) { retPending = { gap: gap, day: today }; try { sessionStorage.setItem(RET_KEY, today); } catch (e) { /* ignore */ } }
   }
   // ---------- 0.60: the screen people come back to, as an A/B test (config.returnLandTest, E21) ----------
-  // The why check of 10.12: of 34 new people who came back the next day only 9 finished a lesson, and of the 26 who did
-  // not, 17 left within 30 seconds. Home asks nothing of them. 'focus': the first open of a later day (for someone with
+  // Home asks nothing of a person who comes back. 'focus': the first open of a later day (for someone with
   // a finished lesson) opens the next lesson's card at once, "טוב שחזרת", one tap from starting, the way a tap on a
   // reminder already lands (reminderLand). A goal from yesterday still comes first, with nothing over it. 'base': home
   // as it was. Both arms send return_open (land: lesson | goal | weeks | base | push | none), so the test reads the share of
@@ -3201,9 +3200,7 @@
   // every event. offer strings may use {bonus} {deposit} {months} {name} {who}.
   var offerCheckAns = {};   // partner id -> 'yes' / 'no' for this session (never saved, never sent as a person property)
   // 0.78 (config.partner.linkFirst): in an open offer the link comes first, as a full button, with no deposit question
-  // before it. Of 25 people who opened an offer only 7 answered that question and 2 reached a link: on an iPhone its
-  // buttons sat behind the bottom bar, and the link did not exist until "yes".
-  // 0.78: selfCheck false = no deposit question inside an offer, the link shows at once (Jonathan 27.12)
+  // before it. selfCheck false = no deposit question inside an offer, the link shows at once
   function selfCheck() { return !(CFG.partner && CFG.partner.selfCheck === false); }
   function linkFirst() { return !!(CFG.partner && CFG.partner.linkFirst); }
   function offerFill(p, t) {
@@ -3246,8 +3243,7 @@
       (c ? '<button class="link quiet" data-act="partner-check" data-v="undo" ' + d + '>' + esc(c.undo) + '</button>' : '') + '</div>';
   }
   // 0.81 (config.partner.opening): right under the button, what it takes to open there: how long, what to prepare, how much
-  // to deposit, and what if I change my mind. A friend of Jonathan's opened an account during his service and got stuck
-  // because his ID card was at home: the last line is about that.
+  // to deposit, and what if I change my mind.
   function openingOn(p) { var O = CFG.partner && CFG.partner.opening; return !!(O && O.enabled && p && p.offer && (p.offer.opening || []).length); }
   function offerOpening(p) {
     if (!openingOn(p)) return '';
@@ -3541,7 +3537,7 @@
   }
 
   // ---------- 0.78: "איך הלך עם פתיחת החשבון?" (config.partner.followup) ----------
-  // By 27.12 two people had tapped a partner's link, both stalled, and nothing in the app ever asked them what happened.
+  // Someone taps a partner's link and stalls: until now nothing in the app ever asked them what happened.
   // A tap on a link is now kept on the device (S.ptap). afterHours later, at the next open, one sheet over home asks how
   // it went; whoever got stuck says where and gets a link to our WhatsApp. Closed with no answer: once more after
   // againHours. "Not yet": once more after notyetDays. What the person did at the partner's is known only if they say so.
@@ -3665,7 +3661,7 @@
     if (vipLocked()) return vipLockedBox(''); // 0.74: the button under it already goes on to the next lesson. The mark keeps the 'after' popup from repeating it on home
     var names = t.ps.map(function (p) { return p.name; });
     var who = heAnd(names);
-    // 0.45: the highest benefit in big type, three short lines and a full button (11 saw the old card, 2 tapped it)
+    // 0.45: the highest benefit in big type, three short lines and a full button
     var max = 0;
     t.ps.forEach(function (p) { var v = +String(p.offer.bonus || '').replace(/[^0-9]/g, ''); if (v > max) max = v; });
     var big = t.C.big && max ? '<div class="dt-big"><span class="dt-sum">' + fillIn(t.C.big, { max: fmt(max) + ' ₪' }) + '</span>' +
@@ -3790,7 +3786,7 @@
   // press, and the one item to pick there.
   var IN_APP_BROWSER = /Instagram|FBAN|FBAV|FB_IAB|musical_ly|BytedanceWebview|TikTok|Line\//i.test(navigator.userAgent);
   // ---------- 0.33: out of Instagram's (or TikTok's) built-in browser ----------
-  // 17.11: of 7 people from Instagram 2 started a lesson, and the 3 who stayed in its built-in browser started none. In
+  // In
   // there progress is lost once the app closes, and neither the home-screen icon nor reminders work. A line on home and
   // the ask after a lesson open the same address in the phone's browser, with the progress (#x= / ?x=, taken in by boot).
   var IAB_NAME = { instagram: 'אינסטגרם', facebook: 'פייסבוק', tiktok: 'טיקטוק' }[IN_APP] || 'אפליקציה אחרת';
@@ -3813,8 +3809,7 @@
     u.hash = ''; u.searchParams.delete('x'); u.searchParams.set('source', 'inapp_exit');
     var code = S.onboarded && hasProgress() ? exportCode() : '';
     if (code) { if (inQuery) u.searchParams.set('x', code); else u.hash = 'x=' + code; }
-    // 0.40 (the fault check of 21.11: 3 of 28 new people were counted twice, once inside Instagram and once in the
-    // browser): the anonymous id goes along, so the browser continues as the same person (see adoptUid)
+    // 0.40: the anonymous id goes along, so the browser continues as the same person and is not counted twice (see adoptUid)
     if (S.share && /^[0-9a-f]{24}$/.test(S.uid)) u.searchParams.set('pu', S.uid);
     return u.href;
   }
@@ -6081,8 +6076,7 @@
   }
 
   // ---------- 0.76: the turn for tomorrow (config.tomorrow) ----------
-  // The research of 26-27.12 on next-day return (Jonathan, 27.12: "לבנות עכשיו", fixes 1 to 4). Until now 30 of 213 new
-  // people left their first day with a reminder on, and lesson 1 ended on "השיעור הושלם!" with nothing waiting tomorrow.
+  // Fixes 1 to 4 of the work on next-day return. Until now lesson 1 ended on "השיעור הושלם!" with nothing waiting tomorrow.
   //  1. After the goal for tomorrow comes "מתי נבדוק מחר איך הלך?": three hours, one tap, and only then the phone's own
   //     permission question. Only in the iPhone app, where the phone itself shows the reminder and the hour can be kept;
   //     on the web the sender sends once an evening, so the yes or no question of 0.56 stays.
@@ -6267,7 +6261,7 @@
   function tmEnd(s) { s.pa = null; doneReveal(s, false, false); }
   // ---------- 0.79: the fifth fix of the same research (Jonathan, 27.12: "לבנות עכשיו"), the iPhone app only ----------
   // 1. One quiet message for someone who started the first lesson and left it in the middle (config.tomorrow.quiet).
-  //    Until now 115 of 213 new people never finished lesson 1, and nothing could reach them the next day. The phone has
+  //    Until now nothing could reach them the next day. The phone has
   //    a "quiet permission" that nobody is asked for: what arrives under it is only left in the notification list (no
   //    sound, no banner, nothing on the lock screen), with the phone's own "Keep" and "Turn Off" under it. The app takes
   //    it when the person starts the lesson by an act of their own (an answer, a step forward, a tap on the lesson),
@@ -6768,7 +6762,7 @@
         '<div class="tile time"><div class="t-label">זמן</div><div class="t-val">' + ltr(clock(s.time)) + '</div></div>' +
       '</div>' +
       paDoneCard(s) + // 0.50: the goal for tomorrow, right after the personal step
-      (lean || focus ? '' : leftDoneCard(s)) + // 0.51: and the way from that step's number to the release calculator (0.56: not after lesson 1: 1 of 12 opened it)
+      (lean || focus ? '' : leftDoneCard(s)) + // 0.51: and the way from that step's number to the release calculator (0.56: not after lesson 1)
       (fdg && !lean ? firstDayCard(s, fdg, fdgN) : '') + // 0.56: after lesson 1 the line under the title already says "שיעור 1 מתוך 3"
       // 0.45: the offer card sits right under the tiles (before, it came after five other cards, under the fold)
       (l && !lean ? doneTeaser(s, l) : '') +
@@ -6803,9 +6797,8 @@
       html += '<button class="btn text invite-link" data-act="invite" data-from="' + (chal ? 'challenge' : 'done') + '" data-id="' + esc(l ? l.id : '') + '">' + ICON.share + (chal ? 'לאתגר חבר' : 'להזמין חבר') + '</button>';
     }
     // 0.33: up to config.chain.upTo lessons, the main button goes straight on to the next lesson (like Duolingo)
-    // 0.40 (the fault check of 21.11): the buttons sit in a foot that stays at the bottom of the screen. Before, the
-    // button started 885 px down, under the first screen of every iPhone but the largest, and of 9 people who were
-    // shown "לשיעור הבא" after lesson 1 only 4 tapped it.
+    // 0.40: the buttons sit in a foot that stays at the bottom of the screen. Before, the button started under the first
+    // screen of every iPhone but the largest.
     html += '<div class="done-foot' + (focus ? ' focus' : '') + '">';
     var fnx = focus ? focusNext(s) : null;
     if (fnx) {
@@ -6993,8 +6986,7 @@
     return '<div class="echo"><span class="eyebrow">' + ICON.target + 'אצלך</span><p>' + html + '</p></div>';
   }
   // ---------- 0.33: from the done screen straight to the next lesson ----------
-  // The 17.11 data: of those who finished 3+ lessons 4 of 6 came back, of those who finished one, 1 of 9. So the first
-  // lessons lead on to the next one. After lesson 1 the status question comes in between (it picks lesson 2).
+  // The first lessons lead on to the next one. After lesson 1 the status question comes in between (it picks lesson 2).
   var CHAIN = CFG.chain || { upTo: 0 }, chainPending = false;
   function chainNext(s) {
     if (!s || s.mode !== 'lesson' || !s.firstTime || !(CHAIN.upTo > 0) || doneCount() >= CHAIN.upTo || !enCanStart()) return false;
@@ -7026,7 +7018,7 @@
     startFrom = from; startLesson(nx.id); startFrom = null;
   }
   // ---------- 0.33: the reminder ask when leaving the done screen ----------
-  // On 17.11 only 6 of 13 who finished lesson 1 had seen the notifications popup: over home it waited behind the tour and
+  // Many who finished lesson 1 never saw the notifications popup: over home it waited behind the tour and
   // the tools and colors intros (one popup per open), and on iPhone in Safari there is nothing to ask before installing.
   // Now the button that leaves the done screen asks first, once a day, while reminders are off: notifications where they
   // work, "add to the home screen" on iPhone in Safari, and "open in the browser" inside Instagram or TikTok.
@@ -7074,8 +7066,7 @@
   }
   function doneAskGo() { var t = doneThen; doneThen = null; if (t) t(); }
   // ---------- 0.60: the reminder ask as an A/B test ----------
-  // Jonathan, 10.12 ("כן תעשה", after the "why is the data bad" check): people who turned the reminder on in their first
-  // day came back the next day 62% of the time, people who said no 19%, and 20 of 35 said no. Half the people (sticky by
+  // Half the people (sticky by
   // their anonymous id, config.reminderAskTest, a salt of its own so it does not follow the 0.59 answer-effects groups)
   // get 'preview': instead of a question about a reminder, the reminder itself as it will arrive tomorrow (their goal,
   // their streak or their next lesson by name, from the same reminderPersonal() the phone will use), and a line that one
@@ -7742,7 +7733,7 @@
   }
 
   // ---------- The first screen (0.22) ----------
-  // Jonathan (3.11): "שלא יהיה לו אופציות אחרות חוץ מלהתחיל שיעור". Of 14 new people only one finished a lesson, so until
+  // Jonathan (3.11): "שלא יהיה לו אופציות אחרות חוץ מלהתחיל שיעור". So until
   // the first lesson is done the app is one screen with one button: no points, streak, level, path, tabs or popups.
   // Lesson 0.2 opens the path for every status, so the status question waits for after it. The landing page's button
   // lands here too: Jonathan (3.11) wants the person to tap to start, not to be dropped into the lesson.
@@ -7764,8 +7755,8 @@
       '<button class="btn gold start-btn" data-act="first-lesson">' + ICON.play + (ip ? 'להמשיך את השיעור' : 'להתחיל את השיעור הראשון') + '</button>' +
       '<p class="fine center">' + esc(CFG.disclaimer) + '.</p></div>';
   }
-  // 0.26.1 (10.11): 42 of 46 new people from TikTok opened the app and never tapped start, and nothing tells us if they
-  // read the screen or left at once. These events say how long the first screen was in front of them.
+  // 0.26.1: when someone opens the app and never taps start, nothing tells us if they read the screen or left at once.
+  // These events say how long the first screen was in front of them.
   var startAt = 0, startTaps = 0, startEnded = false;
   // 'home_link' (0.30): home with a lesson card that a ?go= link opened, kept apart from 'home' so the first-screen comparison stays clean
   // 'lesson' (0.76): the first question of lesson 1, on a device the first open put straight into it
@@ -8704,8 +8695,7 @@
     try { localStorage.setItem(ASKS_KEY, JSON.stringify(c)); } catch (e) { /* ignore */ }
     return c[kind];
   }
-  // 0.40 (the fault check of 21.11): of the App Store people who were asked for notifications once, 5 of 11 turned
-  // them on; of those asked three times or more, 0 of 6. So after config.reminders.maxAsks asks the popup rests, and
+  // 0.40: after config.reminders.maxAsks asks the popup rests, and
   // comes back once every askAgainDays days. The card on home, the profile and the settings stay as they were.
   function notifAskRest() {
     var max = +RCFG.maxAsks || 0, gap = +RCFG.askAgainDays || 0;
@@ -8806,8 +8796,8 @@
       (v !== 'tools' || toolsTab()) && !(v === 'home' && (S.inProgress || PRC && paGoalDue())); // 0.74.1: yesterday's question comes before the walkthrough
   }
   // 0.40 (Jonathan, 23.11: "אותו דבר אני רוצה גם למסך של השיעורים"): the first open of a new person gets the same grey
-  // backdrop over the path, with the first lesson lit and a button that starts it. The fault check of 21.11: the first
-  // lesson needed two taps and had no start button, and 13 of 28 new people never started. One step only, since a tour
+  // backdrop over the path, with the first lesson lit and a button that starts it (before, it needed two taps and had no
+  // start button). One step only, since a tour
   // of several steps before the first lesson is more to read before anything happens. It comes back at every open until
   // the lesson was started from it or it was skipped. Kept on the device only, never in a transfer code.
   var START_TOUR_KEY = 'dribit.startTour.v1';
@@ -11778,7 +11768,7 @@
         var dnId = session && session.lesson ? session.lesson.id : null;
         track('done_next_tapped', { lesson_id: dnId, lessons_done: doneCount(), status_set: !!S.status, focus: !!(session && session.focusShown) });
         // 0.45.2 (Jonathan, 2.12): the one reminder ask comes when lesson 1's done screen is left by any button, "next"
-        // too (0.40 kept it off this button, and 0.45 moved it to lesson 3, which only 15% of new people reach).
+        // too.
         // Inside Instagram or TikTok the "open in the browser" sheet still waits, as before, so lesson 2 comes first there.
         if (doneCount() <= 1 && doneAskState() === 'browser') chainGo('done_next'); else doneAsk(function () { chainGo('done_next'); });
         break;
@@ -12638,7 +12628,7 @@
     var showIntro = DO.enabled && !carryCode && !exitCode && S.onboarded && S.status && doneCount() && !S.offIntroSeen;
     if (showIntro) offToast = null;
     if (place && !carryCode && !exitCode) placed = placeBack(place);
-    // 0.76 (the research of 26-27.12: of 213 new people 74 never started a lesson): a device with nothing on it opens on
+    // 0.76: a device with nothing on it opens on
     // the first question of the first lesson. Home comes after it; whoever leaves in the middle meets home, with the
     // lesson waiting in "להמשיך", at the next open.
     var auto = !placed && !carryCode && !exitCode && firstOpenDue();
