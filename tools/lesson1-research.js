@@ -219,4 +219,46 @@ const pctOf = (a, b) => `if(${b} = 0, NULL, round(100 * ${a} / ${b}, 1))`;
       SELECT person_id AS pid, argMin(${P('correct')}, timestamp) AS ok FROM events
       WHERE event = 'question_answered' AND ${P('lesson_id')} = '0.2' AND ${P('mode')} = 'lesson' AND ${NEWFLOW} AND ${T} GROUP BY pid) a
     INNER JOIN (${FEAT}) f ON a.pid = f.pid WHERE f.d0 <= addDays(${TODAY}, -3) GROUP BY a.ok ORDER BY a.ok`);
+  // ---- do people read? ----
+  await section('15. כמה שניות על כרטיס הסבר, לפי שיעור (פורמט קצר מאז 27.12)', ['lesson', 'card views', 'median sec on a card', '% under 2 sec', '% under 4 sec', '% over 8 sec'], `
+    SELECT l, count() AS n, quantile(0.5)(ps), round(100 * countIf(ps < 2) / n), round(100 * countIf(ps < 4) / n), round(100 * countIf(ps > 8) / n) FROM (
+      SELECT ${P('lesson_id')} AS l, toFloatOrNull(${P('prev_sec')}) AS ps,
+        lagInFrame(${P('step_kind')}) OVER (PARTITION BY person_id, ${P('lesson_id')} ORDER BY timestamp ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) AS pk
+      FROM events WHERE event = 'step_viewed' AND ${P('mode')} = 'lesson' AND ${NEWFLOW} AND ${T})
+    WHERE pk = 'screen' AND ps IS NOT NULL GROUP BY l HAVING n >= 40 ORDER BY n DESC LIMIT 15`);
+
+  await section('16. כמה שניות נשארים על המשוב אחרי תשובה, לפי שיעור ולפי צדק / טעה (מהתשובה עד המסך הבא)', ['lesson', 'correct', 'answers', 'median sec after answering', '% under 2 sec', '% over 6 sec'], `
+    SELECT l, ok, count() AS n, quantile(0.5)(gap), round(100 * countIf(gap < 2) / n), round(100 * countIf(gap > 6) / n) FROM (
+      SELECT ${P('lesson_id')} AS l, event, ${P('correct')} AS ok,
+        dateDiff('millisecond', timestamp, leadInFrame(timestamp) OVER (PARTITION BY person_id, ${P('lesson_id')} ORDER BY timestamp ROWS BETWEEN CURRENT ROW AND 1 FOLLOWING)) / 1000 AS gap,
+        leadInFrame(event) OVER (PARTITION BY person_id, ${P('lesson_id')} ORDER BY timestamp ROWS BETWEEN CURRENT ROW AND 1 FOLLOWING) AS nx
+      FROM events WHERE event IN ('step_viewed', 'question_answered', 'lesson_completed') AND ${P('mode')} = 'lesson' AND ${NEWFLOW} AND ${T})
+    WHERE event = 'question_answered' AND nx IN ('step_viewed', 'lesson_completed') AND gap < 120 AND l IN ('0.2', '2.1', '0.5', '0.4', '2.2', '0.3', '0.1')
+    GROUP BY l, ok ORDER BY l, ok`);
+
+  await section('17. שיעור 1: כל שאלה, כמה שניות אחרי התשובה, לפי צדק / טעה', ['question', 'correct', 'answers', 'median sec after answering'], `
+    SELECT q, ok, count() AS n, quantile(0.5)(gap) FROM (
+      SELECT ${P('question_id')} AS q, event, ${P('correct')} AS ok,
+        dateDiff('millisecond', timestamp, leadInFrame(timestamp) OVER (PARTITION BY person_id ORDER BY timestamp ROWS BETWEEN CURRENT ROW AND 1 FOLLOWING)) / 1000 AS gap,
+        leadInFrame(event) OVER (PARTITION BY person_id ORDER BY timestamp ROWS BETWEEN CURRENT ROW AND 1 FOLLOWING) AS nx
+      FROM events WHERE event IN ('step_viewed', 'question_answered', 'lesson_completed') AND ${P('mode')} = 'lesson' AND ${P('lesson_id')} = '0.2' AND ${NEWFLOW} AND ${T})
+    WHERE event = 'question_answered' AND nx IN ('step_viewed', 'lesson_completed') AND gap < 120 GROUP BY q, ok ORDER BY q, ok`);
+
+  await section('18. שיעור 2 (2.1) ושיעור חיסכון לכל ילד (0.4): כל שאלה בניסיון ראשון', ['question', 'type', 'answered', 'correct %', 'median sec'], `
+    SELECT ${P('question_id')} AS q, any(${P('question_type')}), count() AS n, round(100 * countIf(${P('correct')} = 'true') / n), quantile(0.5)(toFloatOrNull(${P('time_sec')}))
+    FROM events WHERE event = 'question_answered' AND ${P('mode')} = 'lesson' AND ${P('is_first_try')} = 'true' AND ${P('retry')} != 'true'
+      AND ${P('lesson_id')} IN ('2.1', '0.4', '2.2', '0.5') AND ${NEWFLOW} AND ${T}
+    GROUP BY q ORDER BY any(${P('lesson_id')}), min(toInt(${P('step_index')}))`);
+
+  await section('19. שיעור 2 (2.1): כמה אנשים הגיעו לכל כרטיס / שאלה', ['card / question', 'people reached', 'median step number'], `
+    SELECT coalesce(nullIf(${P('question_id')}, ''), nullIf(${P('screen_id')}, '')) AS id, uniq(person_id) AS n, quantile(0.5)(toFloatOrNull(${P('step_index')})) AS s
+    FROM events WHERE event = 'step_viewed' AND ${P('mode')} = 'lesson' AND ${P('lesson_id')} = '2.1' AND ${NEWFLOW} AND ${T} GROUP BY id ORDER BY s, n DESC`);
+
+  await section('20. מי שסיים את שיעור 1 ביום הראשון (הגל, 28.12+): מה עשה מיד אחרי', ['people', 'answered the personal step', 'picked an hour', 'saw "see you tomorrow"', 'tapped "more" there', 'started lesson 2 that day', 'finished lesson 2 that day', 'opened the calculator after the lesson'], `
+    SELECT count(), countIf(pa0), countIf(hour0), countIf(see), countIf(more), countIf(s2), countIf(f2), countIf(calco0) FROM (
+      SELECT f.pid AS pid, any(f.pa0) AS pa0, any(f.hour0) AS hour0, any(f.calco0) AS calco0,
+        countIf(e.event = 'see_you_shown') > 0 AS see, countIf(e.event = 'see_you_tapped' AND ${E('button')} = 'more') > 0 AS more,
+        countIf(e.event = 'lesson_started' AND ${E('lesson_id')} = '2.1') > 0 AS s2, countIf(e.event = 'lesson_completed' AND ${E('lesson_id')} = '2.1') > 0 AS f2
+      FROM events e INNER JOIN (${FEAT}) f ON e.person_id = f.pid
+      WHERE e.timestamp >= toDateTime('2026-12-28 00:00:00') AND f.d0 >= toDate('2026-12-28') AND has(f.l0ids, '0.2') AND ${EDAY} = f.d0 GROUP BY pid)`);
 })().catch((e) => { console.error(e); process.exit(1); });
