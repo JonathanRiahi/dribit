@@ -38,11 +38,14 @@ const P = (k) => `toString(properties.${k})`;
   console.log('people | first answers | people with a status:', all[0].join(' | '));
   const st = await hogql(`SELECT st, uniq(person_id), count(), round(100 * countIf(ok != 'true') / count()) FROM (${FIRST}) WHERE ${cond2} GROUP BY st ORDER BY 2 DESC LIMIT 20`);
   console.log('=== status | people | first answers | % wrong ==='); st.forEach((r) => console.log('  ' + r.join(' | ')));
-  const rows = await hogql(`SELECT q, count() AS n, countIf(ok != 'true') AS w,
-      countIf(o = '0'), countIf(o = '1'), countIf(o = '2'), countIf(o = '3'),
-      countIf(pre = 'true' OR g = 'true') AS pre, countIf(m = 'lesson') AS les, quantile(0.5)(sec),
-      countIf(st NOT IN ('soldier', 'conscript')) AS other, max(toString(toDate(t0)))
-    FROM (${FIRST}) WHERE ${cond2} GROUP BY q ORDER BY n DESC LIMIT 400`);
-  console.log('=== q | n | wrong | o0 | o1 | o2 | o3 | before its card | in a lesson | median sec | not marked soldier | last ===');
-  rows.forEach((r) => console.log('Q ' + r.join(' | ')));
+  const PICK = "q IN ('2.1-n1','0.2-n1','Q09','0.2-v3-q1','2.1-q5','0.2-v3-q4','2.1-q6','0.2-v3-m2','0.2-v3-m1','0.2-v3-q2','Q10','2.1-q4')";
+  // the status people chose at any time (it is asked after lesson 1), not only the one on the answer itself
+  const ST = `SELECT person_id AS pid, argMax(${P('status')}, timestamp) AS s FROM events WHERE event = 'status_set' AND timestamp >= toDateTime('2026-10-01 00:00:00') GROUP BY person_id`;
+  const by = await hogql(`SELECT q, if(s IN ('sadir', 'pre'), 'soldier', if(s = '' OR s IS NULL, 'unknown', s)) AS g, count(), countIf(ok != 'true'), min(toDate(t0)), countIf(toDate(t0) >= toDate('2026-12-28'))
+    FROM (${FIRST}) f LEFT JOIN (${ST}) z ON f.person_id = z.pid WHERE (${cond2}) AND ${PICK} GROUP BY q, g ORDER BY q, 3 DESC`);
+  console.log('=== q | who | n | wrong | from | since 28.12 ==='); by.forEach((r) => console.log('S ' + r.join(' | ')));
+  const ord = await hogql(`SELECT q, pk, count() FROM (SELECT person_id, ${P('question_id')} AS q, min(timestamp) AS t0, argMin(${P('picked')}, timestamp) AS pk
+    FROM events WHERE event = 'question_answered' AND ${P('question_id')} IN ('2.1-n1', '0.2-n1') AND timestamp >= toDateTime('2026-10-01 00:00:00') AND ${T} AND ${IL} GROUP BY person_id, q)
+    WHERE ${cond2} GROUP BY q, pk ORDER BY q, 3 DESC LIMIT 60`);
+  console.log('=== order questions: what people built ==='); ord.forEach((r) => console.log('O ' + r.join(' | ')));
 })().catch((e) => { console.error(e); process.exit(1); });
