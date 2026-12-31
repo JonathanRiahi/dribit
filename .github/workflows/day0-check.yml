@@ -1,0 +1,35 @@
+# Day-0 check: next-day return by what people did on their first day, and the offers by days in the app and by status.
+# Counts only, team excluded. Same POSTHOG_API_KEY / POSTHOG_PROJECT_ID secrets as the other reports.
+# Runs by hand, or on a push to a branch that changes the report itself.
+name: Day-0 check
+
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: 'First open on this day or later (YYYY-MM-DD)'
+        default: '2026-12-28'
+  push:
+    branches-ignore: [main]
+    paths:
+      - tools/day0-check.js
+      - .github/workflows/day0-check.yml
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node tools/day0-check.js
+        env:
+          FROM: ${{ inputs.from || '2026-12-28' }}
+          POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
+          POSTHOG_PROJECT_ID: ${{ secrets.POSTHOG_PROJECT_ID }}
+          TEAM_IDS: ${{ secrets.TEAM_IDS }}
