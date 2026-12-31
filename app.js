@@ -5137,15 +5137,6 @@
     focusPlayer();
   }
 
-  // 0.89: the first question of the first lesson says what comes out at its end (config.firstPromise). Only when the
-  // personal step (config.practicalAction) really follows this lesson, so the line never promises what is not shown
-  function promiseLine(st) {
-    var c = CFG.firstPromise || {};
-    if (!c.enabled || !c.text || !session || session.mode !== 'lesson' || session.idx !== 0 || st.review || st.retry) return '';
-    if (doneCount() || !paOn() || (+PA.afterLessons || 1) !== 1 || (S.pa && S.pa.id === PA.id)) return '';
-    if (!session.promiseShown) { session.promiseShown = true; track('first_promise_shown', { lesson_id: session.lesson.id }); }
-    return '<p class="q-promise">' + ICON.target + '<span>' + esc(c.text) + '</span></p>';
-  }
   function questionHead(st, seen) {
     var q = st.q;
     var label = session.mode === 'repair' ? 'הצלת רצף · ' + (session.idx + 1) + ' מתוך ' + stepCount()
@@ -5165,7 +5156,7 @@
     var peek = session.lesson && !st.review && !q.guess && seenScreens().length ? '<button class="peek" data-act="peek">' + ICON.book + 'להציץ בהסבר</button>' : '';
     // 0.71 (Jonathan 23.12): which unit and lesson this is, so a question that opens a lesson has a context. New flow only
     var where = q.f2on && session.mode === 'lesson' && !st.review ? '<div class="q-where">' + lessonWhere(session.lesson) + ' · ' + esc(session.lesson.title) + '</div>' : '';
-    return where + promiseLine(st) + '<div class="q-head"><div class="kicker' + (st.review || st.retry ? ' review' : '') + '">' + label + '</div>' + peek + '</div>' +
+    return where + '<div class="q-head"><div class="kicker' + (st.review || st.retry ? ' review' : '') + '">' + label + '</div>' + peek + '</div>' +
       (qStem(q).scenario ? '<div class="scenario"><span class="sc-ic">' + ICON.user + '</span><p>' + gl(qStem(q).scenario, seen) + '</p></div>' : '') +
       '<h2 class="q-prompt">' + gl(qStem(q).prompt, seen) + '</h2>';
   }
@@ -7130,7 +7121,7 @@
   }
   // 0.17 (30.10, "קודם כל ליצור הוק"): the done screen names the next lesson, so there is something to come back for.
   // Only when a next lesson exists and it is not the one just finished.
-  // 0.89: the next lesson is named by the question it answers (config.nextQuestion, the questions themselves are
+  // 0.86.3: the next lesson is named by the question it answers (config.nextQuestion, the questions themselves are
   // config.reminders.lessonHooks, the same ones the reminders ask), so there is something to come back for
   function nextQuestion(nx) { return (CFG.nextQuestion || {}).enabled && nx && RCFG.lessonHooks && RCFG.lessonHooks[nx.id] || ''; }
   function nextQuestionSeen(s, nx) {
