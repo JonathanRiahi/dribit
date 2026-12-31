@@ -5137,6 +5137,15 @@
     focusPlayer();
   }
 
+  // 0.89: the first question of the first lesson says what comes out at its end (config.firstPromise). Only when the
+  // personal step (config.practicalAction) really follows this lesson, so the line never promises what is not shown
+  function promiseLine(st) {
+    var c = CFG.firstPromise || {};
+    if (!c.enabled || !c.text || !session || session.mode !== 'lesson' || session.idx !== 0 || st.review || st.retry) return '';
+    if (doneCount() || !paOn() || (+PA.afterLessons || 1) !== 1 || (S.pa && S.pa.id === PA.id)) return '';
+    if (!session.promiseShown) { session.promiseShown = true; track('first_promise_shown', { lesson_id: session.lesson.id }); }
+    return '<p class="q-promise">' + ICON.target + '<span>' + esc(c.text) + '</span></p>';
+  }
   function questionHead(st, seen) {
     var q = st.q;
     var label = session.mode === 'repair' ? 'הצלת רצף · ' + (session.idx + 1) + ' מתוך ' + stepCount()
@@ -5156,7 +5165,7 @@
     var peek = session.lesson && !st.review && !q.guess && seenScreens().length ? '<button class="peek" data-act="peek">' + ICON.book + 'להציץ בהסבר</button>' : '';
     // 0.71 (Jonathan 23.12): which unit and lesson this is, so a question that opens a lesson has a context. New flow only
     var where = q.f2on && session.mode === 'lesson' && !st.review ? '<div class="q-where">' + lessonWhere(session.lesson) + ' · ' + esc(session.lesson.title) + '</div>' : '';
-    return where + '<div class="q-head"><div class="kicker' + (st.review || st.retry ? ' review' : '') + '">' + label + '</div>' + peek + '</div>' +
+    return where + promiseLine(st) + '<div class="q-head"><div class="kicker' + (st.review || st.retry ? ' review' : '') + '">' + label + '</div>' + peek + '</div>' +
       (qStem(q).scenario ? '<div class="scenario"><span class="sc-ic">' + ICON.user + '</span><p>' + gl(qStem(q).scenario, seen) + '</p></div>' : '') +
       '<h2 class="q-prompt">' + gl(qStem(q).prompt, seen) + '</h2>';
   }
@@ -6734,6 +6743,10 @@
     var fire = glow && ((s.streakUp && (s.mode === 'lesson' || s.mode === 'practice')) || (s.mode === 'repair' && s.passed));
     if (fire && s.mode !== 'repair') sub = s.goalHit ? 'עמדת ביעד היומי.' : 'שיעור אחד מחר, והרצף ממשיך.';
     var correctPts = s.xp - s.bonus - s.perfectBonus - s.speedBonus - (s.streakBonus || 0);
+    var upNext = s.mode === 'lesson' && S.status && !focus ? currentLesson() : null;
+    var upQ = !lean && upNext && l && upNext.id !== l.id ? nextQuestion(upNext) : '';
+    if (upQ) nextQuestionSeen(s, upNext);
+    var askNext = !!upQ && !chainNext(s);
     var nextAt = r.last ? null : toolsAtLevel(r.n + 1)[0] || null, nextSk = r.last ? null : skinsAtLevel(r.n + 1)[0] || null;
     var rows = '<li><span>תשובות נכונות</span><b>' + plus(correctPts) + '</b></li>';
     if (s.giftGiven > 0) rows = '<li class="gift"><span>' + ICON.dayoff + 'מתנה מחבר</span><b>' + daysOffText(s.giftGiven) + '</b></li>' + rows;
@@ -6768,6 +6781,7 @@
       (fdg && !lean ? firstDayCard(s, fdg, fdgN) : '') + // 0.56: after lesson 1 the line under the title already says "שיעור 1 מתוך 3"
       // 0.45: the offer card sits right under the tiles (before, it came after five other cards, under the fold)
       (l && !lean ? doneTeaser(s, l) : '') +
+      (askNext ? nextUpCard(l) : '') +
       // 0.19 (Daniel: "המסך מבולגן"): the level bar and one line; where the points came from opens on a tap
       '<div class="card tight done-level">' +
         '<div class="progress-row"><span>שלב ' + r.n + '</span><span class="bar gold"><i data-w="' + fillPct(r.pct) + '" style="width:' + fillPct(s.pctBefore) + '%"></i></span><span>' + (r.last ? '' : 'שלב ' + (r.n + 1)) +
@@ -6790,7 +6804,7 @@
       if (ic && !s.installShown) { s.installShown = true; track('install_card_shown', { placement: 'done', lessons_done: doneCount() }); }
       html += ic;
     }
-    if (s.mode === 'lesson' && S.status && !focus) html += nextUpCard(l); // 0.22: no status yet = the next lesson is not known yet
+    if (s.mode === 'lesson' && S.status && !focus && !upQ) html += nextUpCard(l); // 0.22: no status yet = the next lesson is not known yet
     html += legalLine(false) + '<div class="spacer"></div>';
     // after a lesson (or a rescued streak), not after practice: the win is worth sending to friends
     if (!lean && INVITE.enabled && doneCount() >= INVITE.afterLessons && (s.mode === 'lesson' || (s.mode === 'repair' && s.passed))) {
@@ -6806,11 +6820,14 @@
     if (fnx) {
       // 0.67: one big button; the next lesson's name under it (it was a card of its own, nextUpCard)
       if (!s.chainShown) { s.chainShown = true; track('done_next_shown', { lesson_id: l.id, lessons_done: doneCount(), status_set: !!S.status, focus: true }); }
-      html += '<button class="btn gold done-next big" data-act="done-next">' + ICON.play + '<span class="dn-txt"><b>עוד שיעור</b><small>' + esc(fnx.title) + '</small></span></button>' +
+      var fq = nextQuestion(fnx);
+      if (fq) nextQuestionSeen(s, fnx);
+      html += '<button class="btn gold done-next big" data-act="done-next">' + ICON.play + '<span class="dn-txt"><b>עוד שיעור</b><small' + (fq ? ' class="dn-q"' : '') + '>' + esc(fq || fnx.title) + '</small></span></button>' +
         '<button class="btn text" data-act="done-home">חזרה למסלול</button>';
     } else if (chainNext(s)) {
       if (!s.chainShown) { s.chainShown = true; track('done_next_shown', { lesson_id: l.id, lessons_done: doneCount(), status_set: !!S.status }); }
-      html += '<button class="btn gold done-next" data-act="done-next">' + ICON.play + 'לשיעור הבא</button>' +
+      html += (upQ ? '<button class="btn gold done-next big" data-act="done-next">' + ICON.play + '<span class="dn-txt"><b>לשיעור הבא</b><small class="dn-q">' + esc(upQ) + '</small></span></button>'
+          : '<button class="btn gold done-next" data-act="done-next">' + ICON.play + 'לשיעור הבא</button>') +
         '<button class="btn text" data-act="done-home">חזרה למסלול</button>';
     } else if (s.mode === 'practice' && s.enGain && s.enBefore === 0 && enCanStart() && currentLesson() && shown(currentLesson())) {
       html += '<button class="btn gold done-next" data-act="done-lesson">' + ICON.play + 'לשיעור הבא</button>' +
@@ -7113,11 +7130,19 @@
   }
   // 0.17 (30.10, "קודם כל ליצור הוק"): the done screen names the next lesson, so there is something to come back for.
   // Only when a next lesson exists and it is not the one just finished.
+  // 0.89: the next lesson is named by the question it answers (config.nextQuestion, the questions themselves are
+  // config.reminders.lessonHooks, the same ones the reminders ask), so there is something to come back for
+  function nextQuestion(nx) { return (CFG.nextQuestion || {}).enabled && nx && RCFG.lessonHooks && RCFG.lessonHooks[nx.id] || ''; }
+  function nextQuestionSeen(s, nx) {
+    if (s.nextqShown) return;
+    s.nextqShown = true; track('next_question_shown', { lesson_id: s.lesson.id, next_lesson_id: nx.id, lessons_done: doneCount() });
+  }
   function nextUpCard(l) {
     var nx = currentLesson();
     if (!nx || (l && nx.id === l.id)) return '';
-    var teaser = nx.what; // 0.19: no guess questions any more, so the lesson's own line
-    return '<div class="next-up u' + esc(nx.unit.id) + '"><span class="eyebrow">השיעור הבא</span><b>' + esc(nx.title) + '</b>' +
+    var q = nextQuestion(nx);
+    var teaser = q ? '' : nx.what; // 0.19: no guess questions any more, so the lesson's own line
+    return '<div class="next-up u' + esc(nx.unit.id) + '"><span class="eyebrow">השיעור הבא</span><b>' + esc(q || nx.title) + '</b>' +
       (teaser ? '<span class="nu-teaser">' + esc(teaser) + '</span>' : '') + '</div>';
   }
 

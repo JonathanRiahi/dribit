@@ -457,6 +457,8 @@ html.sheet-lock { overflow: hidden; }
 .kicker { font-size: 13px; font-weight: 700; letter-spacing: .05em; color: var(--brand); }
 .kicker.review { color: var(--gold-ink); }
 .q-where { font-size: 13px; font-weight: 600; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: -10px; }
+.q-promise { display: flex; align-items: center; gap: 8px; margin: 2px 0 -6px; padding: 8px 12px; border-radius: var(--r-md); background: var(--brand-soft); color: var(--ink); font-size: 14.5px; font-weight: 600; line-height: 1.35; }
+.q-promise svg { width: 18px; height: 18px; flex: none; color: var(--brand); }
 .q-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .peek { display: inline-flex; align-items: center; gap: 5px; border: 0; background: var(--surface-2); color: var(--ink-2); border-radius: 999px; padding: 5px 14px; min-height: 44px; font-size: 13.5px; font-weight: 700; cursor: pointer; flex: none; }
 .peek svg { width: 15px; height: 15px; }
@@ -2407,6 +2409,8 @@ details.sec-fold[open] summary svg { transform: rotate(90deg); }
 .btn.done-next.big svg { width: 24px; height: 24px; flex: none; }
 .btn.done-next.big .dn-txt { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; min-width: 0; }
 .btn.done-next.big .dn-txt small { font-size: 13.5px; font-weight: 600; opacity: .85; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 0.89: a question instead of a name is read whole, on two or three lines */
+.btn.done-next.big .dn-txt small.dn-q { white-space: normal; overflow: visible; text-align: start; line-height: 1.3; margin-top: 2px; text-wrap: balance; }
 .done-foot.focus { padding-top: 26px; }
 /* the money number: what stayed in the pocket by the goal of lesson 1 */
 .money-card { display: flex; flex-direction: column; gap: 10px; border-color: var(--brand); background: var(--brand-soft); }

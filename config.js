@@ -496,6 +496,12 @@ window.DRIBIT_CONFIG = {
   // אותו מספר כמו במחשבון השחרור. amounts: הכפתורים, ב-₪ ליום.
   // goals: share = איזה חלק מהסכום היומי נשאר בכיס ביום של היעד (1 = הכול, 0.5 = חצי, 0 = רק סופרים).
   // maxGoals: כמה פעמים אפשר לקבוע את היעד שוב. expireDays: אחרי כמה ימים בלי תשובה הכרטיס נעלם.
+  // 0.89 (ביקורת השימור מ-31.12): שני שינויי טקסט קטנים, שניהם כבויים עד שיהונתן אומר להדליק.
+  // nextQuestion: במסך הסיום של שיעורים 2 ומעלה, במקום שם השיעור הבא מוצגת השאלה שלו (reminders.lessonHooks).
+  // firstPromise: שורה אחת מעל השאלה הראשונה של שיעור 1, מה מקבלים בסופו (השלב האישי, practicalAction).
+  nextQuestion: { enabled: false },
+  firstPromise: { enabled: false, text: 'בסוף: כמה עולים לך הבזבוזים בשנה' },
+
   practicalAction: {
     enabled: true,
     id: 'small',
