@@ -2407,6 +2407,8 @@ details.sec-fold[open] summary svg { transform: rotate(90deg); }
 .btn.done-next.big svg { width: 24px; height: 24px; flex: none; }
 .btn.done-next.big .dn-txt { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; min-width: 0; }
 .btn.done-next.big .dn-txt small { font-size: 13.5px; font-weight: 600; opacity: .85; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 0.86.3: a question instead of a name is read whole, on two or three lines */
+.btn.done-next.big .dn-txt small.dn-q { white-space: normal; overflow: visible; text-align: start; line-height: 1.3; margin-top: 2px; text-wrap: balance; }
 .done-foot.focus { padding-top: 26px; }
 /* the money number: what stayed in the pocket by the goal of lesson 1 */
 .money-card { display: flex; flex-direction: column; gap: 10px; border-color: var(--brand); background: var(--brand-soft); }
