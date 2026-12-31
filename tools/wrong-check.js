@@ -38,7 +38,7 @@ const P = (k) => `toString(properties.${k})`;
   console.log('people | first answers | people with a status:', all[0].join(' | '));
   const st = await hogql(`SELECT st, uniq(person_id), count(), round(100 * countIf(ok != 'true') / count()) FROM (${FIRST}) WHERE ${cond2} GROUP BY st ORDER BY 2 DESC LIMIT 20`);
   console.log('=== status | people | first answers | % wrong ==='); st.forEach((r) => console.log('  ' + r.join(' | ')));
-  const PICK = "q IN ('2.1-n1','0.2-n1','Q09','0.2-v3-q1','2.1-q5','0.2-v3-q4','2.1-q6','0.2-v3-m2','0.2-v3-m1','0.2-v3-q2','Q10','2.1-q4')";
+  const PICK = "q IN ('2.1-n1','0.2-n1','Q09','0.2-v3-q1','2.1-q5','0.2-v3-q4','2.1-q6','0.2-v3-m2','0.2-v3-m1','0.2-v3-q2','Q10','2.1-q4','2.1-v2-q2','2.1-v2-q1')";
   // the status people chose at any time (it is asked after lesson 1), not only the one on the answer itself
   const ST = `SELECT person_id AS pid, argMax(${P('status')}, timestamp) AS s FROM events WHERE event = 'status_set' AND timestamp >= toDateTime('2026-10-01 00:00:00') GROUP BY person_id`;
   const by = await hogql(`SELECT q, if(s IN ('sadir', 'pre'), 'soldier', if(s = '' OR s IS NULL, 'unknown', s)) AS g, count(), countIf(ok != 'true'), min(toDate(t0)), countIf(toDate(t0) >= toDate('2026-12-28'))
