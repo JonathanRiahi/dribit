@@ -114,6 +114,30 @@ const USED = "event IN ('tool_used', 'tool_completed', 'calculator_used')";
       FROM events WHERE ${FROM19} AND ${T} AND ${ILP} GROUP BY person_id
       HAVING countIf(event = 'first_open' AND ${P('ref')} IN ('share_grant', 'lp_share_grant')) > 0)`);
 
+  // 0c, the details: where the people who tapped stopped, and whether the two things under the button lost taps to it.
+  await section('0ג. מי שלחצו על הכפתור: איפה זה נעצר (ביטל, נכשל, נשלח)',
+    ['iPhone app', 'before / from the picture (30.12 12:08)', 'saw', 'tapped', 'cancelled', 'failed', 'shared (or WhatsApp opened)', 'errors'], `
+    SELECT app, per, count(), countIf(tp), countIf(ca), countIf(fa), countIf(sh), arrayStringConcat(groupUniqArrayArray(er), ' ')
+    FROM (
+      SELECT person_id, argMin(${P('native')}, timestamp) = 'ios' AS app,
+        if(minIf(timestamp, event = 'grant_share_shown') < toDateTime('2026-12-30 10:08:00', 'UTC'), 'before', 'from') AS per,
+        countIf(event = 'share_clicked') > 0 AS tp, countIf(event = 'share_cancelled') > 0 AS ca, countIf(event = 'share_failed') > 0 AS fa,
+        countIf(event = 'share_completed' OR (event = 'share_clicked' AND ${P('method')} = 'wa_link')) > 0 AS sh,
+        groupUniqArrayIf(coalesce(${P('error')}, ''), event = 'share_failed') AS er
+      FROM events WHERE ${FROM19} AND ${T} AND ${ILP} AND (event = 'grant_share_shown' OR (event IN ('share_clicked', 'share_completed', 'share_cancelled', 'share_failed') AND ${P('from')} = 'grant_tool'))
+      GROUP BY person_id HAVING countIf(event = 'grant_share_shown') > 0
+    ) GROUP BY app, per ORDER BY app, per`);
+
+  await section('0ג. מה שמתחת לכפתור השיתוף, לפני ואחרי שהוא עלה (29.12 18:33): אותו אדם נספר לפי הפעם הראשונה שראה',
+    ['what', 'first seen', 'people', 'tapped / answered', '%'], `
+    SELECT w, per, count(), countIf(n > 0), round(100 * countIf(n > 0) / count())
+    FROM (
+      SELECT person_id, w, if(minIf(timestamp, shown) < toDateTime('2026-12-29 16:33:00', 'UTC'), 'before', 'from') AS per, countIf(NOT shown) AS n
+      FROM (SELECT person_id, timestamp, if(event LIKE 'calc_lesson%', 'the deposit lesson', 'what to do with the grant') AS w, event IN ('calc_lesson_shown', 'grant_ask_shown') AS shown
+        FROM events WHERE ${FROM19} AND ${T} AND ${ILP} AND event IN ('calc_lesson_shown', 'calc_lesson_tapped', 'grant_ask_shown', 'grant_answered'))
+      GROUP BY person_id, w HAVING countIf(shown) > 0
+    ) GROUP BY w, per ORDER BY w, per`);
+
   // 1. how many reach the tools page at all
   await section('1. מי מגיע לעמוד הכלים: חדשים מישראל מאז 19.11 (כמה מהם ראו את העמוד אי פעם, פתחו כלי, השתמשו בכלי)',
     ['group', 'people', 'saw the tools page', '% saw', 'opened a tool (any way)', '% opened', 'used a tool (got a result)', '% used', 'came back to a tool on another day', 'went from a tool to a lesson'], `
