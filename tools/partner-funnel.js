@@ -98,14 +98,14 @@ const SEEN = "event IN ('partner_card_viewed', 'partner_offer_viewed', 'partner_
     GROUP BY w ORDER BY w`));
 
   print('קישור ישיר לשיעור (?go=, 0.30): מי נכנס ומה עשה', ['go', 'lesson', 'people', 'new people', 'started that lesson', 'finished it', 'saw the teaser', 'tapped a link'], await hogql(`
-    SELECT g.go, g.l, count(), countIf(g.ret = 'false'), sum(x.ls), sum(x.lc), sum(x.tv), sum(x.pl) FROM
+    SELECT g.go, g.l, count(), countIf(g.ret = 'false'), sum(x.ls), countIf(has(x.lc, g.l)), sum(x.tv), sum(x.pl) FROM
       (SELECT person_id, argMin(toString(properties.go), timestamp) AS go, argMin(toString(properties.lesson_id), timestamp) AS l,
           argMin(toString(properties.returning), timestamp) AS ret
         FROM events WHERE event = 'deep_link_opened' AND ${FROM()} GROUP BY person_id) g
     LEFT JOIN
       (SELECT e.person_id AS pid,
           max(if(e.event = 'lesson_started' AND toString(e.properties.from) = 'deep_link', 1, 0)) AS ls,
-          max(if(e.event = 'lesson_completed' AND toString(e.properties.lesson_id) = '0.5', 1, 0)) AS lc,
+          groupUniqArrayIf(toString(e.properties.lesson_id), e.event = 'lesson_completed') AS lc,
           max(if(e.event = 'partner_teaser_viewed', 1, 0)) AS tv,
           max(if(e.event = 'partner_link_clicked', 1, 0)) AS pl
         FROM events e WHERE e.event IN ('lesson_started', 'lesson_completed', 'partner_teaser_viewed', 'partner_link_clicked') AND ${team.not('e.')}
