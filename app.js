@@ -2292,17 +2292,14 @@
       })(i);
     }
   }
-  // matching (Jonathan 23.12, "תעשה את זה יותר אפקטים"): a line of light joins the two tiles, and both of them pop
+  // matching (Jonathan 23.12, "תעשה את זה יותר אפקטים"): both tiles pop, each with a ring, and sparks fly from the second.
+  // 0.91.1 (Jonathan 1.1.2027: "ברגע שאני מחבר ביניהם יש קו. נמחק את זה"): no line is drawn between the two tiles any more.
   function fxPair(i) {
     var a = root.querySelector('.tile-btn[data-side="a"][data-i="' + i + '"]'), b = root.querySelector('.tile-btn[data-side="b"][data-i="' + i + '"]');
     if (!a || !b || reducedMotion()) return;
     [a, b].forEach(function (el) { el.classList.add('pop'); fxRing(el); });
-    var p = center(a), q = center(b), w = document.createElement('div'), d = 'M' + p.x + ' ' + p.y + ' Q' + (p.x + q.x) / 2 + ' ' + (Math.min(p.y, q.y) - 26) + ' ' + q.x + ' ' + q.y;
-    w.className = 'fx-link';
-    w.innerHTML = '<svg><path class="glow" pathLength="1" d="' + d + '"/><path pathLength="1" d="' + d + '"/></svg>';
-    document.body.appendChild(w);
+    var q = center(b);
     setTimeout(function () { fxBurst(q.x, q.y, 10, ['--gold', '--ok', '--flame'], 58); }, 170);
-    setTimeout(function () { w.remove(); }, 800);
   }
   // the whole board is done: the pairs jump one after the other, each with its own sparks
   function fxBoard(st) {
