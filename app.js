@@ -13,9 +13,6 @@
   // tools that open by level (config.tools, 0.10): read by cleanState(), so it is set before the state loads
   // the lesson battery (config.energy, 0.14): read by freshState(), so it is set before the state loads
   var EN = CFG.energy || { enabled: false };
-  // 0.19 (1.11, Daniel's feedback "משימות לבטל לבינתיים"): config.missions.enabled false hides the missions tab, the mission
-  // cards and the mission row in the points list. Ticks people already made stay in the state, so turning it back on loses nothing.
-  var MISSIONS_ON = !(CFG.missions && CFG.missions.enabled === false);
   var TOOLS = CFG.tools || { enabled: false, list: [] };
   var TOOL_IDS = ['left_at_discharge', 'discharge', 'pikadon_check', 'time_machine', 'fees', 'my_plan'];
   // colors that open by level (config.skins, 0.12): read by cleanState(), so they are set before the state loads.
@@ -81,6 +78,11 @@
     ff: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12.5 5.2v13.6L2.8 12zM21.5 5.2v13.6L11.8 12z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
     heart: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.2l-1.4-1.3C5.4 15.3 2 12.2 2 8.4 2 5.3 4.4 3 7.5 3c1.7 0 3.4.8 4.5 2.1C13.1 3.8 14.8 3 16.5 3 19.6 3 22 5.3 22 8.4c0 3.8-3.4 6.9-8.6 11.5z"/></svg>',
     rescue: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M5.6 5.6l3.6 3.6M14.8 14.8l3.6 3.6M18.4 5.6l-3.6 3.6M9.2 14.8l-3.6 3.6"/></svg>',
+    jarOne: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v2l1.5 2.5V19a2 2 0 01-2 2h-9a2 2 0 01-2-2v-7.5L7 9zM8 4h8M9 15h6"/></svg>',
+    trend: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16M5 15l4.5-5 3.5 3L19 6M15 6h4v4"/></svg>',
+    bankHouse: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 9.5L12 4l8.5 5.5zM6 10v7M10 10v7M14 10v7M18 10v7M3.5 20h17"/></svg>',
+    gradCap: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9.5L12 5l9.5 4.5L12 14zM6.5 11.5V16c3 2.5 8 2.5 11 0v-4.5M21.5 9.5V15"/></svg>',
+    coinStack: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="7" rx="7" ry="3"/><path d="M5 7v5c0 1.7 3.1 3 7 3s7-1.3 7-3V7M5 12v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"/></svg>',
     bell: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a1.5 1.5 0 011.5 1.5v.9A6 6 0 0118 10v4.2l1.7 2.3a1 1 0 01-.8 1.6H5.1a1 1 0 01-.8-1.6L6 14.2V10a6 6 0 014.5-5.6v-.9A1.5 1.5 0 0112 2zm-2.5 17.5h5a2.5 2.5 0 01-5 0z"/></svg>',
     dots: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>',
     // a beach umbrella: a day off for the streak
@@ -234,8 +236,7 @@
       // 0.12 colors: the chosen one, the open ones already shown (the "חדש" chip and the tab badge; never forest), and
       // the one-time intro. Which colors are open is derived from xp, never stored.
       skins: { id: 'forest', seen: [], introSeen: true },
-      // 0.13 daily checks (config.dailyChecks): start = the day the first lesson was finished (the first check opens the
-      // next day; null = open now, for people who finished lessons before 0.13), done = check id -> the day it was done
+      // 0.13-0.90 had a daily check and missions: the feature is gone (0.91), what people did stays in their progress
       checks: { start: null, done: {} },
       // 0.14 battery (config.energy): bars at the time `at` (ms), and whether the one-time note was shown. Never in transfer codes.
       energy: { n: EN.max > 0 ? Math.floor(EN.max) : 5, at: 0, seen: false },
@@ -277,6 +278,9 @@
       // asked once more with the streak alive (config.tomorrow.reask): { day, streak }. They belong to this phone.
       quiet: null,
       reask: null,
+      // 0.90 the tests this device was already reported in (exp_assigned, exp_exposed): { 'a:calc': 'calc1', 'x:calc': 'calc1' }.
+      // Stays on this device: never in transfer codes.
+      exp: null,
       // 0.78 the question above the partners' offers (config.partner.stand): { a: the answer, fear / when: the answer to
       // its follow-up, day }. Stays on this device: never in transfer codes.
       stand: null,
@@ -284,9 +288,17 @@
       // at: ms of the tap, n: times the question showed, next: ms from which it may show (null = no more), ans, where,
       // re: "not yet" was already asked again }. Stays on this device: never in transfer codes.
       ptap: null,
+      // 0.89 the reminder asked for the discharge (config.partner.stand.later.remind): { month: 'YYYY-MM', due: the day it may
+      // show from, day: when it was asked for, shown: the day it showed }, or { no: true } when it was turned down. Stays on
+      // this device: never in transfer codes.
+      disRem: null,
       // 0.81 the plan for the discharge grant (config.calculator.grantAsk): { a: the answer, day }. Stays on this device, never in
       // transfer codes.
-      grant: null
+      grant: null,
+      // 0.88 the calculator path (config.calcPathTest): { day: the day it was started, g / p: the grant and the deposit the
+      // calculator showed (for the questions, "נתראה מחר", tomorrow's reminder and tomorrow's lesson 1), done: its three
+      // questions were finished }. The sums stay on this device: never in an event, never in transfer codes.
+      cp: null
     };
   }
   // what a transfer code carries to another browser or phone. Never the reminder (it belongs to this browser),
@@ -428,6 +440,9 @@
     s.quiet = isRec(qm) && typeof qm.at === 'number' && isFinite(qm.at) ? { at: qm.at, day: isDayKey(qm.day) ? qm.day : null,
       end: okWord(qm.end) ? qm.end : undefined, tap: isDayKey(qm.tap) ? qm.tap : undefined } : null;
     s.reask = isRec(s.reask) ? { day: isDayKey(s.reask.day) ? s.reask.day : null, streak: Math.round(num0(s.reask.streak)) } : null;
+    var ex = s.exp, exo = {}; // 0.90 the tests already reported
+    if (isRec(ex)) Object.keys(ex).slice(0, 60).forEach(function (k) { if (typeof ex[k] === 'string' && ex[k].length < 24) exo[k] = ex[k]; });
+    s.exp = exo;
     // 0.78 the answer above the offers, and the last tap on a partner's link
     var sd = s.stand, pt = s.ptap;
     s.stand = isRec(sd) && okWord(sd.a) ? { a: sd.a, fear: okWord(sd.fear) ? sd.fear : null, when: okWord(sd.when) ? sd.when : null,
@@ -435,9 +450,15 @@
     s.ptap = isRec(pt) && okWord(pt.id) && num0(pt.at) > 1.7e12 && pt.at <= Date.now() + 864e5 ? { id: pt.id, place: okWord(pt.place) ? pt.place : null,
       at: pt.at, n: Math.floor(num0(pt.n)), next: num0(pt.next) > 1.7e12 ? pt.next : null, ans: okWord(pt.ans) ? pt.ans : null,
       where: okWord(pt.where) ? pt.where : null, re: pt.re === true } : null;
+    var dr = s.disRem;
+    s.disRem = !isRec(dr) ? null : dr.no === true ? { no: true } : /^\d{4}-(0[1-9]|1[0-2])$/.test(dr.month || '') && isDayKey(dr.due)
+      ? { month: dr.month, due: dr.due, day: isDayKey(dr.day) ? dr.day : null, shown: isDayKey(dr.shown) ? dr.shown : null } : null;
     // 0.81 the plan for the grant
     var gr = s.grant;
     s.grant = isRec(gr) && (gr.a == null || okWord(gr.a)) ? { a: gr.a || null, day: isDayKey(gr.day) ? gr.day : null } : null;
+    // 0.88 the calculator path
+    var cp = s.cp, cpSum = function (v) { v = Math.round(num0(v)); return v > 0 && v < 1e6 ? v : 0; };
+    s.cp = isRec(cp) && isDayKey(cp.day) && cpSum(cp.g) ? { day: cp.day, g: cpSum(cp.g), p: cpSum(cp.p), done: cp.done === true } : null;
   }
   // 0.50 the personal step: id = which step (config.practicalAction.id), day = the day it was shown, amount = the ₪ a day
   // the person tapped (null = skipped), goal = the goal they picked (null = none), goalDay = the day the goal was set (it
@@ -772,12 +793,10 @@
     return '<button class="stat energy ' + (free ? 'free' : enLevel(n)) + '" data-act="explain" data-what="energy" aria-label="' + label + '">' +
       batteryIcon(n, max, free) + '<span data-enum>' + (free ? '∞' : n) + '</span></button>';
   }
-  // what to do while the battery is empty: practice is free (and the daily check, if one is waiting)
+  // what to do while the battery is empty: practice is free
   function enMeanwhile(from) {
     var b = enShareBtn(from);
     if (doneCount()) b += '<button class="btn ' + (b ? 'ghost' : 'gold') + '" data-act="practice" data-from="' + from + '">' + ICON.dumbbell + (enPracticeReady() ? 'לתרגל ולקבל פס' : 'לתרגל בינתיים (בלי סוללה)') + '</button>';
-    var t = checkToday();
-    if (t && t.state === 'open') b += '<button class="btn ghost" data-act="dcheck" data-id="' + esc(t.check.id) + '" data-from="' + from + '">' + ICON.shieldCheck + 'הבדיקה של היום (' + checkMins(t.check) + ')</button>';
     return b;
   }
   function energyEmptySheet(from, lessonId) {
@@ -807,7 +826,7 @@
         '<li><span>כל שיעור שמסיימים, חדש או חוזר</span><b>פס אחד</b></li>' +
         '<li><span>פס חוזר לבד</span><b>כל ' + hrs + '</b></li>' +
         (enPracticeOn() ? '<li><span>מסיימים תרגול מהיר</span><b>פס אחד חוזר</b></li>' : '') +
-        '<li><span>טעויות, תיקון טעויות' + (MISSIONS_ON ? ', משימות' : '') + ' וכלים</span><b>חינם</b></li>' +
+        '<li><span>טעויות, תיקון טעויות וכלים</span><b>חינם</b></li>' +
         (EN.shareRefill ? '<li><span>שולחים את ' + esc(CFG.appName) + ' לחבר</span><b>סוללה מלאה, פעם ביום</b></li>' : '') +
         (SOC.perFriend && SOC.perFriend.battery && socOn() ? '<li><span>חבר שמסיים שיעור ראשון מהקישור שלך</span><b>סוללה מלאה</b></li>' : '') +
       '</ul>' +
@@ -848,8 +867,6 @@
     }
     if (free) {
       return ''; // 0.19: nothing to say while lessons are free (the top bar shows ∞)
-      return '<div class="card tight energy-done free"><span class="ed-ic">' + batteryIcon(max, max, true) + '</span><span><b>בלי הגבלה ' + (EN.freeFirstDay && S.firstDay === dayKey() ? 'היום' : 'בינתיים') + '</b>' +
-        '<span>בהמשך יש סוללה של ' + max + ' שיעורים, ופס חוזר לבד כל ' + enWords(enRefillMs()) + '.</span></span></div>';
     }
     if (!s.enIntro && n > 1) return ''; // 0.19: the top bar shows the bars; the card only when they run low
     return '<div class="card tight energy-done ' + enLevel(n) + '"><span class="ed-ic">' + batteryIcon(n, max) + '</span><span>' +
@@ -885,21 +902,28 @@
     enLast = n;
   }
 
-  // ---------- 0.60: three more A/B tests (config.returnLandTest, valueFirstTest, lessonShortTest) ----------
+  // ---------- 0.60: A/B tests ----------
   // Jonathan, 10.12 ("תוסיף את מה שאמרת, 1, 2 ו-3. כמו שאמרת"). Each test splits people 50/50 by their anonymous id and a
-  // salt of its own, so the groups of one test say nothing about another's (and nothing about the reminder-ask test).
+  // salt of its own, so the groups of one test say nothing about another's.
   // abArm(name) = the test's B arm name, 'base', or null when this device is not in the test (the test is off, or it
   // takes only devices whose first day is on or after its "from" day). null behaves like 'base' and is not counted.
-  // Every event carries ret / val / short for the tests this device is in. ?ret=focus|base, ?val=value|base and
-  // ?short=short|base pin a device (for checking); team devices see the B arm unless pinned.
-  var AB = { ret: { cfg: 'returnLandTest', b: 'focus', salt: 'ret1' }, val: { cfg: 'valueFirstTest', b: 'value', salt: 'val1' },
+  // Every event carries the arm of the tests this device is in. ?short=short|base pins a device (for checking); team devices see the B arm unless pinned.
+  var AB = {
     short: { cfg: 'lessonShortTest', b: 'short', salt: 'short1' },
     // 0.67: the returners' screens (focusDone, moneyMetric, echo) as an A/B test, config.returnBackTest, ?back=new|base
     back: { cfg: 'returnBackTest', b: 'new', salt: 'back1' },
     // 0.68.1: the reminder wording test (config.reminderCopyTest): 'new' = the 0.68 lines, 'base' = the lines before them
     copy: { cfg: 'reminderCopyTest', b: 'new', salt: 'copy1' },
+    // 0.89: the offer card after a lesson only from a number of active days (config.teaserDaysTest), ?tease=late|base
+    tease: { cfg: 'teaserDaysTest', b: 'late', salt: 'tease1' },
     // 0.70: lessons with almost no reading (config.lessonFlow2), ?flow=new|base
-    flow: { cfg: 'lessonFlow2', b: 'new', salt: 'flow1' } };
+    flow: { cfg: 'lessonFlow2', b: 'new', salt: 'flow1' },
+    // 0.87: one ready offer for tomorrow's reminder instead of three hours (config.oneOfferTest), ?ask1=one|base
+    ask1: { cfg: 'oneOfferTest', b: 'one', salt: 'ask1' },
+    // 0.88: the calculator path (config.calcPathTest), ?calc=path|base
+    calc: { cfg: 'calcPathTest', b: 'path', salt: 'calc1' } };
+  // 0.90: the tests that keep the split their people already have (see abArm). A new test is NOT added here.
+  var AB_OLD = { back: 1, copy: 1, tease: 1, flow: 1, ask1: 1, calc: 1 };
   var abCache = {};
   function abArm(name) {
     if (abCache.hasOwnProperty(name)) return abCache[name];
@@ -916,8 +940,35 @@
     if (!S.uid) return null;
     var k = String(S.uid) + ':' + (c.key || t.salt), h = 2166136261;
     for (var i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    // 0.90: every test added from now on gets one more mixing step, so that two tests with look-alike keys are split
+    // independently (back1 and copy1 were not: the same people fell together 56% of the time instead of 50%). The tests
+    // in AB_OLD keep the split their people already have.
+    if (!AB_OLD.hasOwnProperty(name)) { h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b) >>> 0; h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35) >>> 0; h = (h ^ (h >>> 16)) >>> 0; }
     return (abCache[name] = (h % 1000) / 1000 < (c.share != null ? +c.share : 0.5) ? t.b : 'base');
   }
+  // ---------- 0.90: one pair of events for every test (Jonathan, 1.1.2027: "את שני הדברים ותבנה עכשיו") ----------
+  // Until now every report built its own "who was in the test". Two events, the same for every test:
+  //   exp_assigned  once per device and test: this device was drawn into a group (sent at the first open after the draw)
+  //   exp_exposed   once per device and test: the person reached the screen the test changes (abSeen(name) is called there,
+  //                 for BOTH groups, at the same place)
+  // Both carry exp (the test's name in AB), exp_key (config key: a new key is a new draw), arm and day_n. Only real tests
+  // are reported (a share between 0 and 1); team devices and devices pinned by a link are not.
+  function abReport(kind, name) {
+    try {
+      var t = AB[name], c = (t && CFG[t.cfg]) || {}, sh = c.share != null ? +c.share : 0.5, key = String(c.key || (t && t.salt) || ''), pin = null;
+      if (!t || !c.enabled || !(sh > 0 && sh < 1) || S.team || !S.uid || !key) return;
+      try { pin = localStorage.getItem('dribit-ab-' + name); } catch (e) { /* private mode */ }
+      if (pin) return;
+      var arm = abArm(name), mark = (kind === 'exp_exposed' ? 'x:' : 'a:') + name;
+      if (!arm) return;
+      if (!isRec(S.exp)) S.exp = {};
+      if (S.exp[mark] === key) return;
+      S.exp[mark] = key; save();
+      track(kind, { exp: name, exp_key: key, arm: arm, share: sh, day_n: isDayKey(S.firstDay) ? daysBetween(S.firstDay, dayKey()) : null });
+    } catch (e) { /* a report never stops the screen */ }
+  }
+  function abSeen(name) { abReport('exp_assigned', name); abReport('exp_exposed', name); }
+  function abAssigned() { Object.keys(AB).forEach(function (n) { abReport('exp_assigned', n); }); }
 
   // ---------- 0.70: lessons with almost no reading (config.lessonFlow2) ----------
   // Jonathan, 19.12 ("אין להם כוח לקרוא... תעבוד עכשיו בלילה לשנות את כל השיעורים"). In this flow a question marked "pre"
@@ -968,19 +1019,6 @@
     // 0.13: a unit marked pinFirst opens the path for everyone, before the start unit ("איפה הכסף בורח", 25.10)
     var pinned = units.filter(function (u) { return u.pinFirst === true; });
     return pinned.concat(units.filter(function (u) { return u.pinFirst !== true; }));
-  }
-  // the first lesson a status would get, with its length, without touching the live index (the welcome screen)
-  function firstLessonFor(status) {
-    var aud = function (x) { return !x.audience || x.audience.indexOf(status) >= 0; };
-    var units = orderedUnits(CFG.startUnit && CFG.startUnit[status] != null ? CFG.startUnit[status] : null);
-    for (var i = 0; i < units.length; i++) {
-      var ls = units[i].lessons.filter(aud).filter(function (x) { return !x.side; });
-      if (!ls.length) continue;
-      var l = ls[0];
-      var scr = l.screens.filter(function (s) { return aud(s) && f2Has(s) && (s.type !== 'calculator' || calcEnabled()); });
-      return { lesson: l, minutes: Math.max(3, Math.round((scr.length * 45 + l.questions.filter(aud).filter(f2Has).length * 30) / 60)) };
-    }
-    return null;
   }
   // ---------- 0.64: the review bank (data/review.json) ----------
   // A friend of Jonathan's who did every review round (18.12): "השאלות חוזרות על עצמן וקצת קלות מדי". A review used to be
@@ -1059,7 +1097,6 @@
     orderedUnits(S.startUnit).forEach(function (u) {
       u.lessons.forEach(function (l) {
         l.unit = u;
-        if (!l.mission) l.mission = { title: l.action, why: '', minutes: 10, steps: [], done: '' };
         l.f2on = f2Lesson(l);
         l.screens.forEach(function (sc) { sc.f2on = l.f2on; });
         l.questions.forEach(function (q) {
@@ -1101,10 +1138,12 @@
         l.rQuestions = (RB.questions[l.id] || []).filter(function (q) { return !QUESTIONS[q.id] && visible(q) && (!q.at || cards[q.at]); });
         l.rQuestions.forEach(function (q) { q.lessonId = l.id; q.bank = true; });
         LESSONS.push(l);
+        l.cpMine = false; // 0.88: lesson 1 the day after the calculator path (cpPersonal, once every lesson is in place)
     }
     LESSONS.forEach(function (l) {
       l.rQuestions = l.rQuestions.filter(function (q) { if (QUESTIONS[q.id]) return false; QUESTIONS[q.id] = q; return true; });
     });
+    try { cpPersonal(cpL1()); } catch (e) { /* 0.88: the lesson stays as it is */ }
   }
   function shown(l) { return !!l && LESSONS.indexOf(l) >= 0; }
   function pathLessons() { return LESSONS.filter(function (l) { return !l.side; }); }
@@ -1300,8 +1339,6 @@
   // finished so far was finished today, so the count is the finished lessons.
   var FDG = CFG.firstDayGoal || {};
   function firstDayGoal() { return FDG.enabled && FDG.lessons > 0 && S.firstDay === dayKey() ? +FDG.lessons : 0; }
-  function missionState(id) { return S.missions[id] || { steps: [], done: false }; }
-  function openMissions() { return MISSIONS_ON ? LESSONS.filter(function (l) { return isDone(l.id) && !S.lessons[l.id].skipped && !missionState(l.id).done; }) : []; }
   function maxLessonPoints(l) {
     return l.vQuestions.filter(scored).length * P.correct + (hasReviewQuestion(l) ? P.review : 0) + P.lessonDone + P.perfect + P.speed;
   }
@@ -1355,7 +1392,7 @@
   }
   function cardInSteps(sc) { return session.steps.some(function (x) { return x.kind === 'screen' && x.s === sc; }); }
   // a "pre" question that still stands before its card: this lesson, first time, nothing shown yet
-  function preOpen(st) { return !!st.q && !!st.q.f2on && session && session.mode === 'lesson' && st.kind === 'q' && !!st.q.pre && !st.retry && !st.review && !st.taught; }
+  function preOpen(st) { return !!st.q && !!st.q.f2on && lessonLike() && st.kind === 'q' && !!st.q.pre && !st.retry && !st.review && !st.taught; }
 
   // 0.29: the time on the lesson card is what people really take. Lesson 0.2, first time: half finish in under
   // 3 minutes (median 174 s over 5 cards and 5 questions), so about 20 s a card and 15 s a question.
@@ -1420,8 +1457,6 @@
     if (ev === 'see_you_shown' || ev === 'land_shown') return 'tomorrow';
     if (ev === 'practical_goal_shown') return /^land_/.test(p.card || '') ? null : 'return_card';
     if (ev === 'four_weeks_shown') return p.place === 'land' ? null : 'return_card';
-    if (ev === 'push_popup_shown') return p.placement === 'lesson_exit' ? 'exit_offer' : null;
-    if (ev === 'vip_popup_shown') return 'benefits';
     if (ev === 'quiet_planned') return 'quiet';
     if (ev === 'calc_lesson_shown') return 'calc_lesson';
     if (ev === 'grant_ask_shown') return 'grant_ask';
@@ -1548,40 +1583,11 @@
     if (S.fbInv && S.fbInv.last === today) return false;
     return view === 'home' && !sheetOpen && !tourActive();
   }
-  // 0.74.1 (Jonathan, 25.12): the reminder was offered only after a finished lesson, so most of the people who left had never
-  // heard of it. Whoever leaves their first lesson in the middle (the quit button, or the phone's own back) gets one offer,
-  // once ever, in place of the question above, which then waits for the next exit.
-  var XR_KEY = 'dribit.exitRem.v1';
   function exitCtx() {
     return session && session.mode === 'lesson' ? { lesson_id: session.lesson.id, step_index: session.idx, step_count: stepCount(),
       pct: stepCount() ? Math.round(100 * session.idx / stepCount()) : null, first_time: !isDone(session.lesson.id), lessons_done: doneCount() } : null;
   }
-  function exitRemDue(ctx) {
-    if (!XA.remind || !ctx || !ctx.first_time || ctx.lessons_done || !(ctx.step_index > 0) || IN_FRAME || IN_APP_BROWSER && !IS_NATIVE) return false;
-    try { if (localStorage.getItem(XR_KEY)) return false; } catch (e) { return false; }
-    return view === 'home' && !sheetOpen && !tourActive() && !pushBusy && !notifRefused() && pushState() === 'off';
-  }
-  function exitRemSheet(ctx) {
-    if (!exitRemDue(ctx)) return false;
-    try { localStorage.setItem(XR_KEY, dayKey()); } catch (e) { /* ignore */ }
-    openAsked = true;
-    track('push_popup_shown', { state: 'off', placement: 'lesson_exit', n: askCount('notif'), lessons_done: 0, lesson_id: ctx.lesson_id, step_index: ctx.step_index, pct: ctx.pct });
-    openSheet('<div class="xr-wrap"><div class="ask-ic">' + ICON.bell + '</div><h3>' + esc(XA.remind.title) + '</h3>' +
-      '<p class="lead">' + esc(XA.remind.lead) + ' ' + (IS_NATIVE ? 'הודעה קצרה בבוקר ו' + remEve().w : 'הודעה קצרה בערב') + ', רק בימים שעוד לא עשית שיעור. אפשר לכבות בפרופיל.</p>' +
-      (S.share || IS_NATIVE ? '' : '<p class="fine">התזכורת עובדת דרך נתוני השימוש, ולכן הדלקה שלה מדליקה גם את שיתוף נתוני השימוש האנונימיים.</p>') +
-      '<button class="btn gold" data-act="exit-rem-on">' + ICON.bell + esc(XA.remind.yes) + '</button>' +
-      '<button class="btn text" data-act="exit-rem-no">' + esc(XA.remind.no) + '</button></div>', 'ask-exit');
-    return true;
-  }
-  function exitRemNo() {
-    S.reminderNo = { count: ((S.reminderNo && S.reminderNo.count) || 0) + 1, day: dayKey() }; save();
-    track('push_declined', { count: S.reminderNo.count, from: 'lesson_exit', state: 'off' });
-    askResult('not_now', 'lesson_exit', { state: 'off' });
-    quietEnd('declined'); // 0.79: "לא צריך" covers the quiet message too
-    closeSheet();
-  }
   function exitAskSheet(ctx) {
-    if (exitRemSheet(ctx)) return;
     if (!ctx || !exitAskDue()) return;
     var st = S.exitAsk || {};
     S.exitAsk = { n: (st.n || 0) + 1, last: dayKey() }; save();
@@ -1692,13 +1698,12 @@
   function screenName() {
     if (!HOME_FIRST && (!S.onboarded || !(DATA && doneCount()))) return 'start';
     if (view === 'lesson' && session) return session.mode; // lesson, practice or repair
-    if (view === 'done' && session) return session.pa ? (session.pa.stage === 'time' ? 'time_pick' : 'practical_action') : seeYouOn(session) ? 'see_you' : 'done_' + session.mode;
+    if (view === 'done' && session) return session.pa ? (session.pa.stage === 'time' ? 'time_pick' : 'practical_action') : seeYouOn(session) || session.mode === 'calc' ? 'see_you' : 'done_' + session.mode;
     if (view === 'sim' && sim) return sim.end ? 'sim_done' : 'sim';
     if (view === 'land' && landS) return 'land_' + landS.state; // 0.76
     if (DATA && doneCount() && !S.status && (view === 'status' || !statusLate())) return 'status_pick';
     return view;
   }
-  function bucketW(w) { return w < 360 ? '<360' : w < 400 ? '360-399' : w < 440 ? '400-439' : w < 768 ? '440-767' : w < 1200 ? '768-1199' : '1200+'; }
   // ---------- 0.50: where each person came from (the analysis of 2.12, "Retention לפי Acquisition Source") ----------
   // One word on every event, acquisition_source, worked out once at the first open and kept on the device:
   //   apple_ads          Apple answered that this install came from an Apple Ads ad (iPhone app 1.0.1+)
@@ -1776,11 +1781,11 @@
     if (DATA) p.energy_left = enOn() && !enFree() ? enNow() : null;
     p.reminders_on = !!(S.reminder && S.reminder.on);
     if (CHG) p.join_wave = joinWave(); // 0.79.2: which versions were live at the first open
-    p.fx = fxGroup(); // 0.59: the answer-effects test group
-    try { p.rem_ask = remAskGroup(); } catch (e) { /* 0.60: the reminder-ask test group; never stops an event */ }
-    try { ['ret', 'val', 'short', 'back', 'flow'].forEach(function (n) { var a = abArm(n); if (a) p[n] = a; }); } catch (e) { /* 0.60: the other tests' groups */ }
+    p.fx = 'rich'; p.rem_ask = 'preview'; p.ret = 'focus'; // closed tests, everyone has the winning side: the reports still read these
+    try { ['short', 'back', 'flow', 'ask1', 'calc'].forEach(function (n) { var a = abArm(n); if (a) p[n] = a; }); } catch (e) { /* 0.60: the other tests' groups */ }
     p.f2 = F2; // 0.70: the lessons this device gets right now (the new flow or the old one)
     try { p.rem_copy = remCopy(); } catch (e) { /* 0.68.1: the reminder wording test group */ }
+    try { var ta = abArm('tease'); if (ta) p.tease = ta; } catch (e) { /* 0.89: the offer card's test group */ }
     var d = new Date(); p.local_hour = d.getHours(); p.weekday = d.getDay(); // 0 = Sunday
     if (root) p.view = screenName();
     p.$os = UA.os; if (UA.osv) p.$os_version = UA.osv; p.$browser = UA.browser; p.$device_type = UA.device;
@@ -1940,12 +1945,11 @@
     // 0.60 (E21): the first open of a later day is a "return"; returnLand() picks it up once home is on the screen
     if (S.seenDays > 1) { retPending = { gap: gap, day: today }; try { sessionStorage.setItem(RET_KEY, today); } catch (e) { /* ignore */ } }
   }
-  // ---------- 0.60: the screen people come back to, as an A/B test (config.returnLandTest, E21) ----------
-  // The why check of 10.12: of 34 new people who came back the next day only 9 finished a lesson, and of the 26 who did
-  // not, 17 left within 30 seconds. Home asks nothing of them. 'focus': the first open of a later day (for someone with
+  // ---------- 0.60: the screen people come back to ----------
+  // Home asks nothing of a person who comes back. 'focus': the first open of a later day (for someone with
   // a finished lesson) opens the next lesson's card at once, "טוב שחזרת", one tap from starting, the way a tap on a
   // reminder already lands (reminderLand). A goal from yesterday still comes first, with nothing over it. 'base': home
-  // as it was. Both arms send return_open (land: lesson | goal | weeks | base | push | none), so the test reads the share of
+  // as it was. It sends return_open (land: lesson | goal | weeks | base | push | none), so the test reads the share of
   // return days that end with a finished lesson. The flag also survives the reload of a new version (sessionStorage).
   var RET_KEY = 'dribit.retDay.v1', retPending = null;
   function returnLand() {
@@ -1954,15 +1958,22 @@
     retPending = null;
     try { sessionStorage.removeItem(RET_KEY); } catch (e) { /* ignore */ }
     if (!r || !DATA) return false;
+    // 0.88: the day after the calculator path: the app opens on lesson 1, with the person's own sum
+    if (cpReturnDue()) {
+      track('return_open', { land: 'calc_lesson', eligible: true, gap_days: r.gap, lessons_done_before: doneCount(), has_lesson_in_progress: !!S.inProgress, goal_due: false, status_set: !!S.status });
+      if (OPEN_SOURCE === 'push' && !r.resume) return false; // a tap on the reminder: reminderLand opens it
+      return cpReturn('return');
+    }
     // someone who left before the status question meets it first (it fills home), so they are not part of the test
     // 0.76: the status question waits for the second lesson (statusLate), so home no longer needs it. The day after the
     // goal lands on the question itself, full screen ('full', landOpen), for everyone; the test is closed (share 1).
-    var arm = abArm('ret'), cur = currentLesson(), ok = !!(cur && S.onboarded && doneCount() && (S.status || statusLate())), goal = ok && !!paGoalDue();
+    var cur = currentLesson(), ok = !!(cur && S.onboarded && doneCount() && (S.status || statusLate())), goal = ok && !!paGoalDue();
     var push = OPEN_SOURCE === 'push' && !r.resume;
     // 0.78 'follow': someone who tapped a partner's link two days or more ago is asked how it went, in place of the lesson
     // card of this open. Yesterday's goal and the day-after landing still come first.
     var fu = ok && !push && !goal && !landDue() && followDue();
-    var land = !ok ? 'none' : push ? 'push' : landDue() ? 'full' : goal ? 'goal' : fu ? 'follow' : ok && paWeeksDue() ? 'weeks' : arm === 'focus' ? 'lesson' : 'base'; // weeks (0.74.1): its own button opens the lesson
+    var dr = ok && !push && !goal && !landDue() && !fu && disRemDue(); // 0.89: the reminder they asked for
+    var land = !ok ? 'none' : push ? 'push' : landDue() ? 'full' : goal ? 'goal' : fu ? 'follow' : dr ? 'discharge' : paWeeksDue() ? 'weeks' : 'lesson'; // weeks (0.74.1): its own button opens the lesson
     track('return_open', { land: land, eligible: ok, gap_days: r.gap, lessons_done_before: doneCount(), has_lesson_in_progress: !!S.inProgress, goal_due: goal, status_set: !!S.status });
     if (land === 'full') return landOpen('return');
     if (land === 'follow') {
@@ -1970,15 +1981,15 @@
       setTimeout(function () { if (view === 'home' && !sheetOpen && !tour) followSheet(); }, 500);
       return true;
     }
-    if (land === 'push' || arm !== 'focus' || !ok) return false;
+    if (land === 'discharge') {
+      openAsked = true;
+      setTimeout(function () { if (view === 'home' && !sheetOpen && !tour) disRemSheet('open'); }, 500);
+      return true;
+    }
+    if (land === 'push' || !ok) return false;
     openAsked = true; // nothing else over home in this open
     if (land === 'lesson') setTimeout(function () { if (view === 'home' && !sheetOpen && !tour) previewSheet(cur.id, 'return'); }, 500);
     return true;
-  }
-  // 0.60 (E16): a new person in the 'value' arm meets the discharge calculator before the first lesson, once
-  function valueFirstDue() {
-    var t = toolInfo('left_at_discharge');
-    return abArm('val') === 'value' && !hasProgress() && !S.onboarded && !JUMP && !!t && t.open && !toolSeen('left_at_discharge');
   }
   // since the address was opened (performance.now counts from the start of the page load)
   function loadMs() { try { return Math.round(performance.now()); } catch (e) { return Date.now() - BOOT_AT; } }
@@ -2108,20 +2119,10 @@
   }
   var sfx = {
     tap: function () { note(640, 0, 0.05, 'sine', 0.05); },
-    right: function (combo) {
-      if (fxRich()) return fxSfx.right(combo);
-      var up = Math.min(combo || 0, 8) * 25;
-      note(784 + up, 0, 0.1, 'triangle', 0.16);
-      note(1175 + up, 0.08, 0.16, 'triangle', 0.15);
-      note(2350 + up, 0.17, 0.12, 'sine', 0.05);
-      buzz(18, 'light');
-    },
-    wrong: function () { if (fxRich()) return fxSfx.wrong(); note(220, 0, 0.14, 'square', 0.05, 180); note(160, 0.12, 0.22, 'square', 0.05, 120); buzz([40, 30, 40], 'error'); },
+    right: function (combo) { fxSfx.right(combo); },
+    wrong: function () { fxSfx.wrong(); },
     // step: which pair of a matching question this is, every pair rings higher than the one before
-    pair: function (step) { if (step && fxRich()) return fxSfx.pair(step); note(988, 0, 0.08, 'triangle', 0.12); note(1319, 0.06, 0.1, 'triangle', 0.1); },
-    combo: function (n) {
-      [523, 659, 784, 1047, 1319, 1568].slice(0, Math.min(6, 2 + Math.floor(n / 2))).forEach(function (f, i) { note(f, i * 0.07, 0.13, 'square', 0.045); });
-    },
+    pair: function (step) { if (step) return fxSfx.pair(step); note(988, 0, 0.08, 'triangle', 0.12); note(1319, 0.06, 0.1, 'triangle', 0.1); },
     coin: function () { note(1568, 0, 0.05, 'square', 0.03); note(2093, 0.035, 0.07, 'square', 0.028); },
     done: function () {
       [[523, 0], [659, 0.12], [784, 0.24], [1047, 0.36]].forEach(function (x) { note(x[0], x[1], 0.24, 'triangle', 0.15); });
@@ -2136,32 +2137,10 @@
     streak: function () { note(300, 0, 0.35, 'sawtooth', 0.035, 900); note(900, 0.3, 0.3, 'triangle', 0.1, 1300); }
   };
 
-  // ---------- 0.59: a fuller "you got it" moment, as an A/B test ----------
+  // ---------- 0.59: a fuller "you got it" moment ----------
   // Jonathan, 10.12 ("צליל או אפקט כשמישהו עונה תשובה נכונה, משהו שנותן תחושה של הצלחה"), first raised by Nehorai on 9.12.
-  // Half the people (sticky by their anonymous id, config.answerFx) get 'rich': a bell "ka-ching" that climbs with the
-  // run of right answers, a ring and a shine on the right answer, a bigger burst, coins that fly into the progress bar,
-  // the iPhone's success tap and a "3 ברצף!" banner. The other half keep the effects of 0.42 ('base'), so the D1 of
-  // 0.56.0 can still be read on them. Every event carries fx = 'rich' | 'base'.
-  // ?fx=rich or ?fx=base pins this device (for checking); team devices see 'rich' unless pinned.
-  var FXC = CFG.answerFx || {};
-  var fxCached = null;
-  function fxGroup() {
-    if (fxCached) return fxCached;
-    var pin = null;
-    try {
-      var m = /[?&]fx=(rich|base)\b/.exec(location.search || '');
-      if (m) localStorage.setItem('dribit-fx', m[1]);
-      pin = localStorage.getItem('dribit-fx');
-    } catch (e) { /* private mode */ }
-    if (pin === 'rich' || pin === 'base') return (fxCached = pin);
-    if (!FXC.enabled) return (fxCached = 'base');
-    if (S.team) return 'rich'; // not cached: the team mark can be switched off
-    if (!S.uid) return 'base';
-    var k = String(S.uid) + ':' + (FXC.key || 'fx1'), h = 2166136261;
-    for (var i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
-    return (fxCached = (h % 1000) / 1000 < (FXC.share != null ? +FXC.share : 0.5) ? 'rich' : 'base');
-  }
-  function fxRich() { return fxGroup() === 'rich'; }
+  // A bell "ka-ching" that climbs with the run of right answers, a ring and a shine on the right answer, a bigger burst,
+  // coins that fly into the progress bar, the iPhone's success tap and a "3 ברצף!" banner. For everyone since 0.60.
 
   // a soft echo that makes the bell ring a little (one per audio context)
   var fxOut = null;
@@ -2316,7 +2295,7 @@
   // matching (Jonathan 23.12, "תעשה את זה יותר אפקטים"): a line of light joins the two tiles, and both of them pop
   function fxPair(i) {
     var a = root.querySelector('.tile-btn[data-side="a"][data-i="' + i + '"]'), b = root.querySelector('.tile-btn[data-side="b"][data-i="' + i + '"]');
-    if (!a || !b || reducedMotion() || !fxRich()) return;
+    if (!a || !b || reducedMotion()) return;
     [a, b].forEach(function (el) { el.classList.add('pop'); fxRing(el); });
     var p = center(a), q = center(b), w = document.createElement('div'), d = 'M' + p.x + ' ' + p.y + ' Q' + (p.x + q.x) / 2 + ' ' + (Math.min(p.y, q.y) - 26) + ' ' + q.x + ' ' + q.y;
     w.className = 'fx-link';
@@ -2327,7 +2306,7 @@
   }
   // the whole board is done: the pairs jump one after the other, each with its own sparks
   function fxBoard(st) {
-    if (reducedMotion() || !fxRich()) return;
+    if (reducedMotion()) return;
     var near = st.near;
     root.querySelectorAll('.match .col:first-child .tile-btn').forEach(function (el, i) {
       setTimeout(function () {
@@ -2354,7 +2333,7 @@
     setTimeout(function () { b.classList.add('out'); }, 1500);
     setTimeout(function () { b.remove(); g.remove(); }, 1900);
   }
-  function celebrateRich(st) {
+  function celebrate(st) {
     if (st.q.type === 'match' && (st.right || st.near)) fxBoard(st);
     if (!st.right) return;
     var target = root.querySelector('.opt.right') || root.querySelector('.num-wrap.right') || root.querySelector('.order-slots') ||
@@ -2371,15 +2350,6 @@
       setTimeout(function () { fxComboBanner(comboNow); }, 380);
     }
   }
-  // which answers count for the test: the first one a person answers in each group, with the group as a person property
-  function fxNoteFirst() {
-    try {
-      if (localStorage.getItem('dribit-fx-sent')) return;
-      localStorage.setItem('dribit-fx-sent', '1');
-    } catch (e) { return; }
-    track('fx_assigned', { fx_share: FXC.share != null ? +FXC.share : 0.5, $set_once: { fx_group: fxGroup() } });
-  }
-
   function center(el) {
     var r = el.getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
@@ -2510,6 +2480,10 @@
         question_id: step().q ? step().q.id : null, screen_id: step().kind === 'screen' && step().s ? (step().s.id || null) : null, lesson_sec: Math.round(elapsed() / 1000),
         step_sec: session.stepAt != null ? Math.round((elapsed() - session.stepAt) / 1000) : null, wrong_so_far: session.wrong || 0,
         pct: stepCount() ? Math.round(100 * session.idx / stepCount()) : null, first_time: !isDone(session.lesson.id) });
+    } else if (session.mode === 'calc') { // 0.88
+      var cst = step() || {};
+      track('calc_path_exited', { step_index: session.idx, step_count: stepCount(), step_kind: cst.kind === 'screen' ? 'screen' : 'question', question_id: cst.q ? cst.q.id : null,
+        answered: session.steps.filter(function (x) { return x.kind === 'q' && x.checked; }).length, reason: reason, sec: Math.round(elapsed() / 1000), place: session.from || null });
     } else track(session.mode === 'skip' ? 'skip_test_exited' : session.mode + '_exited', { step_index: session.idx, step_count: stepCount(), reason: reason, sec: Math.round(elapsed() / 1000), wrong_so_far: session.wrong || 0,
       unit_id: session.unit ? session.unit.id : undefined });
     clockStop();
@@ -2536,7 +2510,6 @@
     if (v === view) return; // only a sheet was closed
     // 0.71.4: the phone's own back from a group goes to the friends screen, like the arrow there, and not all the way home
     if (view === 'group' && v === 'home' && socTab()) { v = 'friends'; histPush({ view: v }); }
-    var bc = view === 'lesson' ? exitCtx() : null; // 0.74.1: the phone's own back out of the first lesson gets the reminder offer too
     if (view === 'lesson' && session) leaveSession('back');
     if (view === 'sim') simLeave('back');
     if (view === 'done') session = null;
@@ -2546,7 +2519,7 @@
     view = v;
     if (pendingReload && !pushBusy && v !== 'lesson' && v !== 'done') { reloadForUpdate(); return; }
     render();
-    if (v !== 'home') window.scrollTo(0, 0); else { maybeAsk(); if (bc) setTimeout(function () { exitRemSheet(bc); }, 60); }
+    if (v !== 'home') window.scrollTo(0, 0); else maybeAsk();
   }
 
   function setView(v) {
@@ -2590,8 +2563,7 @@
     if (!fresh && !S.status && (view === 'status' || !statusLate())) { root.innerHTML = renderStatusPick(); return; }
     if (view === 'status' || view === 'land') view = 'home'; // nothing left to ask there
     if (view === 'notes' && notesId && BY_ID[notesId]) { root.innerHTML = renderNotes(BY_ID[notesId]); return; }
-    var body = view === 'practice' ? renderPractice() : view === 'missions' && MISSIONS_ON ? renderMissions()
-      : view === 'profile' ? renderProfile() : view === 'tools' && toolsTab() ? renderTools()
+    var body = view === 'practice' ? renderPractice() : view === 'profile' ? renderProfile() : view === 'tools' && toolsTab() ? renderTools()
       : view === 'friends' && socTab() ? renderFriends() : view === 'group' && socTab() && socGroup ? renderGroup() : renderPath();
     root.innerHTML = renderTopbar() + '<main class="screen gutter">' + body + '</main>' + renderLegalBar() + renderNav();
     if (view === 'home') { revealCurrent(); homeDrawn = true; }
@@ -2648,7 +2620,7 @@
   function calm() { return !!(CFG.calmPath && CFG.calmPath.enabled) && isDayKey(S.firstDay) && S.firstDay !== dayKey() && doneCount() >= 1; }
   var homeDrawn = false;
   function revealCurrent() {
-    var lead = root.querySelector('.pa-check, .pa-weeks, .resume-card, .repair-card, .energy-card, .reminder-card');
+    var lead = root.querySelector('.pa-check, .pa-weeks, .resume-card, .repair-card, .energy-card, .reminder-card:not(.home-offer-seen)');
     if (lead) {
       var lr = lead.getBoundingClientRect();
       if (lr.top < 0 || lr.bottom > window.innerHeight) window.scrollTo(0, 0);
@@ -2706,15 +2678,14 @@
   }
 
   function renderNav() {
-    var pending = openMissions().length;
     function b(id, icon, label, badge) {
       return '<button data-act="nav" data-to="' + id + '"' + (view === id || (id === 'friends' && view === 'group') ? ' aria-current="page"' : '') + '>' +
         '<span class="ic">' + icon + (badge ? '<i class="badge">' + badge + '</i>' : '') + '</span>' + label + '</button>';
     }
-    var tools = toolsTab(), soc = socTab(), n = 3 + (tools ? 1 : 0) + (MISSIONS_ON ? 1 : 0) + (soc ? 1 : 0);
+    var tools = toolsTab(), soc = socTab(), n = 3 + (tools ? 1 : 0) + (soc ? 1 : 0);
     return '<nav class="nav"><div class="nav-inner n' + n + '">' +
       b('home', ICON.path, 'מסלול') + b('practice', ICON.dumbbell, 'תרגול') + (soc ? b('friends', ICON.users, 'חברים', S.social.group ? 1 : 0) : '') +
-      (MISSIONS_ON ? b('missions', ICON.target, 'משימות', pending) : '') + (tools ? b('tools', ICON.toolbox, 'כלים', newToolsCount()) : '') + b('profile', ICON.user, 'פרופיל', view === 'profile' ? 0 : newSkinsCount()) +
+      (tools ? b('tools', ICON.toolbox, 'כלים', newToolsCount()) : '') + b('profile', ICON.user, 'פרופיל', view === 'profile' ? 0 : newSkinsCount()) +
       '</div></nav>';
   }
 
@@ -2775,12 +2746,8 @@
             : 'הודעה קצרה רק בימים שעוד לא עשית שיעור. אפשר לכבות בפרופיל.') + '</span></div></div>' +
           '<div class="row"><button class="btn" data-act="' + (rs === 'install' ? 'install' : 'reminder-on') + '" data-from="home" data-placement="home">' +
             (rs === 'install' ? 'איך מתקינים' : 'להפעיל') + '</button><button class="btn text" data-act="reminder-later">לא עכשיו</button></div></div>';
-      } else html += installCard('home');
+      } else html += installCard('home') || homeOffer(); // 0.89: last in line, so it never takes the place of another card
     }
-    // 0.13: the daily check sits under the resume and rescue cards; it is content, not an ask, so it never hides the asks
-    var asks = html.indexOf('reminder-card') >= 0 || html.indexOf('install-card') >= 0;
-    var dc = checkCard('home');
-    if (dc) html = asks ? html.replace(/(<div class="card (?:reminder|install)-card)/, dc + '$1') : html + dc;
     // 0.50: yesterday's goal comes first: it is what the person came back for; 0.67: then the money number (once there is one)
     return paCheckCard() + (MM.home ? moneyCard('home') : '') + html;
   }
@@ -2928,14 +2895,6 @@
     if (was && !tour) tourAfterRender();
   }
 
-  function pointsList(l, bx) { // 0.19: no longer on the lesson preview (Daniel: "יותר מידי אופציות"); kept for later use
-    return '<ul class="rules compact">' +
-      '<li><span>כל תשובה נכונה</span><b>' + plus(P.correct) + '</b></li>' +
-      '<li><span>סיום השיעור</span><b>' + plus(P.lessonDone) + '</b></li>' +
-      '<li><span>שיעור בלי אף טעות</span><b>' + plus(P.perfect) + '</b></li>' +
-      '<li><span>' + ICON.bolt + 'מסיימים תוך ' + speedMinutes(l) + ' דקות, עם 80% נכונות</span><b>' + plus(P.speed) + '</b></li>' +
-      (bx > 1 ? '<li class="streak-x"><span>' + ICON.flame + 'בזכות הרצף, על הכול</span><b>' + timesText(bx) + '</b></li>' : '') + '</ul>';
-  }
 
   function previewSheet(id, from) {
     var l = BY_ID[id];
@@ -3032,7 +2991,6 @@
   // that opens nothing (no tool, no color, and the days off are full) is skipped to the first one that opens something.
   function levelGifts(n, dayOffOk) {
     var g = [];
-    if (vipOn() && vipNeed() > 0 && levelIndex(vipNeed()) + 1 === n) g.push({ ic: ICON.coins, cls: 'vip', txt: VIP.gift }); // 0.74: first, it is the big one
     toolsAtLevel(n).forEach(function (t) { g.push({ ic: toolIcon(t.id), cls: 't-' + t.id, txt: toolShort(t.id) }); });
     skinsAtLevel(n).forEach(function (x) { g.push({ ic: skinSw(x.id, '', 20), cls: 'sk', txt: 'צבע ' + skinName(x.id) }); });
     if (dayOffOk) g.push({ ic: ICON.dayoff, cls: 'off', txt: 'יום חופש לרצף' });
@@ -3087,14 +3045,13 @@
           '<li><span>סיום שיעור</span><b>' + plus(P.lessonDone) + '</b></li>' +
           '<li><span>שיעור בלי אף טעות</span><b>' + plus(P.perfect) + '</b></li>' +
           '<li><span>מסיימים שיעור מהר, עם 80% נכונות</span><b>' + plus(P.speed) + '</b></li>' +
-          (MISSIONS_ON ? '<li><span>משימה מחוץ לאפליקציה</span><b>' + plus(P.mission) + '</b></li>' : checksOn() ? '<li><span>בדיקה יומית בטלפון</span><b>' + plus(P.mission) + '</b></li>' : '') +
           sbTiers().map(function (t) { return '<li class="streak-x"><span>' + ICON.flame + 'רצף של ' + t.days + ' ימים ומעלה, על שיעור ותרגול</span><b>' + timesText(t.times) + '</b></li>'; }).join('') +
         '</ul>';
       var tl = toolList(), sk = skinList().length > 0;
       var chainEnd = sk ? andList([DO.enabled ? 'ימי חופש לרצף' : '', tl.length ? 'כלים' : '', 'צבעים'].filter(Boolean))
         : tl.length ? (DO.enabled ? 'ימי חופש לרצף וכלים חדשים' : 'כלים חדשים') : 'יום חופש לרצף';
       var openTools = tl.filter(function (t) { return t.open; }).length;
-      var facts = (vipOn() && vipNeed() > 0 ? fact(ICON.coins, 'gold', esc(VIP.gift), vipText(VIP.fact)) : '') + (tl.length ? fact(ICON.toolbox, 'teal', 'כלים שמחשבים בשבילך', 'כל כמה שלבים נפתח כלי חדש: בוחרים, והאפליקציה מחשבת.') : '') +
+      var facts = (tl.length ? fact(ICON.toolbox, 'teal', 'כלים שמחשבים בשבילך', 'כל כמה שלבים נפתח כלי חדש: בוחרים, והאפליקציה מחשבת.') : '') +
         (sk ? fact(ICON.sk_sea, 'violet', 'צבעים לאפליקציה', 'כל כמה שלבים נפתח צבע חדש. לא קונים כלום: הנקודות נשארות, והשלב לא יורד.') : '') +
         (DO.enabled ? fact(ICON.dayoff, 'blue', 'ימי חופש לרצף', 'כל שלב חדש נותן יום אחד. ' + (S.status === 'civ' ? 'מבחן, משמרת, טיול?' : 'שמירה, שטח, בסיס סגור?') +
           ' ביום בלי שיעור הוא נכנס לבד, והרצף לא נשבר' + minStreakNote() + '.') : '');
@@ -3199,13 +3156,6 @@
   // "yes" the disclosure and the link on one panel. Official terms, then risk and regulation (folded, its key fact visible).
   // In the comparison it is a folded tray; on the 5.2 done screen it is open. place (unit_sheet / lesson_done) goes with
   // every event. offer strings may use {bonus} {deposit} {months} {name} {who}.
-  var offerCheckAns = {};   // partner id -> 'yes' / 'no' for this session (never saved, never sent as a person property)
-  // 0.78 (config.partner.linkFirst): in an open offer the link comes first, as a full button, with no deposit question
-  // before it. Of 25 people who opened an offer only 7 answered that question and 2 reached a link: on an iPhone its
-  // buttons sat behind the bottom bar, and the link did not exist until "yes".
-  // 0.78: selfCheck false = no deposit question inside an offer, the link shows at once (Jonathan 27.12)
-  function selfCheck() { return !(CFG.partner && CFG.partner.selfCheck === false); }
-  function linkFirst() { return !!(CFG.partner && CFG.partner.linkFirst); }
   function offerFill(p, t) {
     var o = p.offer || {};
     return fillIn(t, { bonus: o.bonus || '', deposit: o.deposit || '', hold: o.hold || o.deposit || '', months: o.months || '', name: p.name || '', who: contactName() || '' });
@@ -3219,35 +3169,21 @@
       ? '<span class="offer-logo"><img src="' + esc(p.logo) + '" alt="" width="48" height="48" decoding="async" data-mono="' + mono + '"></span>'
       : '<span class="offer-logo mono" aria-hidden="true">' + mono + '</span>';
   }
-  // the self-check, the "not now" answer, or (after "yes", or with no check in the config) the disclosure and the link
+  // the disclosure and the link
   function offerGate(p, optionId, place) {
-    var lf = linkFirst(), o = p.offer, c = lf || !selfCheck() ? null : o.check, d = offerData(p, optionId, place), ans = c ? offerCheckAns[p.id] : 'yes';
-    if (!ans) {
-      return '<div class="offer-gate offer-q" ' + d + '><b>' + offerFill(p, c.q) + '</b>' +
-        (c.hint ? '<p>' + offerFill(p, c.hint) + '</p>' : '') +
-        '<div class="rate-btns"><button class="chip-btn" data-act="partner-check" data-v="yes" ' + d + '>' + esc(c.yes) + '</button>' +
-        '<button class="chip-btn" data-act="partner-check" data-v="no" ' + d + '>' + esc(c.no) + '</button></div></div>';
-    }
-    if (ans === 'no') {
-      var nl = BY_ID[c.noLessonId];
-      return '<div class="offer-gate offer-no" ' + d + '>' + ICON.check + '<div><b>' + offerFill(p, c.noTitle) + '</b><p>' + offerFill(p, c.noText) + '</p>' +
-        (shown(nl) ? '<button class="link" data-act="preview" data-id="' + esc(nl.id) + '">לשיעור "' + esc(nl.title) + '"</button>' : '') +
-        '<button class="link quiet" data-act="partner-check" data-v="undo" ' + d + '>' + esc(c.undo) + '</button></div></div>';
-    }
+    var o = p.offer, d = offerData(p, optionId, place);
     // 0.78: after = one line on what happens after the tap (what the partner's page asks for), in place of "opens in the browser"
     // 0.81.1: with "what it takes to open" right under the button, that line said the same thing twice
-    var after = lf && !openingOn(p) && o.after, quiet = lf && openingOn(p);
-    return '<div class="offer-gate offer-act' + (lf ? ' first' : '') + '" ' + d + '>' +
+    var quiet = openingOn(p), after = !quiet && o.after;
+    return '<div class="offer-gate offer-act first" ' + d + '>' +
       '<p class="offer-disc">' + ICON.user + '<span>' + offerFill(p, o.disclosure) + '</span></p>' +
-      '<a class="btn' + (lf ? '' : ' ghost') + '" href="' + esc(p.url) + '" target="_blank" rel="noopener sponsored" data-act="partner-link" ' + d + '>' +
+      '<a class="btn" href="' + esc(p.url) + '" target="_blank" rel="noopener sponsored" data-act="partner-link" ' + d + '>' +
         '<span>' + offerFill(p, o.cta) + '</span>' + ICON.ext + '<span class="sr-only"> (' + offerFill(p, o.ctaNote) + ')</span></a>' +
       (after ? '<p class="offer-note after">' + offerFill(p, o.after) + '</p>' : quiet ? '' : '<p class="offer-note" aria-hidden="true">' + offerFill(p, o.ctaNote) + '</p>') +
-      offerOpening(p) +
-      (c ? '<button class="link quiet" data-act="partner-check" data-v="undo" ' + d + '>' + esc(c.undo) + '</button>' : '') + '</div>';
+      offerOpening(p) + '</div>';
   }
   // 0.81 (config.partner.opening): right under the button, what it takes to open there: how long, what to prepare, how much
-  // to deposit, and what if I change my mind. A friend of Jonathan's opened an account during his service and got stuck
-  // because his ID card was at home: the last line is about that.
+  // to deposit, and what if I change my mind.
   function openingOn(p) { var O = CFG.partner && CFG.partner.opening; return !!(O && O.enabled && p && p.offer && (p.offer.opening || []).length); }
   function offerOpening(p) {
     if (!openingOn(p)) return '';
@@ -3256,23 +3192,22 @@
       return '<dt>' + esc((O.labels || {})[x.id] || '') + '</dt><dd>' + offerFill(p, x.text) + '</dd>';
     }).join('') + '</dl>' + (O.tip ? '<p>' + ICON.info + '<span>' + offerFill(p, O.tip) + '</span></p>' : '') + '</div>';
   }
-  // the open part of an offer: what it takes, the steps, the terms, the self-check and the link, the official terms, regulation
+  // the open part of an offer: what it takes, the link, the steps, the terms, the official terms, regulation
   function offerBody(p, optionId, place, noTiles) {
     var o = p.offer, d = offerData(p, optionId, place);
     var tile = function (t, cls) {
       return '<div class="offer-tile ' + cls + '"><span>' + offerFill(p, t.label) + '</span><b>' + ltr(offerFill(p, t.value)) + '</b><span>' + offerFill(p, t.note) + '</span></div>';
     };
-    var lf = linkFirst();
     var tiles = o.need && o.get && !noTiles ? '<div class="offer-tiles">' + tile(o.need, 'need') + tile(o.get, 'get') + '</div>' : '';
     var steps = (o.steps || []).length ? '<div class="offer-steps-wrap"><b class="offer-sub">' + offerFill(p, o.stepsTitle || 'איך זה עובד') + '</b><ol class="offer-steps">' +
         o.steps.map(function (t, i) { return '<li><span class="offer-step-n" aria-hidden="true">' + (i + 1) + '</span><span>' + offerFill(p, t) + '</span></li>'; }).join('') + '</ol></div>' : '';
     var terms = (o.terms || []).length ? '<ul class="offer-terms">' + o.terms.map(function (t) { return '<li>' + offerFill(p, t) + '</li>'; }).join('') + '</ul>' : '';
-    var caution = o.caution && (lf || !o.check || !selfCheck()) ? '<p class="offer-caution">' + ICON.info + '<span>' + offerFill(p, o.caution) + '</span></p>' : '';
+    var caution = o.caution ? '<p class="offer-caution">' + ICON.info + '<span>' + offerFill(p, o.caution) + '</span></p>' : '';
     var gate = offerGate(p, optionId, place);
     // 0.81.1 (Jonathan, 28.12: "יש הרבה טקסט"): what is needed to open stays in sight, the steps and the terms of the benefit wait behind one line
     // 0.78 link first: the disclosure and the link open the offer, the warning right under them, then the steps and the terms
     var body = '<div class="offer-body">' +
-      (lf ? tiles + gate + caution + (openingOn(p) && steps + terms ? '<details class="offer-more offer-all"><summary><span>' + esc(CFG.partner.opening.all) + '</span>' + ICON.chevron + '</summary>' + steps + terms + '</details>' : steps + terms) : tiles + steps + terms + caution + gate) +
+      tiles + gate + caution + (openingOn(p) && steps + terms ? '<details class="offer-more offer-all"><summary><span>' + esc(CFG.partner.opening.all) + '</span>' + ICON.chevron + '</summary>' + steps + terms + '</details>' : steps + terms) +
       (/^https:\/\//.test(p.termsUrl || '') ? '<div class="offer-foot">' +
         (p.termsChecked ? '<p>התנאים נבדקו ב-' + ltr(esc(p.termsChecked)) + '.' + (o.change ? ' ' + offerFill(p, o.change) : '') + '</p>' : '') +
         '<a class="offer-link" href="' + esc(p.termsUrl) + '" target="_blank" rel="noopener" data-act="partner-terms" ' + d + '>' + offerFill(p, o.termsLink || 'התנאים המלאים') + ICON.ext + '</a></div>' : '') +
@@ -3333,7 +3268,6 @@
     var back = '<button class="link" data-act="unit" data-id="' + esc(P.unitId) + '">' + esc(P.doneBack || 'להשוואה בין שלוש האפשרויות') + '</button>';
     if (a === 'later') return '<div class="intent later">' + ICON.info + '<span>' + esc(P.doneLater || '') + ' <button class="link" data-act="unit" data-id="' + esc(P.unitId) + '">להשוואה</button></span></div>';
     if (a !== 'soon') return '';
-    if (vipLocked()) return vipLockedBox('');
     ps.forEach(function (p) {
       if (offerSeen[p.id + l.id]) return;
       offerSeen[p.id + l.id] = true;
@@ -3352,9 +3286,11 @@
 
   // the neutral three-options comparison on the unit page (in lessons and in the home cards never; on the done screen
   // only the offer, through offerCard). In each option: title, text, who earns, the lesson, and an offer tray last.
-  var partnerCardSeen = false;
-  function compareCard(u) {
+  // place = where it was opened from: the unit page, or (0.89) the card on home / the discharge reminder
+  var partnerCardSeen = {};
+  function compareCard(u, place) {
     var P = CFG.partner;
+    place = place || 'unit_sheet';
     if (!P || !(P.showComparison || P.enabled) || String(u.id) !== String(P.unitId) || !(P.options || []).length) return '';
     var all = livePartners();
     var items = P.options.map(function (o) {
@@ -3364,14 +3300,13 @@
         '<span class="chip ' + (ps.length ? 'gold' : 'plain') + '">' + esc(ps.length > 1 && P.paidLineMany ? P.paidLineMany : ps.length ? P.paidLine : P.unpaidLine) + '</span>' +
         (shown(l) ? '<button class="link" data-act="preview" data-id="' + esc(l.id) + '">לשיעור "' + esc(l.title) + '"</button>' : '') +
         (plain.length ? '<p class="cmp-partners">אפשר לפתוח אצל: ' + plain.map(function (p) {
-          return '<a class="link" href="' + esc(p.url) + '" target="_blank" rel="noopener sponsored" data-act="partner-link" data-id="' + esc(p.id) + '" data-option="' + esc(o.id) + '" data-place="unit_sheet">' + esc(p.name) + '</a>';
+          return '<a class="link" href="' + esc(p.url) + '" target="_blank" rel="noopener sponsored" data-act="partner-link" data-id="' + esc(p.id) + '" data-option="' + esc(o.id) + '" data-place="' + esc(place) + '">' + esc(p.name) + '</a>';
         }).join(', ') + '</p>' : '') +
         (ps.length ? '<p class="fine">' + esc(P.notRanking || 'זה לא דירוג. כדאי להשוות תעריפונים לפני שבוחרים.') + '</p>' : '') +
-        (offers.length && vipLocked() ? vipLockedBox('') // 0.74
-          : offers.length > 1 && P.table && P.table.enabled ? '<div class="cmp-table">' + offerTable(offers, 'unit_sheet') + '</div>'
-          : offers.map(function (p) { return partnerOffer(p, o.id, 'unit_sheet'); }).join('')) + '</li>';
+        (offers.length > 1 && P.table && P.table.enabled ? '<div class="cmp-table">' + offerTable(offers, place) + '</div>'
+          : offers.map(function (p) { return partnerOffer(p, o.id, place, true); }).join('')) + '</li>';
     }).join('');
-    if (!partnerCardSeen) { partnerCardSeen = true; track('partner_card_viewed', { unit_id: u.id, partners: all.length, comparison_only: !all.length }); }
+    if (!partnerCardSeen[place]) { partnerCardSeen[place] = true; track('partner_card_viewed', { place: place, unit_id: u.id, partners: all.length, comparison_only: !all.length }); }
     // partners with an offer card carry their disclosure next to their link, so it is not repeated here
     var disc = [];
     all.forEach(function (p) { var t = p.disclosure || P.disclosure; if (!p.offer && t && disc.indexOf(t) < 0) disc.push(t); });
@@ -3381,100 +3316,14 @@
       '<p class="fine">קודם קרן חירום, ורק אז כסף שלא יידרש בשנים הקרובות.</p></section>';
   }
 
-  // the profile card (config.partner.profile, 0.25): the same offer trays as the comparison, folded. Locked until
-  // minXp points or one of orLessons is done, whichever comes first; locked shows no names and no links.
-  var acctSeen = '';
-  function acctUnlock() {
-    var C = CFG.partner && CFG.partner.profile;
-    if (!C) return null;
-    var ls = (C.orLessons || []).map(function (id) { return BY_ID[id]; }).filter(shown);
-    // 0.37.1: a team device (Jonathan 19.11: "לחשבון אדמין הכל פתוח") sees the offers without the points
-    var open = S.team || S.xp >= (C.minXp || 0) || ls.some(function (l) { return isDone(l.id); });
-    return { open: open, lessons: ls, toGo: Math.max(0, (C.minXp || 0) - S.xp), level: levelIndex(C.minXp || 0) + 1 };
-  }
-  // ---------- 0.74: the offers as something you earn (config.partner.vip) ----------
-  // Jonathan 25.12 ("exclusive offer mockup, טוב מאוד", with popups that push to one more lesson and to come back tomorrow):
-  // one dark card with the highest benefit in sight and a bar to it. It opens with the points (partner.profile.minXp).
-  // Popups over home: 'after' a lesson and 'back' on a new day, each at most once a day and only while it is locked;
-  // 'open' once. The choice of what to show lives on the device (VIP_KEY), not in the progress that moves between phones.
-  var VIP = (CFG.partner && CFG.partner.vip) || { enabled: false }, VIP_KEY = 'dribit.vip.v1';
-  // 0.78: plain = the offers in the app's own colors, not the dark green and gold box (Jonathan 27.12)
-  if (VIP.plain) document.documentElement.classList.add('vip-plain');
-  function vipPartners() { return livePartners().filter(function (p) { return p.offer; }); }
-  function vipOn() { return !!(VIP.enabled && CFG.partner.profile && CFG.partner.profile.enabled && vipPartners().length); }
-  function vipLocked() { return vipOn() && !acctUnlock().open; }
-  function vipNeed() { return (CFG.partner.profile.minXp || 0); }
-  function vipSeen() { try { return JSON.parse(localStorage.getItem(VIP_KEY) || '{}') || {}; } catch (e) { return {}; } }
-  function vipMark(k, v) { var o = vipSeen(); o[k] = v; try { localStorage.setItem(VIP_KEY, JSON.stringify(o)); } catch (e) { /* ignore */ } }
-  function vipText(t) {
-    var ps = vipPartners(), num = function (x) { return +String(x || '').replace(/[^0-9]/g, '') || 0; };
-    var top = ps.slice().sort(function (a, b) { return num(b.offer.bonus) - num(a.offer.bonus); })[0];
-    return fillIn(t, { left: fmt(acctUnlock().toGo), need: fmt(vipNeed()), max: top.offer.bonus, deposit: String(top.offer.deposit).replace(/ /g, '\u00a0'), partners: heAnd(ps.map(function (p) { return p.name; })) });
-  }
-  function vipCard(locked, tilt) {
-    return '<div class="vip-card' + (locked ? ' locked' : '') + (tilt ? ' tilt' : '') + '">' +
-      '<span class="vc-top"><span>' + esc(VIP.brand) + '</span>' + (locked ? ICON.lock : ICON.unlock) + '</span>' +
-      '<b class="vc-sum">' + (locked ? vipText(VIP.sum) : esc(VIP.name)) + '</b>' +
-      '<span class="vc-sub">' + vipText(locked ? VIP.sub : VIP.openSub) + '</span>' +
-      '<span class="vc-logos">' + vipPartners().map(partnerLogo).join('') + '</span></div>';
-  }
-  function vipBar() {
-    return '<div class="vip-bar"><span class="bar gold"><i style="width:' + fillPct(S.xp / Math.max(1, vipNeed())) + '%"></i></span>' +
-      '<span class="vb-num">' + fmt(S.xp) + ' מתוך ' + fmt(vipNeed()) + ' נקודות</span></div>';
-  }
-  // about how many lessons are left, and the one true reason to come tomorrow: from a streak of N days points count more
-  function vipHint() {
-    var tier = sbTiers().filter(function (t) { return t.days > currentStreak(); })[0];
-    return lessonsToGo(acctUnlock().toGo) + (tier ? ' ברצף של ' + tier.days + ' ימים כל שיעור נותן ' + timesText(tier.times) + ' נקודות.' : '');
-  }
-  function vipFine() { return '<p class="fine vip-fine">' + esc(CFG.partner.doneEyebrow) + '</p>'; }
-  function vipKind() {
-    if (!vipOn() || !VIP.popups || S.team || !S.status) return null;
-    var seen = vipSeen(), t = dayKey();
-    if (!vipLocked()) return seen.o ? null : 'open';
-    if (seen.o) vipMark('o', null); // the progress was reset: the card can be earned again
-    if (!doneCount() || !shown(currentLesson())) return null;
-    if (todayXp() > 0) return seen.a === t || doneCount() < (VIP.afterLessons || 1) ? null : 'after';
-    return S.firstDay !== t && seen.b !== t ? 'back' : null;
-  }
-  // gets: what else the same level opened (from the level-up sheet, which this one replaces)
-  function vipSheet(kind, gets) {
-    var cur = currentLesson(), can = !!cur && enCanStart(), open = kind === 'open';
-    openAsked = true;
-    vipMark(open ? 'o' : kind === 'after' ? 'a' : 'b', open ? 1 : dayKey());
-    if (open) track('vip_unlocked', { by: S.xp >= vipNeed() ? 'points' : 'lesson', lessons_done: doneCount(), days_since_first: daysBetween(S.firstDay, dayKey()), $set: { vip_open: true } });
-    track('vip_popup_shown', { kind: kind, to_go_band: open ? null : pointsBand(acctUnlock().toGo), lessons_done: doneCount(), day_n: daysBetween(S.firstDay, dayKey()), can_start: can });
-    var go = function (label) {
-      return can ? '<button class="btn gold" data-act="vip-lesson" data-kind="' + kind + '" data-id="' + esc(cur.id) + '">' + ICON.play + esc(label) + '</button>'
-        : '<button class="btn gold" data-act="vip-later" data-kind="' + kind + '">' + esc(VIP.tomorrow) + '</button>';
-    };
-    if (open) {
-      sfx.level(); buzz([30, 40, 70], 'success'); confetti(true);
-      var byPts = S.xp >= vipNeed();
-      openSheet('<div class="vip-pop open"><h3>' + esc(VIP.openTitle) + '</h3>' + (byPts ? '<p class="lead">' + vipText(VIP.openLead) + '</p>' : '') + vipCard(false, true) +
-        (gets ? '<div class="vip-gets"><span>ועוד נפתח לך</span><ul class="lu-gets">' + gets + '</ul></div>' : '') +
-        '<button class="btn gold" data-act="vip-see" data-kind="open">' + esc(VIP.see) + '</button>' +
-        '<button class="btn text" data-act="vip-later" data-kind="open">' + esc(VIP.later) + '</button>' + vipFine() + '</div>', 'vip-sheet');
-      return;
-    }
-    openSheet('<div class="vip-pop"><h3>' + vipText(kind === 'back' ? VIP.backTitle : VIP.lockedTitle) + '</h3>' + vipCard(true) + vipBar() +
-      '<p class="lead">' + vipHint() + '</p>' + go(kind === 'back' ? VIP.today : VIP.more) +
-      (can ? '<button class="btn text" data-act="vip-later" data-kind="' + kind + '">' + esc(kind === 'back' ? VIP.later : VIP.tomorrow) + '</button>' : '') + vipFine() + '</div>', 'vip-sheet');
-  }
-  function vipOffersSheet() {
-    var P = CFG.partner, ps = vipPartners();
-    openSheet('<div class="compare on-done vip-offers"><h3>' + esc(VIP.name) + '</h3><div class="eyebrow">' + esc(P.doneEyebrow) + '</div>' +
-      standCard('vip') + offerList(ps, 'vip', true) + '<p class="fine">' + esc(P.notRanking) + '</p>' +
-      '<button class="btn text" data-act="close-sheet">סגירה</button></div>', 'tall vip-sheet');
-  }
-  // the locked card on a page (the profile, the done screen of an investing lesson, the comparison)
-  function vipLockedBox(btn) {
-    return '<div class="vip-box"><b class="vb-title">' + vipText(VIP.lockedTitle) + '</b>' + vipCard(true) + vipBar() + '<p class="vb-hint">' + vipHint() + '</p>' + (btn || '') + vipFine() + '</div>';
-  }
+  // ---------- the offers card on the profile (config.partner.profile, 0.25) ----------
+  // Open to everyone since 0.86.2: the lock by points (0.25, 0.74) and its popups are gone (0.91).
+  var acctSeen = false;
+  function offersOn() { return !!(CFG.partner && CFG.partner.profile && CFG.partner.profile.enabled && livePartners().some(function (p) { return p.offer; })); }
 
   // ---------- 0.78: "איפה אתם עומדים היום?" above the offers (config.partner.stand) ----------
   // One question and never a gate: the offers stay under it whatever the answer. It takes the place of the deposit
-  // question that sat inside every offer (linkFirst). The answer is kept on the device (S.stand) and can be changed.
+  // question that sat inside every offer. The answer is kept on the device (S.stand) and can be changed.
   // Each answer has its own short way on: our WhatsApp, "what scares you most?" with a short answer per fear, "when
   // will you have money aside?" with the emergency-fund lesson, or nothing (comparing: the offers are right there).
   var ST = (CFG.partner && CFG.partner.stand) || {}, standPrev = null;
@@ -3501,19 +3350,165 @@
       }).join('') + '</div></div>';
     }
     var more = '';
-    if (cur.id === 'want' && ST.want) more = '<p class="stand-p">' + esc(ST.want.text) + '</p>' + helpLink(ST.want.wa, ST.want.waText, 'stand_want');
+    if (cur.id === 'want' && ST.want) more = '<p class="stand-p">' + esc(ST.want.text) + '</p>' + helpLink(ST.want.wa, ST.want.waText, 'stand_want') + standAmount(place);
     else if (cur.id === 'afraid' && ST.afraid && (ST.afraid.options || []).length) {
       var f = optById(ST.afraid.options, st.fear);
       more = '<b class="stand-q2">' + esc(ST.afraid.q) + '</b>' + standChips('partner-stand-fear', ST.afraid.options, st.fear, place) +
         (f ? '<p class="stand-p">' + esc(f.text) + '</p>' + (f.wa ? helpLink(ST.afraid.wa, ST.afraid.waText, 'stand_fear') : '') + standLesson(BY_ID[f.lessonId]) +
-          (f.compare ? '<button class="link" data-act="unit" data-id="' + esc(CFG.partner.unitId) + '">' + esc(CFG.partner.doneBack) + '</button>' : '') : '');
+          (f.compare ? '<button class="link" data-act="unit" data-id="' + esc(CFG.partner.unitId) + '">' + esc(CFG.partner.doneBack) + '</button>' : '') + standAmount(place) : '');
     } else if (cur.id === 'later' && ST.later && (ST.later.options || []).length) {
       more = '<b class="stand-q2">' + esc(ST.later.q) + '</b>' + standChips('partner-stand-when', ST.later.options, st.when, place) +
-        (optById(ST.later.options, st.when) ? '<p class="stand-p">' + esc(ST.later.done) + '</p>' + standLesson(BY_ID[ST.later.lessonId]) : '');
+        (st.when === 'discharge' && (disRemOn() || disRemLive()) ? disRemAsk(place) : optById(ST.later.options, st.when) ? '<p class="stand-p">' + esc(ST.later.done) + '</p>' + standLesson(BY_ID[ST.later.lessonId]) : '');
     }
     return '<div class="stand done"' + dp + '><div class="stand-ans">' + ICON.check + '<span>' + esc(cur.label) + '</span></div>' + more +
       '<button class="link quiet" data-act="partner-stand" data-v="undo"' + dp + '>' + esc(ST.undo || 'לשנות את התשובה') + '</button></div>';
   }
+  // 0.89 (config.partner.stand.amount): a short survey after "I have money aside": how much could you deposit this year, in
+  // ranges. The answer changes nothing on the screen, and is kept under the key 'stand' next to the answer of lesson 5.2.
+  function standAmount(place) {
+    var C = ST.amount || {}, bands = CFG.investAmountBands || [], dp = ' data-place="' + esc(place) + '"';
+    if (!C.enabled || !bands.length) return '';
+    if (S.amount.stand) return '<div class="stand-ans">' + ICON.check + '<span>' + esc(C.thanks) + '</span></div>';
+    return '<b class="stand-q2">' + esc(C.q) + '</b><p class="stand-p">' + esc(C.note) + '</p><div class="stand-chips">' + bands.map(function (b) {
+      return '<button class="chip-btn" data-act="partner-stand-amount" data-v="' + esc(b.id) + '"' + dp + '>' + esc(b.label) + '</button>';
+    }).join('') + '</div><button class="link quiet" data-act="partner-stand-amount" data-v="skip"' + dp + '>' + esc(C.skip) + '</button>';
+  }
+
+  // ---------- 0.89: a reminder for the discharge (config.partner.stand.later.remind) ----------
+  // Whoever answered "after the discharge" can ask to be reminded: one tap, and the month of the discharge when the app does
+  // not know it yet (the "how much is left" tool may already have the enlistment date). From the first of that month one
+  // sheet over home says so, once. In the iPhone app, with the reminders on, the phone also shows one message that day.
+  // The month stays on the phone: the events carry only a range of months.
+  var DR = (ST.later && ST.later.remind) || {}, disRemPick = 0, disRemOwn = false; // disRemPick: how many months are offered (0 = not choosing). disRemOwn: a reminder was cancelled, so next time the person picks the month
+  function disRemOn() { return !!DR.enabled && leftSoldier(); } // who is asked
+  // a reminder that was set and was not shown yet. Someone who was discharged before the day still gets it (the grant comes
+  // up to 60 days later), and can still cancel it
+  function disRemLive() {
+    var r = S.disRem;
+    return !!(DR.enabled && S.status !== 'civ' && r && r.month && isDayKey(r.due) && !r.shown && daysBetween(r.due, dayKey()) <= (DR.untilDays || 60));
+  }
+  function disRemName(m) { return LEFT_MONTHS[+m.slice(5) - 1] + ' ' + m.slice(0, 4); }
+  function disRemKnown() {
+    if (disRemOwn || S.status === 'pre') return null; // the tool's list of years does not fit someone who is about to finish
+    var sp = leftSpan(leftState());
+    return sp && !sp.over && sp.dy ? sp.dy + '-' + ('0' + (sp.dm + 1)).slice(-2) : null;
+  }
+  function disRemAsk(place) {
+    var r = S.disRem, dp = ' data-place="' + esc(place) + '"', now = new Date(), opts = '';
+    var head = function (t) { return '<div class="stand-ask"><span class="rc-ic">' + ICON.bell + '</span><b>' + esc(t) + '</b></div>'; };
+    // only while it is still ahead: after it was shown (or its time passed) there is nothing left to promise
+    if (disRemLive()) {
+      var due = parseDay(r.due), ahead = dayKey() < r.due;
+      var first = r.due === r.month + '-01', mName = LEFT_MONTHS[due.getMonth()];
+      return (!ahead ? '<div class="stand-ans">' + ICON.bell + '<span>' + esc(DR.next) + '</span></div>' :
+        '<div class="stand-date"><span class="sd-cal" aria-hidden="true"><b>' + (first ? mName : due.getDate()) + '</b><small>' + (first ? due.getFullYear() : mName) + '</small></span><div>' +
+        '<b>' + (first ? fillIn(DR.set, { month: disRemName(r.month) }) : fillIn(DR.setDay, { date: due.getDate() + '.' + (due.getMonth() + 1) })) + '</b>' +
+        '<span>' + esc(IS_NATIVE && S.reminder && S.reminder.on ? DR.wherePhone : DR.whereApp) + '</span></div></div>') +
+        '<button class="link quiet" data-act="discharge-remind" data-v="off"' + dp + '>' + esc(DR.off) + '</button>';
+    }
+    if (r) return '<p class="stand-p">' + esc(ST.later.done) + '</p>' + standLesson(BY_ID[ST.later.lessonId]);
+    if (disRemPick) {
+      for (var i = 0; i < disRemPick; i++) {
+        var m = dayKey(new Date(now.getFullYear(), now.getMonth() + i, 1)).slice(0, 7);
+        opts += '<button class="chip-btn" data-act="discharge-month" data-v="' + m + '"' + dp + '>' + LEFT_MONTHS[+m.slice(5) - 1] + '<small>' + m.slice(0, 4) + '</small></button>';
+      }
+      return head(DR.when) + '<div class="stand-months" role="group" aria-label="' + esc(DR.when) + '">' + opts + '</div>' +
+        (disRemPick < 36 ? '<button class="link quiet" data-act="discharge-month" data-v="more"' + dp + '>' + esc(DR.more) + '</button>' : '');
+    }
+    return head(DR.q) + '<div class="stand-row"><button class="btn" data-act="discharge-remind" data-v="yes"' + dp + '>' + esc(DR.yes) + '</button>' +
+      '<button class="btn text" data-act="discharge-remind" data-v="no"' + dp + '>' + esc(DR.no) + '</button></div>';
+  }
+  function disRemSet(month, known, place) {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month || '')) return;
+    var today = dayKey(), first = month + '-01', n = (+month.slice(0, 4) - +today.slice(0, 4)) * 12 + (+month.slice(5) - +today.slice(5, 7));
+    disRemPick = 0;
+    // a discharge in this very month: a week from now
+    S.disRem = { month: month, due: first > today ? first : dayKey(addDays(parseDay(today), 7)), day: today, shown: null };
+    save();
+    track('discharge_reminder_set', { months_band: n < 3 ? '0-2' : n < 6 ? '3-5' : n < 12 ? '6-11' : '12+', known: !!known, place: place || null, reminders_on: !!(S.reminder && S.reminder.on) });
+    if (IS_NATIVE) nativeReminderPlan();
+  }
+  function disRemClear() {
+    // true = one was still waiting (a reminder that was already shown is not a cancelled one)
+    var had = !!(S.disRem && S.disRem.month), live = disRemLive();
+    S.disRem = null; disRemPick = 0;
+    if (had) { save(); if (IS_NATIVE) nativeReminderPlan(); }
+    return live;
+  }
+  function disRemDue() {
+    return disRemLive() && dayKey() >= S.disRem.due;
+  }
+  // one message on the phone, planned together with the daily reminders (each plan replaces the one before it).
+  // The id has no month in it, because a tap on the message sends the id
+  function disRemItem() {
+    var r = S.disRem;
+    if (!disRemLive()) return [];
+    var at = parseDay(r.due); at.setHours(+RCFG.hour || 18, 0, 0, 0);
+    return at.getTime() > Date.now() + 60000 ? [{ id: 'discharge', kind: 'discharge', at: at.getTime(), title: DR.pushTitle, body: DR.pushBody }] : [];
+  }
+  function disRemSheet(from) {
+    var r = S.disRem;
+    if (!disRemLive()) return;
+    openAsked = true; askOpenedAt = Date.now();
+    r.shown = dayKey(); save();
+    if (IS_NATIVE) nativeReminderPlan(); // the message planned for this evening is not needed any more
+    track('discharge_reminder_shown', { from: from || 'home', days_since_set: isDayKey(r.day) ? daysBetween(r.day, dayKey()) : null, lessons_done: doneCount() });
+    flush();
+    var tool = toolInfo('discharge');
+    openSheet('<div class="follow" data-follow="discharge"><div class="ask-ic">' + ICON.bell + '</div><h3>' + esc(DR.title) + '</h3>' +
+      '<div class="dr-line"><div><i>' + ICON.gradCap + '</i><b>' + esc(DR.from) + '</b></div><span>' + esc(DR.gap) + '</span><div class="to"><i>' + ICON.coinStack + '</i><b>' + esc(DR.to) + '</b></div></div>' +
+      '<p class="lead">' + esc(DR.lead) + '</p>' +
+      (tool && tool.open ? '<button class="btn" data-act="tool" data-id="discharge" data-from="discharge_reminder">' + esc(DR.calc) + '</button>' : '') +
+      '<button class="btn ghost" data-act="home-offer" data-from="discharge_reminder">' + esc(DR.compare) + '</button>' +
+      '<button class="btn text" data-act="close-sheet">' + esc(DR.later) + '</button></div>', 'ask-follow');
+    followFocus();
+  }
+
+  // ---------- 0.89: the comparison on home, near the discharge and after it (config.partner.homeCard) ----------
+  // For the statuses in the config only, from minDays active days, and only when no other card is on home. A tap opens the
+  // comparison of the investing unit by itself. "Not now", and a tap too, put the card away for hideDays days.
+  // Home opens on the card only until it was seen once. After that it opens on the next lesson, as always (calmPath).
+  var HOME_OFFER_KEY = 'dribit.homeOffer.v1', HOME_OFFER_SEEN = 'dribit.homeOfferSeen.v1', homeOfferSeen = false;
+  function homeOffer() {
+    var P = CFG.partner, C = P && P.homeCard;
+    if (!C || !C.enabled || (C.statuses || []).indexOf(S.status) < 0 || !doneCount() || (S.seenDays || 0) < (C.minDays || 0) || !compareUnit()) return '';
+    try { var x = localStorage.getItem(HOME_OFFER_KEY); if (isDayKey(x) && daysBetween(x, dayKey()) < (C.hideDays || 30)) return ''; } catch (e) { return ''; }
+    if (!homeOfferSeen) setTimeout(homeOfferWatch, 0);
+    var before = false;
+    try { before = !!localStorage.getItem(HOME_OFFER_SEEN); } catch (e) { /* ignore */ }
+    return '<div class="card reminder-card home-offer' + (before ? ' home-offer-seen' : '') + '"><div class="eyebrow">' + esc(livePartners().length ? C.eyebrow : 'השוואה · לא המלצה') + '</div><b class="ho-title">' + esc(C.title) + '</b>' +
+      '<div class="ho-tiles">' + (C.tiles || []).map(function (t) { return '<div class="ho-tile ' + esc(t.id) + '">' + (ICON[t.icon] || '') + '<span>' + esc(t.label) + '</span></div>'; }).join('') + '</div>' +
+      '<div class="row"><button class="btn" data-act="home-offer" data-from="home">' + esc(C.cta) + '</button><button class="btn text" data-act="home-offer-hide">' + esc(C.later) + '</button></div></div>';
+  }
+  // counted like the offers (offersWatch): only after a second on the screen with nothing over it, because home may glide
+  // past the card or open with a sheet on top. Looks once a second, and only while an unseen card is on home.
+  var homeOfferT = null;
+  function homeOfferWatch() {
+    if (homeOfferT) return;
+    var was = false;
+    homeOfferT = setInterval(function () {
+      var el = root.querySelector('.home-offer');
+      if (!el || homeOfferSeen) { clearInterval(homeOfferT); homeOfferT = null; return; }
+      if (!offerOnScreen(el)) { was = false; return; }
+      if (!was) { was = true; return; }
+      homeOfferSeen = true;
+      try { localStorage.setItem(HOME_OFFER_SEEN, dayKey()); } catch (e) { /* ignore */ }
+      track('partner_home_viewed', { partners: livePartners().length, lessons_done: doneCount() });
+    }, 1000);
+  }
+  function compareUnit() {
+    var P = CFG.partner;
+    return (P && (P.showComparison || P.enabled) && (P.options || []).length && UNITS.filter(function (u) { return String(u.id) === String(P.unitId); })[0]) || null;
+  }
+  function homeOfferHide() { try { localStorage.setItem(HOME_OFFER_KEY, dayKey()); } catch (e) { /* ignore */ } }
+  function homeOfferOpen(from) {
+    var u = compareUnit();
+    if (!u) return;
+    track(from === 'home' ? 'partner_home_tapped' : 'discharge_reminder_compare', { partners: livePartners().length, lessons_done: doneCount() });
+    if (from === 'home') { homeOfferHide(); if (view === 'home') render(); }
+    openSheet(compareCard(u, from === 'home' ? 'home_card' : 'discharge_reminder') + '<button class="btn text" data-act="close-sheet">סגירה</button>', 'tall compare-only');
+  }
+
   // every copy of the question on the page (the profile behind a sheet too) is drawn again in place, so an open offer
   // and the scroll stay where they are. from = the copy that was tapped: the focus goes back into it.
   function standRedraw(from) {
@@ -3526,7 +3521,7 @@
     if (b) { try { b.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
     try { offersWatch(); } catch (e) { /* ignore */ }
   }
-  // 0.78: an offer that was opened low on the screen is brought up, so its link is on the first screen (linkFirst)
+  // 0.78: an offer that was opened low on the screen is brought up, so its link is on the first screen
   function offerReveal(dt) {
     if (!dt || !dt.open || !dt.isConnected) return;
     var btn = dt.querySelector('.offer-act .btn');
@@ -3541,7 +3536,7 @@
   }
 
   // ---------- 0.78: "איך הלך עם פתיחת החשבון?" (config.partner.followup) ----------
-  // By 27.12 two people had tapped a partner's link, both stalled, and nothing in the app ever asked them what happened.
+  // Someone taps a partner's link and stalls: until now nothing in the app ever asked them what happened.
   // A tap on a link is now kept on the device (S.ptap). afterHours later, at the next open, one sheet over home asks how
   // it went; whoever got stuck says where and gets a link to our WhatsApp. Closed with no answer: once more after
   // againHours. "Not yet": once more after notyetDays. What the person did at the partner's is known only if they say so.
@@ -3621,23 +3616,9 @@
     if (!C || !C.enabled) return '';
     var ps = livePartners().filter(function (p) { return p.offer; });
     if (!ps.length) return '';
-    var u = acctUnlock(), head = '<div class="sk-head"><h2>' + esc(C.title) + '</h2>' +
-      (u.open ? '' : '<span class="chip">' + ICON.lock + 'נעול</span>') + '</div>';
-    if (acctSeen !== (u.open ? 'open' : 'locked')) {
-      acctSeen = u.open ? 'open' : 'locked';
-      // 0.45.3: the card is open to everyone (config.partner.profile.minXp 0); lessons_done tells who sees it early
-      track('partner_profile_viewed', { open: u.open, partners: ps.length, to_go_band: u.open ? null : pointsBand(u.toGo), lessons_done: doneCount() });
-    }
-    if (!u.open && vipOn()) return vipLockedBox(nextStepBtn('start').replace('class="btn"', 'class="btn gold"'));
-    if (!u.open) {
-      var lsn = u.lessons[0], pct = fillPct(S.xp / Math.max(1, C.minXp));
-      return '<div class="card acct-card locked">' + head + '<p class="fine">' + esc(C.lockedLead) + '</p>' +
-        '<span class="bar gold"><i style="width:' + pct + '%"></i></span>' +
-        '<p class="lock-note">' + ICON.lock + '<span>נפתח בשלב ' + u.level + ', עוד ' + plural(u.toGo, 'נקודה אחת', 'נקודות') + ' (' + lessonsToGo(u.toGo).replace(/\.$/, '') + ')' +
-          (lsn ? ', או מיד כשמסיימים את השיעור "' + esc(lsn.title) + '".' : '.') + '</span></p>' +
-        nextStepBtn('start') + '</div>';
-    }
-    return '<div class="card acct-card' + (vipOn() ? ' vip-box' : '') + '"><div class="compare on-done">' + head +
+    var head = '<div class="sk-head"><h2>' + esc(C.title) + '</h2></div>';
+    if (!acctSeen) { acctSeen = true; track('partner_profile_viewed', { open: true, partners: ps.length, lessons_done: doneCount() }); }
+    return '<div class="card acct-card offers-box"><div class="compare on-done">' + head +
       '<div class="eyebrow">' + esc(P.doneEyebrow || 'לא המלצה') + '</div>' +
       '<p class="lead">' + esc(ps.length > 1 ? C.openLead : P.doneLead) + '</p>' +
       // the eyebrow above already says "קישור הפניה · לא המלצה"; the chip repeated it, so the table version leaves it out
@@ -3659,13 +3640,14 @@
     return ps.length ? { C: C, ps: ps } : null;
   }
   function doneTeaser(s, l) {
-    var t = s.mode === 'lesson' && s.firstTime ? teaserInfo(l) : null;
+    var first = s.mode === 'lesson' && s.firstTime;
+    if (first && abArm('tease') === 'late') { l = teaserLate(s, l); if (!l) return ''; }
+    var t = first ? teaserInfo(l) : null;
     if (!t) return '';
-    if (teaserSeen[l.id] !== s) { teaserSeen[l.id] = s; track('partner_teaser_viewed', { lesson_id: l.id, place: 'done_teaser', locked: vipLocked(), partners: t.ps.length, lessons_done: doneCount() }); if (vipLocked()) vipMark('a', dayKey()); }
-    if (vipLocked()) return vipLockedBox(''); // 0.74: the button under it already goes on to the next lesson. The mark keeps the 'after' popup from repeating it on home
+    if (teaserSeen[l.id] !== s) { teaserSeen[l.id] = s; track('partner_teaser_viewed', { lesson_id: l.id, held: !!(s.lesson && s.lesson.id !== l.id), place: 'done_teaser', locked: false, partners: t.ps.length, lessons_done: doneCount() }); }
     var names = t.ps.map(function (p) { return p.name; });
     var who = heAnd(names);
-    // 0.45: the highest benefit in big type, three short lines and a full button (11 saw the old card, 2 tapped it)
+    // 0.45: the highest benefit in big type, three short lines and a full button
     var max = 0;
     t.ps.forEach(function (p) { var v = +String(p.offer.bonus || '').replace(/[^0-9]/g, ''); if (v > max) max = v; });
     var big = t.C.big && max ? '<div class="dt-big"><span class="dt-sum">' + fillIn(t.C.big, { max: fmt(max) + ' ₪' }) + '</span>' +
@@ -3677,6 +3659,27 @@
       '<b>' + esc(t.C.title) + '</b>' + big + pts +
       '<button class="btn' + (big ? '' : ' ghost') + '" data-act="teaser" data-id="' + esc(l.id) + '">' + ICON.coins + '<span>' + esc(t.C.cta) + '</span></button></div>';
   }
+  // 0.89 (config.teaserDaysTest): in the 'late' arm the card waits until the person was in the app on minDays days. A card
+  // that was held comes after the next lesson once they were, so the test is about when and not about whether.
+  // The lesson whose card this done screen shows, or null.
+  var TEASE_KEY = 'dribit.teaseHeld.v1';
+  function teaserLate(s, l) {
+    var min = +(CFG.teaserDaysTest || {}).minDays || 0, own = !!teaserInfo(l), held = null;
+    if ((S.seenDays || 0) < min) {
+      if (own && !s.teaseHeld) {
+        s.teaseHeld = true;
+        try { localStorage.setItem(TEASE_KEY, l.id); } catch (e) { /* ignore */ }
+        track('partner_teaser_held', { lesson_id: l.id, min_days: min, lessons_done: doneCount() });
+      }
+      return null;
+    }
+    if (s.teaseL) return BY_ID[s.teaseL] || null;
+    try { held = localStorage.getItem(TEASE_KEY); } catch (e) { /* ignore */ }
+    // never next to the offer that lesson 5.2 has of its own
+    var show = own ? l : (CFG.partner.offerLessons || []).indexOf(l.id) < 0 && held && teaserInfo(BY_ID[held]) ? BY_ID[held] : null;
+    if (show) { s.teaseL = show.id; try { localStorage.removeItem(TEASE_KEY); } catch (e) { /* ignore */ } }
+    return show;
+  }
   function teaserSheet(id, from) {
     var l = BY_ID[id], t = teaserInfo(l), P = CFG.partner;
     if (!t) return;
@@ -3684,7 +3687,7 @@
     openSheet('<div class="compare on-done teaser-sheet"><h3>' + esc(t.C.sheetTitle || t.C.title) + '</h3>' +
       '<div class="eyebrow">' + esc(P.doneEyebrow || 'לא המלצה') + '</div>' +
       '<p class="lead">' + esc(t.ps.length > 1 ? P.doneLeadMany : P.doneLead) + '</p>' +
-      (t.C.first && !(linkFirst() && t.ps.every(openingOn)) ? '<p class="offer-caution">' + ICON.info + '<span>' + esc(t.C.first) + '</span></p>' : '') +
+      (t.C.first && !t.ps.every(openingOn) ? '<p class="offer-caution">' + ICON.info + '<span>' + esc(t.C.first) + '</span></p>' : '') +
       standCard('done_teaser') + offerList(t.ps, 'done_teaser', true) +
       '<p class="fine">' + esc(P.notRanking) + '</p>' +
       '<button class="link" data-act="unit" data-id="' + esc(P.unitId) + '">' + esc(P.doneBack) + '</button>' +
@@ -3790,7 +3793,7 @@
   // press, and the one item to pick there.
   var IN_APP_BROWSER = /Instagram|FBAN|FBAV|FB_IAB|musical_ly|BytedanceWebview|TikTok|Line\//i.test(navigator.userAgent);
   // ---------- 0.33: out of Instagram's (or TikTok's) built-in browser ----------
-  // 17.11: of 7 people from Instagram 2 started a lesson, and the 3 who stayed in its built-in browser started none. In
+  // In
   // there progress is lost once the app closes, and neither the home-screen icon nor reminders work. A line on home and
   // the ask after a lesson open the same address in the phone's browser, with the progress (#x= / ?x=, taken in by boot).
   var IAB_NAME = { instagram: 'אינסטגרם', facebook: 'פייסבוק', tiktok: 'טיקטוק' }[IN_APP] || 'אפליקציה אחרת';
@@ -3813,8 +3816,7 @@
     u.hash = ''; u.searchParams.delete('x'); u.searchParams.set('source', 'inapp_exit');
     var code = S.onboarded && hasProgress() ? exportCode() : '';
     if (code) { if (inQuery) u.searchParams.set('x', code); else u.hash = 'x=' + code; }
-    // 0.40 (the fault check of 21.11: 3 of 28 new people were counted twice, once inside Instagram and once in the
-    // browser): the anonymous id goes along, so the browser continues as the same person (see adoptUid)
+    // 0.40: the anonymous id goes along, so the browser continues as the same person and is not counted twice (see adoptUid)
     if (S.share && /^[0-9a-f]{24}$/.test(S.uid)) u.searchParams.set('pu', S.uid);
     return u.href;
   }
@@ -4293,14 +4295,9 @@
     var r = levelInfo(S.xp);
     var opened = fromIdx != null ? toolsCrossed(fromIdx, r.i) : [];
     var colors = fromIdx != null ? skinsCrossed(fromIdx, r.i) : [];
-    var sk = colors[colors.length - 1] || null, skMore = colors.length > 1 ? colors[colors.length - 2] : null; // the highest leads
+    var sk = colors[colors.length - 1] || null; // the highest leads
     sfx.level();
     confetti(true);
-    var gain = '';
-    if (g && g.added) {
-      gain = g.added > 1 ? 'קיבלת ' + g.added + ' ימי חופש לרצף. יש לך עכשיו ' + g.held + '.'
-        : 'קיבלת יום חופש לרצף. יש לך עכשיו ' + (g.held === 1 ? 'יום חופש אחד.' : g.held + ' ימי חופש לרצף.');
-    } else if (g && g.atCap) gain = 'יש לך כבר ' + DO.maxHeld + ' ימי חופש לרצף, המקסימום, אז הפעם לא נוסף עוד אחד.';
     // 0.19 (Daniel: "המסך עלית לשלב הבא מבולגן"): one sheet for every level: the coin, the level, what opened as small
     // chips, and one button. The tool or the color is one tap away under it.
     var t = opened[0] || null, gets = '';
@@ -4309,7 +4306,6 @@
     colors.slice().reverse().forEach(function (c) { gets += '<li><span class="lu-ic">' + skinSw(c.id, '', 22) + '</span>צבע ' + esc(skinName(c.id)) + '</li>'; });
     if (g && g.added) gets += '<li><span class="lu-ic off">' + ICON.dayoff + '</span>' + (g.added > 1 ? g.added + ' ימי חופש לרצף' : 'יום חופש לרצף') + '</li>';
     buzz(t || sk ? [30, 40, 70] : 30, 'success');
-    if (VIP.popups && vipOn() && !S.team && S.status && !vipLocked() && !vipSeen().o) { vipSheet('open', gets); return; } // 0.74: this level opened the offers
     var glow = glowOn(); // 0.68: the big number, like the streak
     openSheet('<div class="level-up clean' + (glow ? ' glow' : '') + '"><div class="lvl-coin">' + ICON.star + '</div>' +
       (glow ? '<b class="lvl-num">' + r.n + '</b><h3>עלית שלב!</h3>' : '<h3>עלית לשלב ' + r.n + '!</h3>') +
@@ -4371,7 +4367,9 @@
         var rs = s.resumed, ago = rs.savedAt ? daysBetween(dayKey(new Date(rs.savedAt)), dayKey()) : 0;
         cameIn(l);
         // 0.76: a lesson the first open started by itself, come back to before anything was done in it: it starts now
-        if (s.held) heldSend('resume', startFrom || 'home');
+        // 0.88: the day after the calculator path the app comes back to it by itself: still nobody's act
+        if (s.held && startFrom === 'calc_return') { s.heldAt = Date.now(); s.heldFrom = startFrom; }
+        else if (s.held) heldSend('resume', startFrom || 'home');
         else track('lesson_resumed', { lesson_id: l.id, step_index: s.idx, step_count: s.steps.length, answered_before: rs.answered, jumped: rs.jumped, days_since: ago, from: startFrom });
         setView('lesson');
         if (rs.jumped || ago > 0) resumeToast(rs.answered, ago, rs.savedAt);
@@ -4401,7 +4399,11 @@
     if (l.f2on && l.flow && startFrom === 'done_next') session.opening = true;
     cameIn(l);
     // 0.76: a lesson that the first open started by itself waits for the person's first act in it (heldSend)
-    if (startFrom === 'first_open') { session.held = true; session.heldAt = Date.now(); setView('lesson'); return; }
+    // 0.88: the same on the day after the calculator path, when the app opens lesson 1 by itself ('calc_return')
+    if (startFrom === 'first_open' || startFrom === 'calc_return') {
+      session.held = true; session.heldAt = Date.now(); session.heldFrom = startFrom; session.firstOpen = startFrom === 'first_open';
+      setView('lesson'); return;
+    }
     if (SESS) SESS.lessons++;
     track('lesson_started', lessonStartProps(l, steps, restart, startFrom));
     fbdOut('התחלה של שיעור ' + l.id + ' ' + l.title); // 0.84: a feedback email that waited to see what comes next
@@ -4411,7 +4413,8 @@
   function lessonStartProps(l, steps, restart, from) {
     return { lesson_id: l.id, unit_id: l.unit.id, lesson_title: l.title, replay: isDone(l.id), restart: !!restart, from: from,
       lesson_order: LESSONS.indexOf(l) + 1, steps: steps.length, questions: steps.filter(function (x) { return x.kind !== 'screen'; }).length,
-      first_ever: !doneCount() && !S.lessonStartedOnce, $set_once: { first_lesson_started_day: dayKey(), first_lesson_started_id: l.id } };
+      first_ever: !doneCount() && !S.lessonStartedOnce, calc_sum: l.cpMine ? true : undefined, // 0.88: lesson 1 with the person's own grant
+      $set_once: { first_lesson_started_day: dayKey(), first_lesson_started_id: l.id } };
   }
   // 0.76: the first open of a new device goes straight into lesson 1 (boot), and nobody tapped anything to get there. So
   // that the reports keep meaning what they meant, the lesson counts as started from the person's first act in it: an
@@ -4426,7 +4429,7 @@
     s.held = false;
     if (onStartScreen()) { startEnded = true; track('start_screen_tapped', { seconds: startSecs(), taps: startTaps, from: 'first_open', screen: 'lesson' }); }
     if (S.obHeld) { S.obHeld = false; track('onboarding_done', onboardProps(l.id, 'first_open')); }
-    var p = lessonStartProps(l, s.steps, false, from || 'first_open'); // come back to from home: the button that was tapped there
+    var p = lessonStartProps(l, s.steps, false, from || s.heldFrom || 'first_open'); // come back to from home: the button that was tapped there
     p.held = how; p.held_sec = sec;
     if (SESS) SESS.lessons++;
     track('lesson_started', p);
@@ -4706,6 +4709,7 @@
   }
   function runBack(p) {
     var x = p.run;
+    if (p.mode === 'calc') return cpRunBack(x); // 0.88: the three questions of the calculator path
     if (!isRec(x) || !Array.isArray(x.steps) || ['practice', 'repair', 'skip'].indexOf(p.mode) < 0) return null;
     if (p.mode === 'repair' && !S.lostStreak) return null;
     var steps = unpackSteps(x.steps, null), u = p.mode === 'skip' ? unitById(x.unit) : null;
@@ -4731,11 +4735,11 @@
       notesId = p.notes;
     } else if (v === 'group') {
       if (!socTab() || !S.social.groups.some(function (g) { return g.code === p.group; })) return false;
-    } else if (!(v === 'practice' || v === 'profile' || (v === 'home' && p.tool) || (v === 'missions' && MISSIONS_ON) || (v === 'tools' && toolsTab()) || (v === 'friends' && socTab()))) return false;
+    } else if (!(v === 'practice' || v === 'profile' || (v === 'home' && p.tool) || (v === 'tools' && toolsTab()) || (v === 'friends' && socTab()))) return false;
     track('place_restored', { place: v, mode: p.mode || null, lesson_id: p.lesson || null, tool_id: p.tool || null, away_sec: Math.round((Date.now() - p.at) / 1000), open_source: OPEN_SOURCE });
     openAsked = true; // back in the middle of something: no popup in this open
     if (v === 'group') socOpenGroup(p.group, 'place'); else if (v === 'home') render(); else setView(v);
-    if (v === 'lesson' && session && session.held) { session.heldAt = Date.now(); startShown(); } // 0.76
+    if (v === 'lesson' && session && session.held) { session.heldAt = Date.now(); if (!cpOwed()) startShown(); } // 0.76 (0.88: not a first screen the day after the calculator path)
     if (p.y > 0) window.scrollTo(0, p.y);
     if (p.tool && TOOL_IDS.indexOf(p.tool) >= 0 && toolInfo(p.tool) && toolInfo(p.tool).open) {
       if (p.tool === 'left_at_discharge') { leftFrom = 'place'; leftSent = false; }
@@ -4754,7 +4758,7 @@
       '<button class="icon-btn" data-act="back" aria-label="אחורה"' + (session.idx === 0 ? ' disabled' : '') + '>' + ICON.back + '</button>' +
       '<div class="progress' + (session.combo >= 3 ? ' hot' : '') + '" role="progressbar" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100"><i data-w="' + fillPct(session.idx / stepCount()) + '" style="width:' +
         (session.barW != null ? session.barW : fillPct(session.idx / stepCount())) + '%"></i></div>' +
-      (session.mode === 'skip' ? skipLives() : '<div class="combo' + (fxRich() && session.combo >= 3 && step() && step().justChecked && step().right ? ' bump' : '') + '">' + (session.combo >= 3 ? ICON.flame + session.combo : '') + '</div>') + '</div>';
+      (session.mode === 'skip' ? skipLives() : '<div class="combo' + (session.combo >= 3 && step() && step().justChecked && step().right ? ' bump' : '') + '">' + (session.combo >= 3 ? ICON.flame + session.combo : '') + '</div>') + '</div>';
   }
 
   function unitOfStep(st) {
@@ -5073,7 +5077,7 @@
   function renderPlayer() {
     if (session.opening) return lessonOpen();
     var st = step();
-    var cls = 'player u' + unitOfStep(st) + (st.justChecked ? ' just' + (st.right ? ' got' : st.soft ? '' : st.near ? ' near' : ' miss') : '') + (session.mode === 'skip' ? ' skip-mode' : '') + (fxRich() ? ' fx-rich' : '');
+    var cls = 'player u' + unitOfStep(st) + (st.justChecked ? ' just' + (st.right ? ' got' : st.soft ? '' : st.near ? ' near' : ' miss') : '') + (session.mode === 'skip' ? ' skip-mode' : '') + ' fx-rich';
     // a question must stand on its own, so in the new flow its terms open every time, also when it comes back after the card
     // (Jonathan 23.12: "למה הפעם אני לא יכול ללחוץ על המילה קרדיט"). A card marks a term only the first time in the lesson.
     var seen = st.kind === 'q' && st.q.f2on ? Object.create(null) : glossSeen(), enter = stepEnter();
@@ -5097,7 +5101,10 @@
           (st.n + 1 === st.of && !session.lesson.flow ? 'לשאלות' : 'המשך') + '</button></div></div>');
     }
     return '<div class="' + cls + ' qt' + (session.idx % 4) + '">' + playerTop() +
-      '<div class="stage gutter' + enter + '">' + questionHead(st, seen) + questionBody(st) + legalLine(true) + '</div>' + questionFoot(st) + '</div>';
+      '<div class="stage gutter' + enter + '">' + questionHead(st, seen) + questionBody(st) + legalLine(true) +
+        // 0.88: the calculator path's way in, on the first question of the first open, until it is answered
+        (session.firstOpen && session.idx === 0 && !st.checked && cpEntryDue() ? '<div class="spacer"></div>' + cpEntryHtml('first') : '') +
+      '</div>' + questionFoot(st) + '</div>';
   }
 
   function afterPlayerRender() {
@@ -5153,9 +5160,11 @@
       : q.type === 'order' ? 'סידור לפי הסדר'
       : q.type === 'numeric' ? 'חישוב'
       : 'בחרו את התשובה הנכונה';
-    var peek = session.lesson && !st.review && !q.guess && seenScreens().length ? '<button class="peek" data-act="peek">' + ICON.book + 'להציץ בהסבר</button>' : '';
+    var peek = session.lesson && session.mode !== 'calc' && !st.review && !q.guess && seenScreens().length ? '<button class="peek" data-act="peek">' + ICON.book + 'להציץ בהסבר</button>' : '';
     // 0.71 (Jonathan 23.12): which unit and lesson this is, so a question that opens a lesson has a context. New flow only
     var where = q.f2on && session.mode === 'lesson' && !st.review ? '<div class="q-where">' + lessonWhere(session.lesson) + ' · ' + esc(session.lesson.title) + '</div>' : '';
+    // 0.88: the calculator path's three questions: "הכסף שלך בשחרור · שאלה 2 מתוך 3"
+    if (session.mode === 'calc') where = '<div class="q-where">' + esc(session.lesson.title) + ' · שאלה ' + (session.lesson.vQuestions.indexOf(q) + 1) + ' מתוך ' + session.lesson.vQuestions.length + '</div>';
     return where + '<div class="q-head"><div class="kicker' + (st.review || st.retry ? ' review' : '') + '">' + label + '</div>' + peek + '</div>' +
       (qStem(q).scenario ? '<div class="scenario"><span class="sc-ic">' + ICON.user + '</span><p>' + gl(qStem(q).scenario, seen) + '</p></div>' : '') +
       '<h2 class="q-prompt">' + gl(qStem(q).prompt, seen) + '</h2>';
@@ -5270,7 +5279,7 @@
         '<h3>' + esc(st.oops || 'כמעט') + '</h3>' + fix + '<p>' + esc(said) + '</p>' + srcLink(q, 'answer') + '</div></div>' +
         '<button class="btn gold" data-act="next">' + (cardNext ? 'בוא נראה למה' : 'המשך') + '</button></div>';
     }
-    var moreBtn = right && q.f2on && session.mode === 'lesson' && q.pre && !st.taught && !st.retry && !st.review && teachCard(q) && !cardInSteps(teachCard(q))
+    var moreBtn = right && q.f2on && lessonLike() && q.pre && !st.taught && !st.retry && !st.review && teachCard(q) && !cardInSteps(teachCard(q))
       ? ' <button class="more-link" data-act="teach-more">עוד הסבר' + ICON.chevron + '</button>' : ''; // 0.71: ends the sentence like "read more" (Jonathan: the grey pill looked switched off)
     // q.extra: an example in numbers for whoever wants one (Jonathan 23.12, "רק כאקסטרה"): closed until a tap, after any answer
     if (q.extra && !moreBtn && !st.extra) moreBtn = ' <button class="more-link" data-act="q-extra">' + esc(q.extra.label || 'דוגמה במספרים') + ICON.chevron + '</button>';
@@ -5333,7 +5342,7 @@
       if (SESS) SESS.answers++;
       var tc = teachCard(st.q);
       if (tc && !cardInSteps(tc)) session.steps.splice(session.idx + 1, 0, screenStep2(session.lesson, tc));
-      if ((session.preAgain || 0) < 2 && st.q.type !== 'match') {
+      if ((session.preAgain || 0) < 2 && st.q.type !== 'match' && session.mode !== 'calc') { // 0.88: the calculator path asks each of its three once
         session.preAgain = (session.preAgain || 0) + 1;
         var ag = buildQuestionStep(st.q); ag.taught = true; ag.again = true;
         // it comes back before the closing question of the lesson (the new situation), which stays last
@@ -5356,7 +5365,6 @@
       if (kc && !cardInSteps(kc)) session.steps.splice(session.idx + 1, 0, screenStep2(session.lesson, kc));
     }
     S.answered++;
-    fxNoteFirst();
     if (SESS) { SESS.answers++; if (!right) SESS.wrong++; }
     if (!right) session.wrong = (session.wrong || 0) + 1;
     if (!st.retry) {
@@ -5380,7 +5388,7 @@
       S.mistakes[st.q.id] = (S.mistakes[st.q.id] || 0) + 1;
       // a wrong answer comes back once at the end (not matching, and not in the streak rescue test)
       if (!st.retry && !st.again && st.q.type !== 'match' && session.mode !== 'repair' && session.mode !== 'skip') session.steps.push(buildQuestionStep(st.q, { retry: true }));
-      if (st.q.type === 'match' && fxRich()) fxSfx.pairsDone(); else sfx.wrong(); // the last tap of a matching question is always a right one
+      if (st.q.type === 'match') fxSfx.pairsDone(); else sfx.wrong(); // the last tap of a matching question is always a right one
     }
     // what was picked, so a popular wrong answer shows up in the data (positions and indexes only, no texts)
     var props = {
@@ -5406,20 +5414,6 @@
     }
     track('question_answered', props);
     save();
-  }
-
-  // after a right answer: sparkles, floating points and combo cheers
-  function celebrate(st) {
-    if (fxRich()) return celebrateRich(st);
-    if (!st.right) return;
-    var target = root.querySelector('.opt.right') || root.querySelector('.order-slots') || root.querySelector('.verdict .badge');
-    burst(target);
-    if (st.gain) floatText(target, '+' + st.gain);
-    if ([3, 5, 8, 12, 20].indexOf(session.combo) >= 0) {
-      var comboNow = session.combo; // the lesson can end before the timer (a fast "next" on the last question)
-      setTimeout(function () { sfx.combo(comboNow); }, 220);
-      toast(ICON.flame + '<b>' + session.combo + ' ברצף!</b><span>' + (session.combo >= 8 ? 'בלתי ניתן לעצירה' : session.combo >= 5 ? 'על הגל' : 'ממשיכים ככה') + '</span>', 'combo');
-    }
   }
 
   function check() {
@@ -5475,7 +5469,7 @@
     if (session.idx >= stepCount()) return finish();
     // 0.70: after two soft misses in a row the next card comes BEFORE its question, so the lesson never feels like a test
     var nx = step();
-    if (preOpen(nx) && !nx.checked && (session.preMiss || 0) >= 2) {
+    if (preOpen(nx) && !nx.checked && (session.preMiss || 0) >= 2 && session.mode !== 'calc') {
       var nc = teachCard(nx.q);
       nx.taught = true; session.preMiss = 0;
       if (nc && !cardInSteps(nc)) session.steps.splice(session.idx, 0, screenStep2(session.lesson, nc));
@@ -5540,7 +5534,6 @@
       S.lessons[l.id] = rec;
       S.inProgress = null;
       if (s.firstTime) { var nxl = currentLesson(); justMap = { done: [l.id], next: nxl ? nxl.id : null }; } // 0.42: the path shows it
-      if (checksOn() && !S.checks.start && doneCount() === 1 && !Object.keys(S.checks.done).length) S.checks.start = dayKey();
       // a friend's gift: the first lesson of someone who opened the app from an invite link (before the points, so a
       // level-up on lesson 1 reports the right count)
       if (DO.enabled && s.firstTime && S.giftPending && doneCount() === 1) {
@@ -5553,6 +5546,15 @@
       }
     }
     if (s.mode === 'practice') { s.enBefore = enOn() && !enFree() ? enNow() : null; s.enGain = enPracticeRefill(stepCount()); }
+    // 0.88: the three questions of the calculator path. No lesson is marked done; lesson 1, whether the first open only
+    // put it on the screen or it was left in the middle, starts tomorrow from its first question, with the person's sum
+    if (s.mode === 'calc') {
+      s.firstTime = !(S.cp && S.cp.done);
+      if (S.cp) S.cp.done = true;
+      S.inProgress = null;
+      var cl = cpL1();
+      if (cl) { cl.cpMine = false; cpPersonal(cl); }
+    }
     if (s.mode === 'skip') {
       s.passed = (s.wrong || 0) <= s.allowed && s.firstTryRight >= s.need;
       s.skippedIds = [];
@@ -5611,6 +5613,7 @@
     if (s.mode === 'lesson') {
       props.lesson_id = l.id; props.unit_id = l.unit.id; props.perfect = perfect;
       props.speed_bonus = !!s.speedBonus; props.first_time = s.firstTime;
+      if (l.cpMine) props.calc_sum = true; // 0.88: lesson 1 with the person's own grant, the day after the calculator path
       if (s.energy) { props.energy_free = s.energy.free; props.energy_left = s.energy.free ? null : s.energy.left; }
       var ntl = nextTool();
       if (toolList().length) { props.next_tool = ntl ? ntl.id : null; props.to_next_band = ntl ? pointsBand(toolPointsTo(ntl)) : null; }
@@ -5636,6 +5639,14 @@
       props.question_ids = s.steps.slice(0, s.firstTry).map(function (x) { return x.q.id; }).join(',');
       if (s.passed) props.$set = personNow();
       track(s.passed ? 'skip_test_passed' : 'skip_test_failed', props);
+    } else if (s.mode === 'calc') {
+      // bands only: the sums themselves never leave the device
+      props.place = s.from || null; props.questions = s.lesson.vQuestions.length; props.right = s.firstTryRight; props.first_time = !!s.firstTime;
+      props.soft_misses = s.steps.filter(function (x) { return x.kind === 'q' && x.soft; }).length;
+      props.cards_seen = s.steps.filter(function (x) { return x.kind === 'screen'; }).length;
+      props.grant_band = S.cp ? calcBand(S.cp.g) : null; props.streak_after = currentStreak();
+      props.$set = { calc_path_done_day: dayKey() };
+      track('calc_path_completed', props);
     } else {
       if (enPracticeOn()) { props.energy_gain = s.enGain || 0; props.energy_left = enFree() ? null : enNow(); }
       track('practice_completed', props);
@@ -5643,6 +5654,7 @@
     nativeReminderPlan();
     quietEnd('finished'); // 0.79: the quiet message spoke of a lesson that is finished now
     socQuiet(true); // 0.31: the group boards and refer-a-friend see the new points (the first lesson registers)
+    if (s.mode === 'calc') { cpEnd(s); return; } // 0.88: the hour for tomorrow, then "נתראה מחר"
     var lost = s.mode === 'skip' && !s.passed;
     // 0.50: after the first lesson the personal step comes first (the lesson is already saved and counted); the points
     // screen follows it (paEnd)
@@ -5713,7 +5725,7 @@
     countUp();
     if (s.streakUp) setTimeout(sfx.streak, 900);
     // 0.76: nothing slides over "נתראה מחר"; a new level reached in lesson 1 waits for home (tmGo)
-    if (s.levelUp && !seeYouOn(s)) setTimeout(function () { if (view === 'done' && !sheetOpen) levelUpSheet(s.levelGrant, s.levelFrom); }, 1500);
+    if (s.levelUp && !seeYouOn(s) && s.mode !== 'calc') setTimeout(function () { if (view === 'done' && !sheetOpen) levelUpSheet(s.levelGrant, s.levelFrom); }, 1500);
   }
 
   // ---------- 0.50: the personal step at the end of lesson 1 (config.practicalAction) ----------
@@ -5896,7 +5908,7 @@
     s.pa.stage = 'remind';
     openAsked = true; // no second popup over home in this open
     try { localStorage.setItem(DONE_ASK_KEY, dayKey()); } catch (e) { /* ignore */ } // and no second ask on leaving the done screen
-    s.pa.preview = remAskGroup() === 'preview' ? remPreviewItem() : null; // 0.60: the B side shows tomorrow's reminder
+    s.pa.preview = remPreviewItem(); // 0.60: tomorrow's reminder itself
     track('push_popup_shown', { state: 'off', placement: 'pa_goal', n: askCount('notif'), lessons_done: doneCount(), goal_set: !!g, goal: g ? g.id : null,
       preview_kind: s.pa.preview ? s.pa.preview.kind : null });
     if (!quiet) { viewIn = true; render(); window.scrollTo(0, 0); }
@@ -6081,8 +6093,7 @@
   }
 
   // ---------- 0.76: the turn for tomorrow (config.tomorrow) ----------
-  // The research of 26-27.12 on next-day return (Jonathan, 27.12: "לבנות עכשיו", fixes 1 to 4). Until now 30 of 213 new
-  // people left their first day with a reminder on, and lesson 1 ended on "השיעור הושלם!" with nothing waiting tomorrow.
+  // Fixes 1 to 4 of the work on next-day return. Until now lesson 1 ended on "השיעור הושלם!" with nothing waiting tomorrow.
   //  1. After the goal for tomorrow comes "מתי נבדוק מחר איך הלך?": three hours, one tap, and only then the phone's own
   //     permission question. Only in the iPhone app, where the phone itself shows the reminder and the hour can be kept;
   //     on the web the sender sends once an evening, so the yes or no question of 0.56 stays.
@@ -6119,9 +6130,9 @@
   function tmOtherOn() { return !!(TM.other && TM.other.enabled && TM.other.label); }
   function tmOtherNew(min, cur) { var a = tmMin((TM.other || {}).at); return { min: min != null ? min : a != null ? a : 18 * 60, open: !!cur, cur: !!cur }; }
   function tmOtherGo(min) { return esc(TM.other.button || '{t}').replace('{t}', ltr(hhmm(min))); }
-  function tmOtherHtml(O, place) {
+  function tmOtherHtml(O, place, label) { // label: 0.87, when the link that led here already said "שעה אחרת"
     if (!O || !tmOtherOn()) return '';
-    if (!O.open) return '<div class="tm-other"><button class="link" data-act="tm-other" data-v="' + place + '">' + esc(TM.other.label) + '</button></div>';
+    if (!O.open) return '<div class="tm-other"><button class="link" data-act="tm-other" data-v="' + place + '">' + esc(label || TM.other.label) + '</button></div>';
     return '<div class="tm-other open' + (O.cur ? ' first' : '') + '"><label><b>' + esc(TM.other.title || TM.other.label) + '</b>' +
       // the hour is written by us, as on every screen (17:25): the phone's own field, laid over it unseen, may say 5:25 PM
       '<span class="tm-clock"><i>' + hhmm(O.min) + '</i>' + ICON.chevron + '<input type="time" required value="' + hhmm(O.min) + '" data-act="tm-time" data-v="' + place + '"></span></label>' +
@@ -6203,34 +6214,92 @@
   }
   function tmTimeStart(s, quiet) {
     if (tmAskKind() !== 'pick') return false;
-    var opts = tmOptions(), g = s.paGoal ? paGoal(s.paGoal) : null, on = pushState() === 'on';
+    var opts = tmOptions(), g = s.paGoal ? paGoal(s.paGoal) : null, on = pushState() === 'on', one = tmOneOpt(s, on);
     if (!opts.length) return false;
-    s.pa.stage = 'time'; s.pa.opts = opts; s.pa.other = tmOtherNew(); s.pa.timeAt = Date.now(); s.pa.busy = false;
+    if (one) opts = [one];
+    s.pa.stage = 'time'; s.pa.opts = opts; s.pa.one = !!one; s.pa.more = false; s.pa.other = tmOtherNew(); s.pa.timeAt = Date.now(); s.pa.busy = false;
     openAsked = true; // no second popup over home in this open
     try { localStorage.setItem(DONE_ASK_KEY, dayKey()); } catch (e) { /* ignore */ } // and no second ask on leaving a done screen today
     track('time_pick_shown', { goal_set: !!g, options: opts.map(function (o) { return o.id; }).join(','), hour_now: new Date().getHours(), reminders_on: on,
-      lesson_id: s.lesson ? s.lesson.id : null, reask: !!s.pa.reask }); // 0.79: reask = the second ask (every event carries the streak)
+      lesson_id: s.lesson ? s.lesson.id : null, reask: !!s.pa.reask, ask: tmAskForm(s) }); // 0.79: reask = the second ask (every event carries the streak)
+    if (!on && !s.pa.reask && s.mode !== 'calc' && tmMin(ONE.at) != null) abSeen('ask1'); // 0.90: the screen the one-offer test changes, both groups
     // the same funnel as every other reminder ask: push_popup_shown, then reminder_ask_result
     if (!on) track('push_popup_shown', { state: 'off', placement: s.pa.reask ? 'streak' : 'time_pick', n: askCount('notif'), lessons_done: doneCount(), goal_set: !!g, goal: g ? g.id : null });
     if (!quiet) { viewIn = true; render(); window.scrollTo(0, 0); }
     return true;
   }
+  // --- 0.87: one ready offer (config.oneOfferTest; Jonathan, 30.12: "להכין עכשיו, להעלות אחרי 1.1") ---
+  // Of 497 new people who saw the three hours, 178 left with no reminder and about 74 picked an hour and then refused the
+  // phone's question. The 'one' group gets a single offer tied to the goal ("מחר ב-20:00 נבדוק אם עמדת ביעד"), with tomorrow's
+  // message drawn on a phone and one button. "שעה אחרת" opens the three hours, as they were. While the phone asks, the screen
+  // says what is left to do. The second ask (reask) and someone whose reminder is already on keep the three hours.
+  var ONE = CFG.oneOfferTest || {};
+  function tmOneOpt(s, on) {
+    var m = tmMin(ONE.at);
+    // 0.88: the calculator path keeps its own hour screen (three hours under the person's grant)
+    if (on || s.pa.reask || s.mode === 'calc' || m == null || abArm('ask1') !== 'one') return null;
+    return { id: 'eve', min: m, early: 0, label: '', note: '', def: true };
+  }
+  function tmAskForm(s) { return !s.pa.one ? 'three' : s.pa.more ? 'one_more' : 'one'; }
+  // tomorrow's message at that hour, from the same function that plans it. The goal's line says "the number that was locked
+  // yesterday", which nobody has seen yet at this point, so here it says the same thing from today's side
+  function tmOneMessage(min) {
+    try {
+      var d = new Date(), at = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, Math.floor(min / 60), min % 60, 0, 0).getTime();
+      var r = reminderPersonal([{ id: 'preview', day: 1, slot: 0, at: at, pick: true, main: true }])[0];
+      if (!r) return null;
+      var g = r.kind === 'goal' && remGoalLocked() ? paGoal(S.pa.goal) : null;
+      return { t: r.title, b: g ? 'אמרת ' + remGoalSay(g) + '. ' + (ONE.locked || 'עונים, ונפתח מספר חדש.') : r.body };
+    } catch (e) { return null; }
+  }
+  function renderTimeOne(s, g) {
+    var o = s.pa.opts[0], h = hhmm(o.min), nx = currentLesson(), msg = tmOneMessage(o.min);
+    if (s.pa.asking) {
+      return '<div class="pa-wrap gutter tm-time tm-one"><div class="tm-top" role="status"><h1>' + esc(ONE.askTitle || 'נשאר רק לאשר באייפון') + '</h1>' +
+        '<p>' + esc(ONE.askLead || 'בלי האישור, ההודעה של מחר לא תגיע.') + '</p></div></div>';
+    }
+    var what = !g ? (nx ? 'ממשיכים לשיעור ' + (doneCount() + 1) : 'ממשיכים ללמוד') : g.share > 0 || g.id === 'cap' ? 'נבדוק אם עמדת ביעד' : 'נבדוק כמה יצא';
+    return '<div class="pa-wrap gutter tm-time tm-one">' +
+      '<div class="tm-top">' + (g ? '<span class="tm-goal">' + ICON.target + '<span>היעד שלך למחר: ' + tmGoalShort(g) + '</span></span>' : '') +
+        '<h1>מחר ב-<em>' + ltr(h) + '</em><br>' + what + '</h1></div>' +
+      '<div class="tm-phone" role="img" aria-label="' + esc('ההודעה של מחר ב-' + h + (msg ? ': ' + msg.t + '. ' + msg.b : '')) + '">' +
+        '<div class="tm-screen"><i></i><span>מחר</span><b>' + h + '</b></div>' +
+        (msg ? '<div class="tm-msg"><img src="icons/icon-192.png" alt="" width="40" height="40"><span><b>' + esc(msg.t) + '</b><span>' + esc(msg.b) + '</span></span></div>' : '') +
+      '</div>' +
+      '<button class="btn gold" data-act="tm-pick" data-i="0">' + ICON.bell + esc(ONE.yes || 'כן, להזכיר לי מחר') + '</button>' +
+      '<p class="tm-note">' + esc(ONE.note || 'האייפון ישאל אם לאשר. אפשר לכבות בכל רגע.') + '</p>' +
+      '<div class="pa-links"><button class="link" data-act="tm-more">' + esc(ONE.other || 'שעה אחרת') + '</button>' +
+        '<button class="link" data-act="tm-skip">' + esc(ONE.no || 'בלי תזכורת') + '</button></div></div>';
+  }
+  // "שעה אחרת" under the one offer: the three hours, on the same step
+  function tmMoreHours() {
+    var s = session;
+    if (!s || !s.pa || s.pa.stage !== 'time' || !s.pa.one || s.pa.more || s.pa.busy) return;
+    s.pa.more = true; s.pa.opts = tmOptions();
+    sfx.tap();
+    track('time_pick_more', { options: s.pa.opts.map(function (o) { return o.id; }).join(','), sec: tmSec(s) });
+    viewIn = true; render(); window.scrollTo(0, 0);
+  }
   function renderTime(s) {
+    if (s.pa.one && !s.pa.more) return renderTimeOne(s, s.paGoal ? paGoal(s.paGoal) : null);
     var g = s.paGoal ? paGoal(s.paGoal) : null, on = pushState() === 'on';
     // 0.79: asked once more with the streak alive (reaskStart): the streak leads, and the words are config.tomorrow.reask's
     var R = s.pa.reask ? TM.reask || {} : null, n = currentStreak();
+    // 0.88: after the calculator path the green line names what waits tomorrow, the person's own grant
+    var cp = s.mode === 'calc' ? cpSums() : null, CT = cp ? CP.time : null;
     return '<div class="pa-wrap gutter tm-time">' +
       '<div class="tm-top">' + (R ? '<span class="tm-goal tm-fire">' + ICON.flame + '<span>' + (n === 2 ? 'יומיים ברצף' : n + ' ימים ברצף') + '</span></span>'
+        : cp ? '<span class="tm-goal">' + ICON.target + '<span>' + esc(CT.chip).replace('{grant}', sumHtml(cp.g)) + '</span></span>'
         : g ? '<span class="tm-goal">' + ICON.target + '<span>היעד שלך למחר: ' + tmGoalShort(g) + '</span></span>' : '') +
-        '<h1>' + (R ? esc(R.title || 'מתי להזכיר לך מחר?') : g ? 'מתי נבדוק מחר איך הלך?' : 'מתי ממשיכים מחר?') + '</h1>' +
-        '<p>' + (R ? esc(R.lead || 'בוחרים שעה, ומקבלים הודעה אחת ביום.') : g ? 'בוחרים שעה, ומקבלים הודעה אחת על היעד שלך.' : 'בוחרים שעה, ומקבלים הודעה אחת שמזכירה להמשיך.') + '</p></div>' +
+        '<h1>' + (R ? esc(R.title || 'מתי להזכיר לך מחר?') : cp ? esc(CT.title) : g ? 'מתי נבדוק מחר איך הלך?' : 'מתי ממשיכים מחר?') + '</h1>' +
+        '<p>' + (R ? esc(R.lead || 'בוחרים שעה, ומקבלים הודעה אחת ביום.') : cp ? esc(CT.lead) : g ? 'בוחרים שעה, ומקבלים הודעה אחת על היעד שלך.' : 'בוחרים שעה, ומקבלים הודעה אחת שמזכירה להמשיך.') + '</p></div>' +
       '<div class="tm-opts">' + s.pa.opts.map(function (o, i) {
         return '<button class="tm-opt' + (o.def ? ' first' : '') + '" data-act="tm-pick" data-i="' + i + '"><span><b>' + esc(o.label) + '</b>' +
           (o.note ? '<span>' + esc(o.note) + '</span>' : '') + '</span><i>' + hhmm(o.min) + '</i></button>';
-      }).join('') + '</div>' + tmOtherHtml(s.pa.other, 'pick') +
+      }).join('') + '</div>' + tmOtherHtml(s.pa.other, 'pick', s.pa.more && ONE.exact) +
       '<p class="tm-note">הודעה מגיעה רק אם עוד לא למדת באותו יום. אפשר לכבות בכל רגע.</p>' +
       '<div class="spacer"></div>' +
-      '<button class="link tm-skip" data-act="tm-skip">' + (on ? 'להשאיר את התזכורת כמו שהיא' : 'בלי תזכורת, אזכור לבד') + '</button></div>';
+      '<button class="link tm-skip" data-act="tm-skip">' + (on ? 'להשאיר את התזכורת כמו שהיא' : s.pa.more ? esc(ONE.no || 'בלי תזכורת') : 'בלי תזכורת, אזכור לבד') + '</button></div>';
   }
   function tmPick(i) {
     var s = session, o = s && s.pa && s.pa.stage === 'time' && !s.pa.busy ? s.pa.opts[i] : null;
@@ -6244,10 +6313,12 @@
     S.remAt = { min: o.min, early: o.early, pick: o.id, day: dayKey() }; save();
     sfx.tap();
     track('time_pick_chosen', { option: o.id, hour: Math.floor(Math.max(0, o.min - o.early) / 60), is_default: !!o.def, goal_set: !!(s.paGoal && paGoal(s.paGoal)),
-      sec: tmSec(s), reminders_on: pushState() === 'on', reask: !!s.pa.reask, $set: { reminder_pick: o.id } });
+      sec: tmSec(s), reminders_on: pushState() === 'on', reask: !!s.pa.reask, ask: tmAskForm(s), $set: { reminder_pick: o.id } });
     if (pushState() === 'on') { nativeReminderPlan(); tmEnd(s); return; }
     [].forEach.call(root.querySelectorAll('.tm-opt'), function (b, j) { b.disabled = true; if (j === i) b.classList.add('picked'); }); // the phone's own question is up
     [].forEach.call(root.querySelectorAll('.tm-other input, .tm-other button'), function (b) { b.disabled = true; });
+    // 0.87: the phone's question comes up over a screen that says what it is for (nothing to say when it was allowed before)
+    if (s.pa.one && !s.pa.more && nativePerm !== 'granted') { s.pa.asking = true; render(); window.scrollTo(0, 0); }
     // 0.79: after the second ask the usual done screen follows, which does not name the hour, so 'time_reask' keeps the toast that does
     enableReminder(s.pa.reask ? 'time_reask' : 'time_pick', true, function () { if (session === s && s.pa) tmEnd(s); });
   }
@@ -6255,7 +6326,7 @@
     var s = session;
     if (!s || !s.pa || s.pa.stage !== 'time' || s.pa.busy) return;
     var on = pushState() === 'on', from = s.pa.reask ? 'time_reask' : 'time_pick';
-    track('time_pick_skipped', { goal_set: !!(s.paGoal && paGoal(s.paGoal)), sec: tmSec(s), reminders_on: on, reask: !!s.pa.reask });
+    track('time_pick_skipped', { goal_set: !!(s.paGoal && paGoal(s.paGoal)), sec: tmSec(s), reminders_on: on, reask: !!s.pa.reask, ask: tmAskForm(s) });
     if (!on) {
       // like "לא צריך" at the goal: the home reminder card waits a week (turning the reminder on clears it)
       S.reminderNo = { count: ((S.reminderNo && S.reminderNo.count) || 0) + 1, day: dayKey() }; save();
@@ -6267,7 +6338,7 @@
   function tmEnd(s) { s.pa = null; doneReveal(s, false, false); }
   // ---------- 0.79: the fifth fix of the same research (Jonathan, 27.12: "לבנות עכשיו"), the iPhone app only ----------
   // 1. One quiet message for someone who started the first lesson and left it in the middle (config.tomorrow.quiet).
-  //    Until now 115 of 213 new people never finished lesson 1, and nothing could reach them the next day. The phone has
+  //    Until now nothing could reach them the next day. The phone has
   //    a "quiet permission" that nobody is asked for: what arrives under it is only left in the notification list (no
   //    sound, no banner, nothing on the lock screen), with the phone's own "Keep" and "Turn Off" under it. The app takes
   //    it when the person starts the lesson by an act of their own (an answer, a step forward, a tap on the lesson),
@@ -6381,14 +6452,19 @@
   }
   function renderSeeYou(s) {
     var l = s.lesson, n = Math.max(1, currentStreak()), T = Math.max(2, Math.floor(+TM.target || 3));
-    var g = s.paGoal ? paGoal(s.paGoal) : null, keep = g ? tmKeep() : 0, when = tmWhen(), nx = currentLesson(), more = !!nx && chainNext(s);
+    // 0.88: the end of the calculator path's first day. No goal: what waits for tomorrow is the person's own grant, a year
+    // in the checking account or a year where it earns interest (lesson 1 opens it), and "עוד שיעור עכשיו" is lesson 1
+    var cp = s.mode === 'calc' ? cpSums() : null, CY = cp ? CP.seeYou : null;
+    var g = !cp && s.paGoal ? paGoal(s.paGoal) : null, keep = g ? tmKeep() : 0, when = tmWhen(), nx = currentLesson();
+    var more = s.mode === 'calc' ? !!nx && nx === cpL1() && enCanStart() : !!nx && chainNext(s);
     if (!s.syShown) {
       s.syShown = true; s.syAt = Date.now();
       if (keep > 0 && S.pa && !S.pa.lk) { S.pa.lk = true; save(); } // the number was shown locked: tomorrow it "opens"
-      track('see_you_shown', { lesson_id: l.id, goal_set: !!g, locked_number: keep > 0, reminders_on: pushState() === 'on', when: when === 'eve' ? 'evening' : when ? 'hour' : 'none',
-        pick: when && when !== 'eve' && S.remAt ? S.remAt.pick : null, next_lesson: nx ? nx.id : null, more_offered: more, streak: n, points: s.xp, level_up: !!s.levelUp });
+      track('see_you_shown', { lesson_id: l.id, goal_set: !!g, locked_number: keep > 0 || !!cp, reminders_on: pushState() === 'on', when: when === 'eve' ? 'evening' : when ? 'hour' : 'none',
+        pick: when && when !== 'eve' && S.remAt ? S.remAt.pick : null, next_lesson: nx ? nx.id : null, more_offered: more, streak: n, points: s.xp, level_up: !!s.levelUp,
+        calc_path: s.mode === 'calc' ? true : undefined });
       // the link to the next lesson is the old "לשיעור הבא" button: the same two events, so the old reading still works
-      if (more) track('done_next_shown', { lesson_id: l.id, lessons_done: doneCount(), status_set: !!S.status, see_you: true });
+      if (more && s.mode !== 'calc') track('done_next_shown', { lesson_id: l.id, lessons_done: doneCount(), status_set: !!S.status, see_you: true });
     }
     var dots = '';
     for (var i = 1; i <= T; i++) dots += '<i class="' + (i <= n ? 'on' : i === n + 1 ? 'next' : '') + '">' + (i <= n ? ICON.check : '') + '</i>';
@@ -6396,6 +6472,8 @@
     var rows = (g ? row('t', ICON.target, '<b>בודקים את היעד שלך: ' + tmGoalShort(g) + '</b><span>תשובה אחת, 10 שניות.</span>') : '') +
       (keep > 0 ? row('lock', ICON.lock, '<span class="sy-tag">נפתח מחר</span><b>כמה נשאר אצלך בארבעה שבועות ביעד?</b><span class="sy-blur" aria-hidden="true">000 ₪</span>') : '') +
       (nx ? row('f', ICON.flame, '<b>שיעור ' + (doneCount() + 1) + ', והרצף עולה ל-' + (n + 1) + '</b><span>' + tmLessonLine(nx) + '</span>') : '');
+    if (cp) rows = row('lock', ICON.lock, '<span class="sy-tag">' + esc(CY.tag) + '</span><b>' + esc(cpText(CY.lock, cp)) + '</b><span class="sy-blur" aria-hidden="true">000 ₪</span>') +
+      (nx ? row('f', ICON.flame, '<b>' + esc(cpText(CY.next, cp, { n: n + 1 })) + '</b><span>' + tmLessonLine(nx) + '</span>') : '');
     return '<div class="done-wrap gutter sy-wrap">' +
       '<div class="sy-hero"><span class="fl-ic" aria-hidden="true">' + ICON.flame + '</span>' +
         '<h1>יום ' + n + ' ברצף</h1>' +
@@ -6403,11 +6481,12 @@
         '<p>שיעור אחד ביום, והרצף גדל.</p></div>' +
       '<h2 class="sy-when">' + (when === 'eve' ? 'נתראה מחר בערב' : when ? 'נתראה מחר ב-<em>' + when + '</em>' : 'נתראה מחר') + '</h2>' +
       '<div class="sy-list">' + rows + '</div>' +
-      '<p class="sy-pts">' + ICON.coin + '<span><b dir="ltr" data-count="' + s.xp + '">+0</b> נקודות על השיעור הראשון</span></p>' +
+      (s.mode === 'calc' && !s.xp ? '' // 0.88: three guesses that all missed earn no points, so no "+0" line
+        : '<p class="sy-pts">' + ICON.coin + '<span><b dir="ltr" data-count="' + s.xp + '">+0</b> ' + (CY ? esc(CY.points) : 'נקודות על השיעור הראשון') + '</span></p>') +
       '<div class="spacer"></div>' +
       '<div class="done-foot sy-foot"><button class="btn flame" data-act="sy-go">אני בפנים, נתראה מחר</button>' +
         // 0.81: the lesson on investing the grant was the first one ever: this screen has no offers card, so a link leads to them
-        (l.side && teaserInfo(l) && !vipLocked() ? '<button class="btn ghost" data-act="teaser" data-id="' + esc(l.id) + '" data-from="see_you">' + esc(GA.offersButton || '') + '</button>' : '') +
+        (l.side && teaserInfo(l) ? '<button class="btn ghost" data-act="teaser" data-id="' + esc(l.id) + '" data-from="see_you">' + esc(GA.offersButton || '') + '</button>' : '') +
         (more ? '<button class="btn text" data-act="sy-more">עוד שיעור עכשיו</button>' : '') + '</div></div>';
   }
   function tmSeeSec(s) { return s && s.syAt ? Math.round((Date.now() - s.syAt) / 1000) : null; }
@@ -6431,6 +6510,8 @@
     sfx.tap();
     var id = s.lesson ? s.lesson.id : null;
     track('see_you_tapped', { button: 'more', lesson_id: id, sec: tmSeeSec(s), reminders_on: pushState() === 'on' });
+    // 0.88: after the calculator path the next lesson is lesson 1 itself (no status question before a first lesson)
+    if (s.mode === 'calc') { if (doneAskState() === 'browser') cpMore(); else doneAsk(cpMore); return; }
     track('done_next_tapped', { lesson_id: id, lessons_done: doneCount(), status_set: !!S.status, focus: false, see_you: true });
     // like "לשיעור הבא" on the old screen: inside Instagram or TikTok the second lesson comes before the "open in the browser" sheet
     if (doneAskState() === 'browser') chainGo('see_you'); else doneAsk(function () { chainGo('see_you'); });
@@ -6710,7 +6791,7 @@
     var s = session, l = s.lesson;
     if (s.mode === 'skip') return renderSkipDone();
     if (s.pa) return renderPa(s); // 0.50: the personal step of the first lesson comes before the points
-    if (seeYouOn(s)) return renderSeeYou(s); // 0.76: the first lesson ends on "נתראה מחר"
+    if (seeYouOn(s) || s.mode === 'calc') return renderSeeYou(s); // 0.76: the first lesson ends on "נתראה מחר" (0.88: and the calculator path)
     var r = levelInfo(S.xp);
     var title = s.levelUp ? 'עלית לשלב ' + r.n + '!'
       : s.mode === 'practice' ? 'התרגול הושלם'
@@ -6734,6 +6815,10 @@
     var fire = glow && ((s.streakUp && (s.mode === 'lesson' || s.mode === 'practice')) || (s.mode === 'repair' && s.passed));
     if (fire && s.mode !== 'repair') sub = s.goalHit ? 'עמדת ביעד היומי.' : 'שיעור אחד מחר, והרצף ממשיך.';
     var correctPts = s.xp - s.bonus - s.perfectBonus - s.speedBonus - (s.streakBonus || 0);
+    var upNext = s.mode === 'lesson' && S.status && !focus ? currentLesson() : null;
+    var upQ = !lean && upNext && l && upNext.id !== l.id ? nextQuestion(upNext) : '';
+    if (upQ) nextQuestionSeen(s, upNext);
+    var askNext = !!upQ && !chainNext(s);
     var nextAt = r.last ? null : toolsAtLevel(r.n + 1)[0] || null, nextSk = r.last ? null : skinsAtLevel(r.n + 1)[0] || null;
     var rows = '<li><span>תשובות נכונות</span><b>' + plus(correctPts) + '</b></li>';
     if (s.giftGiven > 0) rows = '<li class="gift"><span>' + ICON.dayoff + 'מתנה מחבר</span><b>' + daysOffText(s.giftGiven) + '</b></li>' + rows;
@@ -6764,10 +6849,11 @@
         '<div class="tile time"><div class="t-label">זמן</div><div class="t-val">' + ltr(clock(s.time)) + '</div></div>' +
       '</div>' +
       paDoneCard(s) + // 0.50: the goal for tomorrow, right after the personal step
-      (lean || focus ? '' : leftDoneCard(s)) + // 0.51: and the way from that step's number to the release calculator (0.56: not after lesson 1: 1 of 12 opened it)
+      (lean || focus ? '' : leftDoneCard(s)) + // 0.51: and the way from that step's number to the release calculator (0.56: not after lesson 1)
       (fdg && !lean ? firstDayCard(s, fdg, fdgN) : '') + // 0.56: after lesson 1 the line under the title already says "שיעור 1 מתוך 3"
       // 0.45: the offer card sits right under the tiles (before, it came after five other cards, under the fold)
       (l && !lean ? doneTeaser(s, l) : '') +
+      (askNext ? nextUpCard(l) : '') +
       // 0.19 (Daniel: "המסך מבולגן"): the level bar and one line; where the points came from opens on a tap
       '<div class="card tight done-level">' +
         '<div class="progress-row"><span>שלב ' + r.n + '</span><span class="bar gold"><i data-w="' + fillPct(r.pct) + '" style="width:' + fillPct(s.pctBefore) + '%"></i></span><span>' + (r.last ? '' : 'שלב ' + (r.n + 1)) +
@@ -6782,7 +6868,7 @@
     if (l) {
       html += '<div class="takeaway remember"><div class="eyebrow">משפט לזכור</div><p>' + esc(l.remember) + '</p></div>' +
         (lean ? '' : focus ? intentCard(l) + amountCard(l) + offerCard(l) // 0.67: only what belongs to this lesson (5.2's offer)
-          : ratingRow(l) + intentCard(l) + amountCard(l) + (MISSIONS_ON ? missionCard(l, true) : '') + offerCard(l));
+          : ratingRow(l) + intentCard(l) + amountCard(l) + offerCard(l));
     }
     // iPhone: the install ask comes right after the first lesson, while the win is fresh (Android keeps the home card)
     if (s.mode === 'lesson' && s.firstTime && INSTALL.showOnDone && IS_IOS && doneCount() === INSTALL.afterLessons) {
@@ -6790,7 +6876,7 @@
       if (ic && !s.installShown) { s.installShown = true; track('install_card_shown', { placement: 'done', lessons_done: doneCount() }); }
       html += ic;
     }
-    if (s.mode === 'lesson' && S.status && !focus) html += nextUpCard(l); // 0.22: no status yet = the next lesson is not known yet
+    if (s.mode === 'lesson' && S.status && !focus && !upQ) html += nextUpCard(l); // 0.22: no status yet = the next lesson is not known yet
     html += legalLine(false) + '<div class="spacer"></div>';
     // after a lesson (or a rescued streak), not after practice: the win is worth sending to friends
     if (!lean && INVITE.enabled && doneCount() >= INVITE.afterLessons && (s.mode === 'lesson' || (s.mode === 'repair' && s.passed))) {
@@ -6798,19 +6884,21 @@
       html += '<button class="btn text invite-link" data-act="invite" data-from="' + (chal ? 'challenge' : 'done') + '" data-id="' + esc(l ? l.id : '') + '">' + ICON.share + (chal ? 'לאתגר חבר' : 'להזמין חבר') + '</button>';
     }
     // 0.33: up to config.chain.upTo lessons, the main button goes straight on to the next lesson (like Duolingo)
-    // 0.40 (the fault check of 21.11): the buttons sit in a foot that stays at the bottom of the screen. Before, the
-    // button started 885 px down, under the first screen of every iPhone but the largest, and of 9 people who were
-    // shown "לשיעור הבא" after lesson 1 only 4 tapped it.
+    // 0.40: the buttons sit in a foot that stays at the bottom of the screen. Before, the button started under the first
+    // screen of every iPhone but the largest.
     html += '<div class="done-foot' + (focus ? ' focus' : '') + '">';
     var fnx = focus ? focusNext(s) : null;
     if (fnx) {
       // 0.67: one big button; the next lesson's name under it (it was a card of its own, nextUpCard)
       if (!s.chainShown) { s.chainShown = true; track('done_next_shown', { lesson_id: l.id, lessons_done: doneCount(), status_set: !!S.status, focus: true }); }
-      html += '<button class="btn gold done-next big" data-act="done-next">' + ICON.play + '<span class="dn-txt"><b>עוד שיעור</b><small>' + esc(fnx.title) + '</small></span></button>' +
+      var fq = nextQuestion(fnx);
+      if (fq) nextQuestionSeen(s, fnx);
+      html += '<button class="btn gold done-next big" data-act="done-next">' + ICON.play + '<span class="dn-txt"><b>עוד שיעור</b><small' + (fq ? ' class="dn-q"' : '') + '>' + esc(fq || fnx.title) + '</small></span></button>' +
         '<button class="btn text" data-act="done-home">חזרה למסלול</button>';
     } else if (chainNext(s)) {
       if (!s.chainShown) { s.chainShown = true; track('done_next_shown', { lesson_id: l.id, lessons_done: doneCount(), status_set: !!S.status }); }
-      html += '<button class="btn gold done-next" data-act="done-next">' + ICON.play + 'לשיעור הבא</button>' +
+      html += (upQ ? '<button class="btn gold done-next big" data-act="done-next">' + ICON.play + '<span class="dn-txt"><b>לשיעור הבא</b><small class="dn-q">' + esc(upQ) + '</small></span></button>'
+          : '<button class="btn gold done-next" data-act="done-next">' + ICON.play + 'לשיעור הבא</button>') +
         '<button class="btn text" data-act="done-home">חזרה למסלול</button>';
     } else if (s.mode === 'practice' && s.enGain && s.enBefore === 0 && enCanStart() && currentLesson() && shown(currentLesson())) {
       html += '<button class="btn gold done-next" data-act="done-lesson">' + ICON.play + 'לשיעור הבא</button>' +
@@ -6985,8 +7073,7 @@
     return '<div class="echo"><span class="eyebrow">' + ICON.target + 'אצלך</span><p>' + html + '</p></div>';
   }
   // ---------- 0.33: from the done screen straight to the next lesson ----------
-  // The 17.11 data: of those who finished 3+ lessons 4 of 6 came back, of those who finished one, 1 of 9. So the first
-  // lessons lead on to the next one. After lesson 1 the status question comes in between (it picks lesson 2).
+  // The first lessons lead on to the next one. After lesson 1 the status question comes in between (it picks lesson 2).
   var CHAIN = CFG.chain || { upTo: 0 }, chainPending = false;
   function chainNext(s) {
     if (!s || s.mode !== 'lesson' || !s.firstTime || !(CHAIN.upTo > 0) || doneCount() >= CHAIN.upTo || !enCanStart()) return false;
@@ -7018,13 +7105,13 @@
     startFrom = from; startLesson(nx.id); startFrom = null;
   }
   // ---------- 0.33: the reminder ask when leaving the done screen ----------
-  // On 17.11 only 6 of 13 who finished lesson 1 had seen the notifications popup: over home it waited behind the tour and
+  // Many who finished lesson 1 never saw the notifications popup: over home it waited behind the tour and
   // the tools and colors intros (one popup per open), and on iPhone in Safari there is nothing to ask before installing.
   // Now the button that leaves the done screen asks first, once a day, while reminders are off: notifications where they
   // work, "add to the home screen" on iPhone in Safari, and "open in the browser" inside Instagram or TikTok.
   var DONE_ASK_KEY = 'dribit.doneAsk.v1', doneThen = null;
   function doneAskState() {
-    if (!session || session.mode !== 'lesson' || IN_FRAME) return null;
+    if (!lessonLike() || IN_FRAME) return null; // 0.88: also after the calculator path's three questions
     try { if (localStorage.getItem(DONE_ASK_KEY) === dayKey()) return null; } catch (e) { return null; }
     if (IN_APP_BROWSER && !IS_NATIVE) return 'browser';
     if (pushBusy || notifRefused() || !remAskReady()) return null;
@@ -7048,7 +7135,7 @@
         '<button class="btn gold" data-act="open-browser" data-from="done_ask">' + ICON.ext + 'לפתוח בדפדפן</button>' + skip);
       return;
     }
-    var pv = st === 'off' && remAskGroup() === 'preview' ? remPreviewItem() : null; // 0.60: the B side shows tomorrow's reminder
+    var pv = st === 'off' ? remPreviewItem() : null; // 0.60: tomorrow's reminder itself
     track('push_popup_shown', { state: st, placement: 'done', n: askCount('notif'), lessons_done: doneCount(), goal_set: !!(session.paGoal && paGoal(session.paGoal)),
       preview_kind: pv ? pv.kind : null });
     openSheet('<div class="ask-ic">' + ICON.bell + '</div>' + (st === 'install'
@@ -7065,35 +7152,11 @@
         '<button class="btn gold" data-act="done-ask-on">' + ICON.bell + 'להדליק תזכורת</button>') + skip);
   }
   function doneAskGo() { var t = doneThen; doneThen = null; if (t) t(); }
-  // ---------- 0.60: the reminder ask as an A/B test ----------
-  // Jonathan, 10.12 ("כן תעשה", after the "why is the data bad" check): people who turned the reminder on in their first
-  // day came back the next day 62% of the time, people who said no 19%, and 20 of 35 said no. Half the people (sticky by
-  // their anonymous id, config.reminderAskTest, a salt of its own so it does not follow the 0.59 answer-effects groups)
-  // get 'preview': instead of a question about a reminder, the reminder itself as it will arrive tomorrow (their goal,
-  // their streak or their next lesson by name, from the same reminderPersonal() the phone will use), and a line that one
-  // tap in the profile turns it off. The other half keep the ask as it was ('base'), so 0.56.0 can still be read on them.
-  // Only the day-0 asks change (after the goal, and on leaving the done screen); the popup over home is the same for all.
-  // Every event carries rem_ask = 'preview' | 'base'. ?remask=preview or ?remask=base pins this device (for checking);
-  // team devices see 'preview' unless pinned.
+  // ---------- 0.60: the reminder ask shows the reminder ----------
+  // Instead of a question about a reminder, the reminder itself as it will arrive tomorrow (the goal, the streak or the
+  // next lesson by name, from the same reminderPersonal() the phone will use), and a line that one tap in the profile
+  // turns it off. Only the day-0 asks (after the goal, and on leaving the done screen). For everyone since 0.79.3.
   var RAT = { title: 'ככה תיראה התזכורת שלך מחר', off: 'מכבים בלחיצה אחת בפרופיל.' };
-  var remAskCached = null;
-  function remAskGroup() {
-    if (remAskCached) return remAskCached;
-    var pin = null;
-    try {
-      var m = /[?&]remask=(preview|base)\b/.exec(location.search || '');
-      if (m) localStorage.setItem('dribit-remask', m[1]);
-      pin = localStorage.getItem('dribit-remask');
-    } catch (e) { /* private mode */ }
-    if (pin === 'preview' || pin === 'base') return (remAskCached = pin);
-    var RATC = CFG.reminderAskTest || {};
-    if (!RATC.enabled) return (remAskCached = 'base');
-    if (S.team) return 'preview'; // not cached: the team mark can be switched off
-    if (!S.uid) return 'base';
-    var k = String(S.uid) + ':' + (RATC.key || 'rem1'), h = 2166136261;
-    for (var i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
-    return (remAskCached = (h % 1000) / 1000 < (RATC.share != null ? +RATC.share : 0.5) ? 'preview' : 'base');
-  }
   // tomorrow's reminder, written now: with a goal for tomorrow, the afternoon one that asks about it; otherwise the
   // morning one (the streak, or the next lesson by name). null = nothing to show (then the old ask is shown)
   function remPreviewItem() {
@@ -7113,136 +7176,20 @@
   }
   // 0.17 (30.10, "קודם כל ליצור הוק"): the done screen names the next lesson, so there is something to come back for.
   // Only when a next lesson exists and it is not the one just finished.
+  // 0.86.3: the next lesson is named by the question it answers (config.nextQuestion, the questions themselves are
+  // config.reminders.lessonHooks, the same ones the reminders ask), so there is something to come back for
+  function nextQuestion(nx) { return (CFG.nextQuestion || {}).enabled && nx && RCFG.lessonHooks && RCFG.lessonHooks[nx.id] || ''; }
+  function nextQuestionSeen(s, nx) {
+    if (s.nextqShown) return;
+    s.nextqShown = true; track('next_question_shown', { lesson_id: s.lesson.id, next_lesson_id: nx.id, lessons_done: doneCount() });
+  }
   function nextUpCard(l) {
     var nx = currentLesson();
     if (!nx || (l && nx.id === l.id)) return '';
-    var teaser = nx.what; // 0.19: no guess questions any more, so the lesson's own line
-    return '<div class="next-up u' + esc(nx.unit.id) + '"><span class="eyebrow">השיעור הבא</span><b>' + esc(nx.title) + '</b>' +
+    var q = nextQuestion(nx);
+    var teaser = q ? '' : nx.what; // 0.19: no guess questions any more, so the lesson's own line
+    return '<div class="next-up u' + esc(nx.unit.id) + '"><span class="eyebrow">השיעור הבא</span><b>' + esc(q || nx.title) + '</b>' +
       (teaser ? '<span class="nu-teaser">' + esc(teaser) + '</span>' : '') + '</div>';
-  }
-
-  // ---------- Missions ----------
-  function missionCard(l, big) {
-    var m = l.mission, ms = missionState(l.id);
-    var stepsDone = ms.steps.filter(Boolean).length;
-    return '<button class="mission-card' + (ms.done ? ' done' : '') + (big ? ' big' : '') + '" data-act="mission" data-id="' + esc(l.id) + '">' +
-      '<span class="m-ic">' + (ms.done ? ICON.check : ICON.target) + '</span>' +
-      '<span class="m-txt"><span class="eyebrow">' + (big ? 'המשימה של השיעור' : esc(l.title)) + '</span>' +
-      '<b>' + esc(m.title) + '</b>' +
-      '<span class="m-meta">' + ICON.clock + (m.minutes || 10) + ' דק׳' +
-        (ms.done ? ' · בוצע' : ' · ' + plus(P.mission) + ' נקודות' + (m.steps.length && stepsDone ? ' · ' + stepsDone + '/' + m.steps.length + ' שלבים' : '')) + '</span></span>' +
-      ICON.chevron + '</button>';
-  }
-
-  function missionSheet(id) {
-    var l = BY_ID[id], m = l.mission, ms = missionState(id);
-    var steps = m.steps.map(function (s, i) {
-      return '<li><label class="m-step" for="ms-' + esc(id) + '-' + i + '"><input type="checkbox" id="ms-' + esc(id) + '-' + i + '" data-act="mstep" data-id="' + esc(id) + '" data-i="' + i + '"' +
-        (ms.steps[i] || ms.done ? ' checked' : '') + (ms.done ? ' disabled' : '') + '><span>' + esc(s) + '</span></label></li>';
-    }).join('');
-    var all = m.steps.every(function (_, i) { return ms.steps[i]; });
-    var mins = m.minutes || 10;
-    openSheet('<div class="eyebrow">משימה · ' + esc(l.title) + ' · ' + ICON.clock + (mins === 1 ? 'דקה' : mins + ' דקות') + '</div>' +
-      '<h3>' + esc(m.title) + '</h3>' +
-      (m.why ? '<p class="lead">' + esc(m.why) + '</p>' : '') +
-      (steps ? '<ol class="m-steps">' + steps + '</ol>' : '') +
-      (m.done ? '<p class="m-done-note">' + ICON.trophy + '<span>' + esc(m.done) + '</span></p>' : '') +
-      (ms.done ? '<button class="btn ghost" data-act="close-sheet">המשימה בוצעה</button>'
-        : '<button class="btn gold" data-act="mission-done" data-id="' + esc(id) + '"' + (all ? '' : ' disabled') + '>' + (all ? 'סיימתי את המשימה · ' + plus(P.mission) : 'מסמנים את כל השלבים כדי לסיים') + '</button>' +
-          '<button class="btn text" data-act="close-sheet">אעשה אחר כך</button>'), 'tall');
-  }
-
-  // ---------- Daily check (config.dailyChecks, 0.13) ----------
-  // Jonathan (25.10, "תשפר לי את ה-MVP לפי מה שדיברנו"): a reason to come back tomorrow that is not another question.
-  // One short check on the phone each day, about money that leaks; after it, the card says what opens tomorrow.
-  var DC = CFG.dailyChecks || { enabled: false, list: [] };
-  function checksOn() { return !!(DC.enabled && DC.list && DC.list.length); }
-  function checkList() {
-    return (DC.list || []).filter(function (c) { return c && okKey(c.id) && c.title && Array.isArray(c.steps) && visible(c); });
-  }
-  function checkInfo(id) { return checkList().filter(function (c) { return c.id === id; })[0] || null; }
-  function checkDone(id) { return isDayKey(S.checks.done[id]); }
-  function checksDoneCount() { return checkList().filter(function (c) { return checkDone(c.id); }).length; }
-  function nextCheck() { return checkList().filter(function (c) { return !checkDone(c.id); })[0] || null; }
-  // open = today's check waits; tomorrow = the first one opens tomorrow; done = today's is done (next = tomorrow's)
-  function checkToday() {
-    if (!checksOn() || !doneCount()) return null;
-    var today = dayKey(), nx = nextCheck();
-    var did = checkList().filter(function (c) { return S.checks.done[c.id] === today; })[0];
-    if (did) return { state: 'done', check: did, next: nx };
-    if (!nx) return null;
-    if (S.checks.start && S.checks.start >= today) return { state: 'tomorrow', next: nx };
-    return { state: 'open', check: nx };
-  }
-  function checkMins(c) { var m = Math.max(1, Math.round(+c.minutes || 2)); return m === 1 ? 'דקה' : m + ' דקות'; }
-  function checkCard(from) {
-    var t = checkToday();
-    if (!t) return '';
-    if (t.state === 'open') {
-      return '<button class="mission-card big daily-check" data-act="dcheck" data-id="' + esc(t.check.id) + '" data-from="' + from + '">' +
-        '<span class="m-ic">' + ICON.shieldCheck + '</span>' +
-        '<span class="m-txt"><span class="eyebrow">הבדיקה של היום</span><b>' + esc(t.check.title) + '</b>' +
-        '<span class="m-meta">' + ICON.clock + checkMins(t.check) + ' · ' + plus(P.mission) + ' נקודות · שומרת על הרצף</span></span>' + ICON.chevron + '</button>';
-    }
-    if (t.state === 'tomorrow') {
-      return '<p class="check-next">' + ICON.clock + '<span>מחר נפתחת הבדיקה היומית הראשונה: <b>' + esc(t.next.title) + '</b>. ' +
-        checkMins(t.next) + ' בטלפון, ' + plus(P.mission) + ' נקודות, והיא שומרת על הרצף.</span></p>';
-    }
-    return '<p class="check-next done">' + ICON.check + '<span><b>עשית את הבדיקה של היום.</b> ' +
-      (t.next ? 'מחר נפתחת: ' + esc(t.next.title) + '.' : 'סיימת את כל הבדיקות היומיות. כל הכבוד.') + '</span></p>';
-  }
-  function checkSheet(id, from) {
-    var c = checkInfo(id), t = checkToday();
-    if (!c) return;
-    var open = !!(t && t.state === 'open' && t.check.id === id);
-    track('daily_check_opened', { check_id: id, n: checksDoneCount() + 1, from: from || view });
-    openSheet('<div class="eyebrow">הבדיקה של היום · ' + ICON.clock + checkMins(c) + '</div>' +
-      '<h3>' + esc(c.title) + '</h3>' +
-      (c.why ? '<p class="lead">' + esc(c.why) + '</p>' : '') +
-      '<ol class="m-steps check-steps">' + c.steps.map(function (x) { return '<li><span>' + esc(x) + '</span></li>'; }).join('') + '</ol>' +
-      (c.done ? '<p class="m-done-note">' + ICON.trophy + '<span>' + esc(c.done) + '</span></p>' : '') +
-      (open ? '<button class="btn gold" data-act="dcheck-done" data-id="' + esc(id) + '">עשיתי את זה · ' + plus(P.mission) + '</button>' +
-          '<button class="btn text" data-act="close-sheet">אעשה אחר כך</button>'
-        : '<button class="btn ghost" data-act="close-sheet">סגירה</button>'), 'tall');
-  }
-  function checkDoneNow(id) {
-    var t = checkToday();
-    if (!t || t.state !== 'open' || t.check.id !== id) return;
-    var before = levelIndex(S.xp);
-    S.checks.done[id] = dayKey();
-    var grant = awardXp(P.mission);
-    save();
-    var n = checksDoneCount(), nx = nextCheck();
-    track('daily_check_done', { check_id: id, n: n, streak: currentStreak(), $set: { daily_checks_done: n } });
-    closeSheet(true);
-    render();
-    if (levelIndex(S.xp) > before) {
-      toolsUnlocked(toolsCrossed(before, levelIndex(S.xp)), 'level_up'); skinsLevelUp(before, levelIndex(S.xp)); save();
-      track('level_up', levelUpProps(grant, before));
-      levelUpSheet(grant, before); return;
-    }
-    sfx.done();
-    confetti();
-    var st = currentStreak();
-    openSheet('<h3>בדיקה בוצעה</h3><p class="lead">' + plus(P.mission) + ' נקודות' + (st > 1 ? ', והרצף שלך: ' + plural(st, 'יום אחד', 'ימים') : '') + '.</p>' +
-      (nx ? '<p class="check-next">' + ICON.clock + '<span>מחר נפתחת: <b>' + esc(nx.title) + '</b></span></p>' : '<p class="fine">סיימת את כל הבדיקות היומיות.</p>') +
-      '<button class="btn" data-act="close-sheet">יופי</button>');
-  }
-
-  function renderMissions() {
-    var done = LESSONS.filter(function (l) { return isDone(l.id); });
-    var open = done.filter(function (l) { return !missionState(l.id).done; });
-    var closed = done.filter(function (l) { return missionState(l.id).done; });
-    var html = '<div class="page"><h1>משימות</h1><p class="sub">כל שיעור נגמר במשימה קצרה בעולם האמיתי. כאן הידע הופך לכסף שנשאר אצלך.</p>' + checkCard('missions');
-    if (!done.length) {
-      html += '<div class="card">' + img('empty', 'empty-art') + '<p class="empty">המשימה הראשונה נפתחת בסוף השיעור הראשון.</p>' +
-        '<button class="btn" data-act="nav" data-to="home">לשיעור הראשון</button></div>';
-      return html + '</div>';
-    }
-    html += '<div class="m-summary"><b>' + closed.length + '/' + done.length + '</b><span>משימות בוצעו</span><span class="bar"><i style="width:' + fillPct(closed.length / done.length) + '%"></i></span></div>';
-    if (open.length) html += '<h2 class="sec">מחכות לך</h2><div class="m-list">' + open.map(function (l) { return missionCard(l); }).join('') + '</div>';
-    if (closed.length) html += '<h2 class="sec">בוצעו</h2><div class="m-list">' + closed.map(function (l) { return missionCard(l); }).join('') + '</div>';
-    return html + '</div>';
   }
 
   // ---------- Notes (reread a finished lesson) ----------
@@ -7257,7 +7204,7 @@
       '<div class="notes-title"><span class="eyebrow">' + lessonWhere(l) + '</span><b>' + esc(l.title) + '</b></div></div>' +
       '<div class="stage gutter">' + screens +
       '<div class="takeaway remember"><div class="eyebrow">משפט לזכור</div><p>' + esc(l.remember) + '</p></div>' +
-      (MISSIONS_ON ? missionCard(l, true) : '') + notesSources(l) +
+      notesSources(l) +
       (l.source ? '<p class="source">מקורות: ' + esc(l.source) + '</p>' : '') +
       legalLine(false) +
       '<button class="btn" data-act="restart" data-id="' + esc(l.id) + '">לתרגל את השיעור שוב</button></div></div>';
@@ -7297,10 +7244,222 @@
 
   function quitSheet() {
     var lesson = session.mode === 'lesson';
-    openSheet('<h3>' + (lesson ? 'לצאת מהשיעור?' : 'לצאת?') + '</h3><p class="lead">' +
-      (lesson ? 'ההתקדמות נשמרת. בפעם הבאה ממשיכים מאותו מסך.' : session.mode === 'repair' || session.mode === 'skip' ? 'המבחן לא יישמר, ואפשר להתחיל אותו שוב.' : 'התרגול הזה לא יישמר.') + '</p>' +
+    // 0.88: the calculator path's three questions are neither a saved lesson nor a practice, so their window says neither
+    openSheet('<h3>' + (lesson ? 'לצאת מהשיעור?' : 'לצאת?') + '</h3>' + (session.mode === 'calc' ? '' : '<p class="lead">' +
+      (lesson ? 'ההתקדמות נשמרת. בפעם הבאה ממשיכים מאותו מסך.' : session.mode === 'repair' || session.mode === 'skip' ? 'המבחן לא יישמר, ואפשר להתחיל אותו שוב.' : 'התרגול הזה לא יישמר.') + '</p>') +
       '<div class="row"><button class="btn" data-act="close-sheet">להמשיך ללמוד</button>' +
-      '<button class="btn ghost" data-act="quit-confirm">לצאת</button></div>');
+      '<button class="btn ghost" data-act="quit-confirm">לצאת</button></div>' +
+      (lesson && cpEntryDue() ? cpEntryHtml('exit') : '')); // 0.88: the calculator path's way in, for whoever leaves lesson 1 to look for the calculator
+  }
+
+  // ---------- 0.88: the calculator path, as an A/B test (config.calcPathTest; its texts are config.calcPath) ----------
+  // Jonathan, 30.12 ("לאשר ולבנות כבוי"), after the round-2 research on next-day return and the three-way debate that
+  // followed it. In the wave of 28.12, 151 of 201 people who left lesson 1 opened the calculator within a minute, and
+  // people who reached the calculator before finishing a lesson came back the next day at 8% (20 of 257). So for the
+  // 'path' arm the calculator is a way in, not a way out:
+  // 1. One line, "באת לחשב את מענק השחרור? לחשב עכשיו", on the first question of the first open and in lesson 1's exit
+  //    window. Nothing else changes for people who do not tap it, and the calculator in the tools tab is untouched.
+  // 2. The calculator's own sheet, with one way forward pinned under it ("להמשיך"). The share button steps under the
+  //    result, and the question about the grant, the line to the deposit lesson and the tool links are left out.
+  // 3. Three existing questions (deposit Q09, grant 2.2-q5 and 2.2-q6) with the person's own sums, as guesses: a miss is
+  //    never a mistake, the question's own card follows it, and none comes back. A session of its own (mode 'calc')
+  //    with a lesson object made for it, so the lesson player draws it; it is no lesson: nothing is marked done, no
+  //    battery, no lesson_started or lesson_completed. Its points and its day in the streak are real.
+  // 4. The hour for tomorrow (the iPhone app) or the yes or no question (the web), then "נתראה מחר" with the promise:
+  //    their grant, a year in the checking account or a year where it earns interest.
+  // 5. The next day the day's first reminder says so, the app opens on lesson 1, and lesson 1's first question and the
+  //    card behind it speak of their own grant (cpPersonal). From there on the lesson and the path are the usual ones.
+  // The grant and the deposit stay on the device (S.cp): events carry bands only, and the reminder's words are not kept.
+  // Events: calc_path_offered / _tapped (place: first | exit), calc_path_result, calc_path_started, question_answered and
+  // step_viewed with mode 'calc', calc_path_completed, calc_path_exited, calc_path_return; lesson_started and
+  // lesson_completed of lesson 1 carry calc_sum: true when it spoke of the person's sum. Every event carries calc: path | base.
+  var CP = (function () {
+    var c = CFG.calcPath, ok = function (x) { return isRec(x); };
+    return ok(c) && typeof c.lesson === 'string' && Array.isArray(c.questions) && c.questions.length && c.questions.every(function (q) {
+      return ok(q) && okWord(q.id) && Array.isArray(q.options) && q.options.length > 1 && Array.isArray(q.feedback) && q.feedback.length === q.options.length && q.options[q.correctIndex] != null;
+    }) && ok(c.entry) && ok(c.next) && ok(c.time) && ok(c.seeYou) && ok(c.reminder) && ok(c.tomorrow) ? c : null;
+  })();
+  var cpPlace = null, cpSaw = {}, cpResultSent = false;
+  function cpL1() { var l = CP ? BY_ID[CP.lesson] : null; return l && shown(l) ? l : null; }
+  // this device is in the 'path' arm, and the path can run here
+  function cpOn() { return !!(CP && abArm('calc') === 'path' && calcEnabled() && !IN_FRAME && cpL1()); }
+  function cpSums() { var c = S.cp; return CP && c && c.g > 0 && c.p > 0 ? c : null; }
+  // the path was finished and lesson 1 still waits: what "נתראה מחר" promised is owed (whatever happened to the switch since)
+  function cpOwed() { var c = cpSums(), l = cpL1(); return c && c.done && l && !isDone(l.id) ? c : null; }
+  // {grant} and {deposit} in a text: the sums as plain text ("21,600 ₪"), the way the lessons write them
+  function cpText(t, c, more) {
+    return String(t || '').replace(/\{(\w+)\}/g, function (m, k) { return k === 'grant' ? fmt(c.g) + ' ₪' : k === 'deposit' ? fmt(c.p) + ' ₪' : more && more[k] != null ? more[k] : m; });
+  }
+  function lessonLike(s) { s = s || session; return !!s && (s.mode === 'lesson' || s.mode === 'calc'); }
+  // --- 1. the line that opens it ---
+  function cpEntryDue() {
+    var l = cpL1(), at = !!(l && session && session.mode === 'lesson' && session.lesson === l && !doneCount() && !(S.cp && S.cp.done));
+    if (at && CP && calcEnabled() && !IN_FRAME) abSeen('calc'); // 0.90: both groups are "exposed" at the place where the 'path' group sees the line
+    return at && cpOn();
+  }
+  // place: 'first' (the first question of the first open) | 'exit' (lesson 1's exit window)
+  function cpEntryHtml(place) {
+    var E = CP.entry;
+    if (!cpSaw[place]) { cpSaw[place] = true; track('calc_path_offered', { place: place, lessons_done: doneCount(), has_estimate: !!(S.calc && S.calc.type) }); }
+    return '<p class="calc-in">' + (E.pic ? '<img src="' + picSrc(E.pic) + '" alt="">' : '') + '<span>' + esc(E.text) + '</span> ' +
+      '<button class="link" data-act="cp-open" data-v="' + place + '">' + esc(E.link) + '</button></p>';
+  }
+  function cpOpen(place) {
+    if (!cpOn()) return;
+    cpPlace = place === 'exit' ? 'exit' : 'first';
+    sfx.tap();
+    // the first screen was acted on. No lesson was started by it: a lesson the first open put there stays "held"
+    if (onStartScreen()) { startEnded = true; track('start_screen_tapped', { seconds: startSecs(), taps: startTaps, from: 'calc_path', screen: startScreenName() }); }
+    track('calc_path_tapped', { place: cpPlace, lessons_done: doneCount(), has_estimate: !!(S.calc && S.calc.type) });
+    cpResultSent = false;
+    calcSheet('calc_path');
+    cpNextSync();
+  }
+  // --- 2. the calculator, with the way on under it ---
+  function cpCalc() { return calcFrom === 'calc_path' && cpOn(); }
+  function cpEst() { var est = cpCalc() ? calcEstimate(S.calc && calcState()) : null; return est && est.grant > 0 && est.pikadon > 0 ? est : null; }
+  function cpNextHtml() {
+    var est = cpEst();
+    return est ? '<div class="calc-next"><p>' + esc(cpText(CP.next.text, { g: est.grant, p: est.pikadon })) + '</p><button class="btn" data-act="cp-go">' + esc(CP.next.button) + '</button></div>' : '';
+  }
+  // after the calculator was drawn again (calcRefresh): the line under it follows the new sums, or leaves with them
+  function cpNextSync() {
+    var sh = document.querySelector('#sheet .sheet'), old = sh && sh.querySelector('.calc-next'), html = sh ? cpNextHtml() : '';
+    if (!sh) return;
+    if (old && html) old.outerHTML = html; else if (old) old.remove(); else if (html) sh.insertAdjacentHTML('beforeend', html);
+    if (html && !old) requestAnimationFrame(function () { cpShowResult(sh); });
+    if (html && !cpResultSent) {
+      var est = cpEst();
+      cpResultSent = true;
+      track('calc_path_result', { place: cpPlace, service_type: calcState().type, months_band: monthsBand(est.months), grant_band: calcBand(est.grant), pikadon_band: calcBand(est.pikadon) });
+    }
+  }
+  // on a short screen the line would stand over the grant it speaks of ("ועוד ... בפיקדון"), so when the line arrives
+  // the sheet moves just enough for the grant and the sentence under it to show above the line
+  function cpShowResult(sh) {
+    var sum = sh.querySelector('.calc-result .cr-sum'), nx = sh.querySelector('.calc-next');
+    if (!sum || !nx) return;
+    var over = (sum.nextElementSibling || sum).getBoundingClientRect().bottom + 36 - nx.getBoundingClientRect().top; // 36: clear of the line's soft edge
+    if (over <= 0) return;
+    try { sh.scrollBy({ top: over, behavior: reducedMotion() ? 'auto' : 'smooth' }); } catch (e) { sh.scrollTop += over; }
+  }
+  // --- 3. the three questions ---
+  // the lesson object the player draws them from: the questions with the person's sums, and behind each one its card
+  function cpLesson(c) {
+    var base = cpL1(), screens = [], qs = [];
+    CP.questions.forEach(function (x, i) {
+      var from = Array.isArray(x.card) ? BY_ID[x.card[0]] : null, card = null, at = null;
+      if (from) from.screens.forEach(function (sc) { if (!card && sc.id === x.card[1] && visible(sc)) card = sc; });
+      if (card) {
+        var cc = {};
+        Object.keys(card).forEach(function (k) { cc[k] = card[k]; });
+        at = 'cp-c' + (i + 1); cc.id = at; cc.f2on = true;
+        screens.push(cc);
+      }
+      var fb = x.feedback.map(function (t) { return cpText(t, c); });
+      var q = { id: x.id, type: 'multipleChoice', scenario: x.scenario ? cpText(x.scenario, c) : undefined, prompt: cpText(x.prompt, c),
+        options: x.options.map(function (t) { return cpText(t, c); }), correctIndex: x.correctIndex, feedback: fb, explanation: fb[x.correctIndex],
+        src: x.src, at: at, pre: true, f2on: true, lessonId: 'calc_path' };
+      qs.push(q);
+      QUESTIONS[q.id] = q; // so a run that was put away comes back (unpackSteps)
+    });
+    return { id: 'calc_path', title: CP.title, unit: base.unit, flow: true, f2on: true, screens: screens, vScreens: screens, questions: qs, vQuestions: qs };
+  }
+  function cpStart() {
+    var est = cpEst();
+    if (!est) return;
+    var c = { day: dayKey(), g: est.grant, p: est.pikadon, done: false }, l = cpLesson(c);
+    // the lesson under the calculator steps aside: one that was started is saved where it stopped (lesson_exited, reason
+    // 'calc_path'), one that only the first open put there stays as it was
+    if (session && view === 'lesson') leaveSession('calc_path');
+    S.cp = c; save();
+    session = newSession('calc', l, l.vQuestions.map(function (q) { return buildQuestionStep(q); }));
+    session.from = cpPlace;
+    sfx.tap();
+    track('calc_path_started', { place: cpPlace, service_type: calcState().type, months_band: monthsBand(est.months), grant_band: calcBand(est.grant), pikadon_band: calcBand(est.pikadon),
+      questions: l.vQuestions.length, lessons_done: doneCount() });
+    if (view === 'lesson') { closeSheet(); viewIn = true; render(); window.scrollTo(0, 0); } else setView('lesson');
+  }
+  // a run of the three questions that was put away for a moment (placeSave) comes back where it stopped
+  function cpRunBack(x) {
+    var c = cpSums();
+    if (!c || c.done || !cpOn() || !isRec(x) || !Array.isArray(x.steps)) return null;
+    var l = cpLesson(c), steps = unpackSteps(x.steps, l);
+    if (!steps) return null;
+    var s = newSession('calc', l, steps);
+    RUN_KEEP.forEach(function (k) { if (x[k] != null) s[k] = x[k]; });
+    s.idx = Math.max(0, Math.min(num0(s.idx), steps.length - 1));
+    s.activeMs = num0(x.activeMs);
+    s.trackedIdx = s.idx; // step_viewed was sent when the step was first shown
+    return s;
+  }
+  // --- 4. the end of the first day: the hour for tomorrow, then "נתראה מחר" (called by finish) ---
+  function cpEnd(s) {
+    // a quiet message that spoke of lesson 1 "waiting in the middle" is no longer true: tomorrow it starts from its first question
+    quietEnd('calc_path');
+    s.pa = { stage: 'solo', at: Date.now() };
+    if (tmTimeStart(s, true)) { setView('done'); return; }
+    if (!IS_NATIVE && paRemindDue()) { paRemindStart(s, null, true); setView('done'); return; }
+    s.pa = null;
+    doneReveal(s, false, true);
+  }
+  // "עוד שיעור עכשיו" on its "נתראה מחר": lesson 1, already with the person's sum
+  function cpMore() {
+    var l = cpL1();
+    session = null;
+    if (!l || isDone(l.id) || !enCanStart()) { setView('home'); return; }
+    startFrom = 'see_you'; startLesson(l.id); startFrom = null;
+    if (view !== 'lesson') setView('home');
+  }
+  // --- 5. the next day ---
+  // the day's first reminder on the day after the path is the promise itself (kind 'calc_path'). On the web, where one
+  // reminder a day goes out, it is that day's only line. items: what was asked for; list: what the usual wording gave.
+  function cpRemind(items, list) {
+    var c = cpOwed();
+    if (!c || !isDayKey(c.day)) return list;
+    var key = dayKey(addDays(parseDay(c.day), 1)), id = 'daily-' + key + '-0';
+    var it = items.filter(function (x) { return x.id === id || (x.id === 'preview' && x.day === 1 && c.day === dayKey()); })[0];
+    if (!it) return list;
+    var out = list.filter(function (x) { return x.id !== it.id && (IS_NATIVE || x.id !== 'daily-' + key + '-1'); });
+    out.push({ id: it.id, kind: 'calc_path', at: it.at, title: cpText(CP.reminder.title, c), body: cpText(CP.reminder.body, c) });
+    return out;
+  }
+  // lesson 1 for someone who finished the path: its first question and the card behind it speak of their own grant, and
+  // that card comes also after a right guess (it holds the number that was promised). The card the question used to
+  // stand before is left out, like after any right guess. Everything else in the lesson stays. Done each time the content
+  // is indexed and when the path ends; never once lesson 1 is finished, and not if the lesson's text changed since.
+  function cpPersonal(l) {
+    var c = cpOwed(), T = CP && CP.tomorrow;
+    if (!c || !l || l !== cpL1() || !l.f2on || !l.flow) return;
+    var was = String(T.was || ''), sum = fmt(c.g) + ' ₪';
+    var q0 = l.vQuestions.filter(function (q) { return q.id === T.question; })[0], card = l.vScreens.filter(function (sc) { return sc.id === T.card; })[0];
+    if (!q0 || q0.cpMine || !card || !was || !Array.isArray(q0.options) || String(q0.prompt).indexOf(was) < 0 || String(card.example || '').indexOf(was) < 0) return;
+    var copy = function (o) { var x = {}; Object.keys(o).forEach(function (k) { x[k] = o[k]; }); return x; };
+    var q = copy(q0), sc = copy(card), gain = Math.max(10, Math.round(c.g * (+T.rate || 0) / 10) * 10);
+    q.prompt = cpText(T.prompt, c);
+    q.options = q0.options.map(function (o) { return String(o).split(was).join(sum); });
+    q.at = T.card; delete q.at2; q.pre = true; q.keep = true; q.cpMine = true;
+    if (isRec(q.mini)) { q.mini = copy(q.mini); delete q.mini.prompt; delete q.mini.scenario; }
+    sc.example = cpText(T.example, c, { gain: fmt(gain) + ' ₪' });
+    if (isRec(sc.mini) && sc.mini.example !== undefined) { sc.mini = copy(sc.mini); sc.mini.example = sc.example; }
+    l.vScreens = l.vScreens.filter(function (x) { return x.id !== T.drop; }).map(function (x) { return x === card ? sc : x; });
+    l.vQuestions = l.vQuestions.map(function (x) { return x === q0 ? q : x; });
+    QUESTIONS[q.id] = q;
+    l.cpMine = true;
+  }
+  // a later day, with lesson 1 still waiting: the app opens on it (its first question, with the person's sum). Like the
+  // first open, nobody tapped anything to get there, so the lesson counts as started from the first act in it (heldSend).
+  function cpReturnDue() { var c = cpOwed(); return !!(c && c.day !== dayKey()); }
+  function cpReturn(from) {
+    var l = cpL1();
+    if (!cpReturnDue() || !l) return false;
+    if (view === 'lesson' && session && session.lesson === l) return true; // it is on screen already
+    if (['lesson', 'done', 'sim'].indexOf(view) >= 0 || tourActive() || (sheetOpen && sheetHasText()) || !enCanStart()) return false;
+    if (sheetOpen) closeSheet();
+    openAsked = true; // nothing over the lesson in this open
+    track('calc_path_return', { from: from, days_since: daysBetween(S.cp.day, dayKey()), reminders_on: pushState() === 'on', lesson_in_progress: !!(S.inProgress && S.inProgress.lessonId === l.id) });
+    startFrom = 'calc_return'; startLesson(l.id); startFrom = null;
+    return view === 'lesson';
   }
 
   // ---------- 0.51: the decision simulation ("לשרוד עד המשכורת") ----------
@@ -7660,7 +7819,6 @@
   function renderProfile() {
     var acc = S.answered ? Math.round(S.correct / S.answered * 100) : 0;
     var r = levelInfo(S.xp);
-    var missionsDone = Object.keys(S.missions).filter(function (k) { return S.missions[k].done; }).length;
     var remTop = doneCount() > 0 && pushState() === 'off';
     var stNow = CFG.statuses.filter(function (x) { return x.id === S.status; })[0];
     var goalNow = CFG.goals.filter(function (g) { return g.xp === S.goalXp; })[0];
@@ -7683,7 +7841,7 @@
           statTile(ICON.coin, 'var(--gold)', fmt(S.xp), 'נקודות') +
           statTile(ICON.book, 'var(--brand)', ltr(pathLessons().filter(function (l) { return isDone(l.id); }).length + '/' + pathLessons().length), 'שיעורים') +
           (glow ? statTile(ICON.trophy || ICON.flame, 'var(--flame)', plural(Math.max(S.bestStreak, currentStreak()), 'יום', 'ימים'), 'שיא רצף')
-            : MISSIONS_ON ? statTile(ICON.target, 'var(--brand)', missionsDone, 'משימות') : statTile(ICON.check, 'var(--ok)', ltr(acc + '%'), 'נכונות')) +
+            : statTile(ICON.check, 'var(--ok)', ltr(acc + '%'), 'נכונות')) +
         '</div></div>' +
       // 0.40 (the fault check of 21.11: the reminder switch sat on the fourth screen of the profile): while the
       // reminder is off, and after a first lesson, its card comes right under the level
@@ -7691,9 +7849,9 @@
       // 0.68: the week is in the streak card now; the points-per-day chart goes (GPT and Jonathan 19.12)
       (glow ? '' : '<div class="card week"><div class="sk-head"><h2>השבוע שלי</h2><span class="chip">' + learned7() + ' מתוך 7 ימים</span></div>' + weekChart() +
         '<p class="fine">הקו המקווקו הוא היעד היומי.' + (weekHasOff() ? ' עמודה כחולה עם מטרייה: יום חופש לרצף, לא יום למידה.' : '') + '</p></div>') +
-      (vipOn() ? accountCard() : '') + // 0.74: above the colors, which people said they don't care about
+      accountCard() + // 0.74: above the colors, which people said they don't care about
       skinsCard() +
-      inviteBar('profile') + (toolInfo('discharge') ? '' : calcCard()) + (vipOn() ? '' : accountCard()) +
+      inviteBar('profile') + (toolInfo('discharge') ? '' : calcCard()) +
       '<div class="sec-head"><h2>הגדרות</h2></div>' +
       '<div class="set-list">' +
         setRow('data-act="explain" data-what="status"', 'המצב שלי', stNow ? esc(stNow.label) : 'לבחור', 'status-card') +
@@ -7726,7 +7884,7 @@
   }
 
   // ---------- The first screen (0.22) ----------
-  // Jonathan (3.11): "שלא יהיה לו אופציות אחרות חוץ מלהתחיל שיעור". Of 14 new people only one finished a lesson, so until
+  // Jonathan (3.11): "שלא יהיה לו אופציות אחרות חוץ מלהתחיל שיעור". So until
   // the first lesson is done the app is one screen with one button: no points, streak, level, path, tabs or popups.
   // Lesson 0.2 opens the path for every status, so the status question waits for after it. The landing page's button
   // lands here too: Jonathan (3.11) wants the person to tap to start, not to be dropped into the lesson.
@@ -7748,8 +7906,8 @@
       '<button class="btn gold start-btn" data-act="first-lesson">' + ICON.play + (ip ? 'להמשיך את השיעור' : 'להתחיל את השיעור הראשון') + '</button>' +
       '<p class="fine center">' + esc(CFG.disclaimer) + '.</p></div>';
   }
-  // 0.26.1 (10.11): 42 of 46 new people from TikTok opened the app and never tapped start, and nothing tells us if they
-  // read the screen or left at once. These events say how long the first screen was in front of them.
+  // 0.26.1: when someone opens the app and never taps start, nothing tells us if they read the screen or left at once.
+  // These events say how long the first screen was in front of them.
   var startAt = 0, startTaps = 0, startEnded = false;
   // 'home_link' (0.30): home with a lesson card that a ?go= link opened, kept apart from 'home' so the first-screen comparison stays clean
   // 'lesson' (0.76): the first question of lesson 1, on a device the first open put straight into it
@@ -7776,7 +7934,7 @@
   function cameIn(l) {
     var from = startFrom || 'home';
     // 0.76: the first open went into the lesson by itself. Nobody tapped start: the events wait for the first act (heldSend)
-    if (from === 'first_open') { if (!S.onboarded) { S.onboarded = true; S.obHeld = true; save(); } return; }
+    if (from === 'first_open' || from === 'calc_return') { if (!S.onboarded) { S.onboarded = true; S.obHeld = true; save(); } return; }
     if (onStartScreen()) { startEnded = true; track('start_screen_tapped', { seconds: startSecs(), taps: startTaps, from: from, screen: startScreenName() }); }
     if (!S.onboarded || S.obHeld) {
       S.onboarded = true; S.obHeld = false; save();
@@ -7791,7 +7949,7 @@
   // phone's browser (escapeDue): the lesson starts there, and not also in the page left behind.
   function firstOpenDue() {
     return !!(TM.firstOpen && DATA && !IN_FRAME && !S.onboarded && !hasProgress() && !JUMP && currentLesson() && !(OPEN.g && socOn()) &&
-      !(leftShareRef(OPEN_REF) && leftShareOn()) && !(grantShareRef(OPEN_REF) && grantShareOn()) && !valueFirstDue() && !escapeDue());
+      !(leftShareRef(OPEN_REF) && leftShareOn()) && !(grantShareRef(OPEN_REF) && grantShareOn()) && !escapeDue());
   }
   function beginFirst(from) {
     var l = currentLesson();
@@ -7826,6 +7984,7 @@
     if (S.inProgress && !shown(BY_ID[S.inProgress.lessonId])) S.inProgress = null;
     save();
     if (changed) track('status_set', { status: v, start_unit_id: S.startUnit, source: source || 'profile', $set: { status: v, start_unit_id: S.startUnit } });
+    if (changed && S.disRem && IS_NATIVE) nativeReminderPlan(); // 0.89: the discharge message follows the status
     // 0.10: a new status can open a tool (civ has the time machine at level 2): no level-up sheet, the tab badge shows it
     if (changed && had) toolsUnlocked(toolList().filter(function (t) { return t.open && t.level > 1 && openBefore.indexOf(t.id) < 0; }), 'status_change');
   }
@@ -7864,7 +8023,7 @@
   function hourLabel() { return (RCFG.hour < 10 ? '0' : '') + RCFG.hour + ':00'; }
   // ask after config.reminders.askAfterLessons lessons on the first day; on a later day after one
   function remAskReady() {
-    var n = +RCFG.askAfterLessons || 0, d = doneCount();
+    var n = +RCFG.askAfterLessons || 0, d = doneCount() + (cpOwed() ? 1 : 0); // 0.88: the calculator path's three questions count as a first lesson
     return d >= Math.max(1, n) || (d > 0 && S.firstDay !== dayKey());
   }
   function pushSupported() {
@@ -8112,7 +8271,8 @@
   function remRemember(list) {
     try {
       var m = {};
-      list.forEach(function (r) { m[r.id] = { k: r.kind, t: r.title, b: /^(echo|payday|goal)$/.test(r.kind) ? '' : r.body }; });
+      // 0.88: the calculator path's reminder holds the person's grant in its title, so neither of its lines is kept
+      list.forEach(function (r) { m[r.id] = { k: r.kind, t: r.kind === 'calc_path' ? '' : r.title, b: /^(echo|payday|goal|calc_path)$/.test(r.kind) ? '' : r.body }; });
       localStorage.setItem('dribit-remplan', JSON.stringify(m));
       if (localStorage.getItem('dribit-remlog') === dayKey()) return;
       localStorage.setItem('dribit-remlog', dayKey());
@@ -8120,7 +8280,7 @@
       list.forEach(function (r) { kinds[r.kind] = (kinds[r.kind] || 0) + 1; });
       var first = list.slice().sort(function (a, b) { return a.at - b.at; })[0];
       track('reminders_planned', { n: list.length, kinds: Object.keys(kinds).sort().map(function (k) { return k + ':' + kinds[k]; }).join(','),
-        next_kind: first ? first.kind : null, next_hour: first ? new Date(first.at).getHours() : null, next_title: first ? first.title : null });
+        next_kind: first ? first.kind : null, next_hour: first ? new Date(first.at).getHours() : null, next_title: first && first.kind !== 'calc_path' ? first.title : null });
     } catch (e) { /* the reminders matter more than their record */ }
   }
   function remTapProps(id) {
@@ -8135,7 +8295,7 @@
   function remCopy() { return abArm('copy') || 'new'; }
   function remSlots() { return (remCopy() === 'base' && RCFG.old && RCFG.old.slots) || RCFG.slots || [[8, 0, 13, 0], [20, 0, 22, 0]]; }
   function remEve() { return remCopy() === 'base' ? { w: 'אחר הצהריים', end: '20:00' } : { w: 'בערב', end: '22:00' }; }
-  function reminderPersonal(items) { return remCopy() === 'base' ? reminderPersonalOld(items) : reminderPersonalNew(items); }
+  function reminderPersonal(items) { return cpRemind(items, remCopy() === 'base' ? reminderPersonalOld(items) : reminderPersonalNew(items)); } // 0.88: cpRemind
   // 0.74.1: someone who left their first lesson in the middle and asked for a reminder: today and tomorrow it speaks of that
   // lesson, by what is left of it (kind 'resume'). [morning, evening], or null for everyone else
   function remResume() {
@@ -8374,6 +8534,7 @@
     if (['lesson', 'done', 'sim', 'home'].indexOf(view) < 0 && !(sheetOpen && sheetHasText())) setView('home');
   }
   function reminderLand(from) {
+    if (cpReturnDue()) { cpReturn(from || 'reminder'); return; } // 0.88: the day after the calculator path
     var cur = currentLesson();
     // 0.74.1: with no finished lesson only the 'resume' reminder brings people here, back to the lesson they left
     if (!cur || !S.onboarded || (!doneCount() && !(S.inProgress && S.inProgress.lessonId === cur.id))) return;
@@ -8386,7 +8547,7 @@
   function nativeReminderPlan() {
     if (!IS_NATIVE) { webReminderPlan(); return; } // 0.56: the web's lines are planned at the same moments
     if (!S.reminder || !S.reminder.on) return;
-    var list = reminderPersonal(nativeReminderItems());
+    var list = reminderPersonal(nativeReminderItems()).concat(disRemItem()); // 0.89: and the one for the discharge
     remRemember(list);
     nativeCall('notifications.schedule', { items: list }).catch(function () { /* ignore */ });
   }
@@ -8445,6 +8606,7 @@
     nativeCall('launch.info').then(function (r) {
       if (r && r.notification) {
         var tp = remTapProps(r.notification.id); tp.app_open = true; tp.kind = r.notification.kind || 'daily'; track('push_clicked', tp);
+        if (tp.kind === 'discharge' && disRemLive() && !paGoalDue() && !(session && view === 'lesson')) { openAsked = true; remToHome(); setTimeout(function () { if (view === 'home' && !sheetOpen && !tour) disRemSheet('push'); }, 500); return; }
         if (tp.kind === 'quiet' && quietOpen()) return; // 0.79: back into the lesson itself
         reminderLand();
       }
@@ -8538,7 +8700,7 @@
   // iPhone gives an app no way to add its widget, so the second sheet says how. The way is through "edit home screen": the
   // small squares at the top of the icon's own menu turn the icon INTO a widget (Jonathan lost his icon there, 25.12).
   var WA = CFG.widgetAsk || {}, WA_KEY = 'dribit.widgetAsk.v1', phoneWidgets = null, waLevelAt = 0;
-  var WA_BUSY = { review_asked: 1, push_popup_shown: 1, time_pick_shown: 1, vip_unlocked: 1, partner_followup_shown: 1, user_feedback_prompt_shown: 1, thanks_shown: 1,
+  var WA_BUSY = { review_asked: 1, push_popup_shown: 1, time_pick_shown: 1, partner_followup_shown: 1, user_feedback_prompt_shown: 1, thanks_shown: 1,
     group_invite_seen: 1, tools_intro_seen: 1, skins_intro_seen: 1, grant_ask_shown: 1 };
   // kept on the device: n = times shown, last = the day of the last one, learned / busy = days, had = there was a widget once, how = the steps were opened
   function waState() { try { var o = JSON.parse(localStorage.getItem(WA_KEY) || '{}'); return isRec(o) ? o : {}; } catch (e) { return {}; } }
@@ -8547,8 +8709,7 @@
     if (!WA.enabled || !IS_NATIVE) return;
     if (ev === 'lesson_completed' || ev === 'practice_completed') waPut('learned', dayKey());
     else if (ev === 'level_up') waLevelAt = Date.now();
-    // the benefits popup of a finished lesson counts too; the box on the done screen and the popup of a new day do not
-    else if (WA_BUSY.hasOwnProperty(ev) || (ev === 'vip_popup_shown' && p && p.kind === 'after')) waPut('busy', dayKey());
+    else if (WA_BUSY.hasOwnProperty(ev)) waPut('busy', dayKey());
   }
   function widgetAskedToday() { return !!WA.enabled && IS_NATIVE && waState().last === dayKey(); }
   // widgetsNoted writes this key only when the list changed, so an empty one means a widget came and went
@@ -8571,7 +8732,6 @@
     openAsked = true;
     var n = (+waState().n || 0) + 1;
     waPut('n', n); waPut('last', dayKey());
-    vipMark('a', dayKey()); // this popup stood in for the benefits one today
     track('widget_ask_shown', { n: n, streak: currentStreak(), lessons_done: doneCount(), day_n: daysBetween(S.firstDay, dayKey()), $set: { widget_ask_shown: n } });
     askOpenedAt = Date.now();
     openSheet('<div class="wa">' + widgetPicture() + '<h3>' + esc(WA.title) + '</h3><p class="lead">' + esc(WA.lead) + '</p>' +
@@ -8688,8 +8848,7 @@
     try { localStorage.setItem(ASKS_KEY, JSON.stringify(c)); } catch (e) { /* ignore */ }
     return c[kind];
   }
-  // 0.40 (the fault check of 21.11): of the App Store people who were asked for notifications once, 5 of 11 turned
-  // them on; of those asked three times or more, 0 of 6. So after config.reminders.maxAsks asks the popup rests, and
+  // 0.40: after config.reminders.maxAsks asks the popup rests, and
   // comes back once every askAgainDays days. The card on home, the profile and the settings stay as they were.
   function notifAskRest() {
     var max = +RCFG.maxAsks || 0, gap = +RCFG.askAgainDays || 0;
@@ -8712,13 +8871,9 @@
     } catch (e) { return false; }
   })();
   function newOpen() { openAsked = false; paLater = null; }
-  // stage 'welcome' (0.9.7, from the 15-20.10 data): a new person on a phone browser taps "יאללה, מתחילים" and is asked
-  // first, before the status pick, while there is no progress to lose (on iPhone the home-screen app starts from zero).
-  // stage 'home' (the default): the popup at every open, over home.
-  function installAskState(stage) {
+  function installAskState() {
     if (!INSTALL.askEveryOpen || !canInstall() || !(IS_IOS || IS_ANDROID) || pushBusy) return null;
-    if (stage === 'welcome') { if (!INSTALL.askBeforeStart || S.onboarded || hasProgress()) return null; }
-    else if (!S.onboarded || !pastStatus()) return null;
+    if (!S.onboarded || !pastStatus()) return null;
     if (IS_ANDROID && S.installSeen) return null; // Android shares storage with the installed app: it is on this phone
     if (IS_IOS && S.giftPending) return null;     // a friend's gift waits for lesson 1 here (installing now would lose it)
     return IS_IOS ? 'ios' : deferredInstall ? 'prompt' : 'steps';
@@ -8790,15 +8945,16 @@
       (v !== 'tools' || toolsTab()) && !(v === 'home' && (S.inProgress || PRC && paGoalDue())); // 0.74.1: yesterday's question comes before the walkthrough
   }
   // 0.40 (Jonathan, 23.11: "אותו דבר אני רוצה גם למסך של השיעורים"): the first open of a new person gets the same grey
-  // backdrop over the path, with the first lesson lit and a button that starts it. The fault check of 21.11: the first
-  // lesson needed two taps and had no start button, and 13 of 28 new people never started. One step only, since a tour
+  // backdrop over the path, with the first lesson lit and a button that starts it (before, it needed two taps and had no
+  // start button). One step only, since a tour
   // of several steps before the first lesson is more to read before anything happens. It comes back at every open until
   // the lesson was started from it or it was skipped. Kept on the device only, never in a transfer code.
   var START_TOUR_KEY = 'dribit.startTour.v1';
   function startTourSeen() { try { return !!localStorage.getItem(START_TOUR_KEY); } catch (e) { return true; } }
   function startTourMark() { try { localStorage.setItem(START_TOUR_KEY, dayKey()); } catch (e) { /* ignore */ } }
   function startTourDue() {
-    return view === 'home' && HOME_FIRST && !doneCount() && !S.inProgress && !JUMP && !IN_FRAME && !startTourSeen() && !!currentLesson();
+    // 0.88: someone who finished the calculator path was just told "see you tomorrow"; no window that asks to start a lesson now
+    return view === 'home' && HOME_FIRST && !doneCount() && !S.inProgress && !JUMP && !IN_FRAME && !startTourSeen() && !!currentLesson() && !cpOwed();
   }
   // called after each render of a main screen: a running tour follows the new page; a due one starts once the page is still
   function tourAfterRender() {
@@ -8985,47 +9141,44 @@
   var askTimer = null, lastTouchAt = 0, askOpenedAt = 0;
   function maybeAsk() {
     clearTimeout(askTimer);
-    // 0.74: 'after' and 'open' come right after a lesson, also when this open already had its popup
     // 0.74.1: while yesterday's question waits open on home, nothing but a popup of a finished lesson comes over it
     var asked = function () { return openAsked || !!(PRC && paGoalDue() && paLater !== dayKey()); };
-    var vk = function () { var k = vipKind(); return k && (k !== 'back' || !asked()) ? k : null; };
-    var wd = function () { return vipKind() !== 'open' && widgetAskDue(); }; // 0.82: right after a lesson too, in place of 'after'
-    if ((asked() && !vk() && !wd()) || view !== 'home' || sheetOpen || tour || tourDue('home') || !doneCount() || !pastStatus() || !(vk() || wd() || thanksDue() || socAskDue() || followDue() || toolsIntroDue() || skinsIntroDue() || installAskState() || notifAskState() || fbInviteDue())) return;
+    var wd = widgetAskDue; // 0.82: right after a lesson too, also when this open already had its popup
+    if ((asked() && !wd()) || view !== 'home' || sheetOpen || tour || tourDue('home') || !doneCount() || !pastStatus() || !(wd() || thanksDue() || socAskDue() || followDue() || disRemDue() || toolsIntroDue() || skinsIntroDue() || installAskState() || notifAskState() || fbInviteDue())) return;
     askTimer = setTimeout(function tick() {
       var quiet = Date.now() - lastTouchAt;
       if (quiet < 700) { askTimer = setTimeout(tick, 700 - quiet); return; }
-      var v = vk(), w = wd();
-      if ((asked() && !v && !w) || view !== 'home' || sheetOpen || tour || tourDue('home') || document.visibilityState === 'hidden') return;
-      if (asked()) { if (w) widgetAskSheet(); else vipSheet(v); }
+      var w = wd();
+      if ((asked() && !w) || view !== 'home' || sheetOpen || tour || tourDue('home') || document.visibilityState === 'hidden') return;
+      if (asked()) widgetAskSheet();
       else if (thanksDue()) thanksSheet(thanksDue());
       else if (socAskDue()) { openAsked = true; socInviteSheet(S.social.group, null, 'link'); } // 0.31: the group they were invited to comes first
       else if (followDue()) followSheet(); // 0.78: "how did it go?" two days after a tap on a partner's link
+      else if (disRemDue()) disRemSheet('home'); // 0.89: the reminder they asked for
       else if (isStandalone() && notifAskState()) notifAskSheet(); // 0.21: in the home-screen app notifications come first
       else if (w) widgetAskSheet();
-      else if (v) vipSheet(v);
       else if (toolsIntroDue()) { openAsked = true; toolsIntro(); } else if (skinsIntroDue()) { openAsked = true; skinsIntro(); }
       else if (installAskState()) installAskSheet(); else if (notifAskState()) notifAskSheet();
       else if (fbInviteDue()) fbInviteSheet(); // 0.54: last, so it never pushes another ask aside
     }, 700);
   }
-  function installAskSheet(stage) {
-    stage = stage === 'welcome' ? 'welcome' : 'home';
-    var st = installAskState(stage);
+  function installAskSheet() {
+    var st = installAskState();
     if (!st) return;
     openAsked = true;
-    track('install_popup_shown', { variant: st, n: askCount('install'), lessons_done: doneCount(), stage: stage });
+    track('install_popup_shown', { variant: st, n: askCount('install'), lessons_done: doneCount(), stage: 'home' });
     askOpenedAt = Date.now();
-    var name = esc(CFG.appName), welcome = stage === 'welcome', tag = '" data-variant="' + st + '" data-stage="' + stage + '"';
+    var name = esc(CFG.appName), tag = '" data-variant="' + st + '"';
     // 0.21 (Jonathan, 3.11): only "add to the home screen", plus notifications, nothing else. On iPhone notifications work
     // only from the home-screen app, so they are asked there, at its first open (notifAskState).
-    var notif = !welcome && !IS_IOS && pushState() === 'off' && !notifRefused();
-    openSheet((welcome ? '<div class="eyebrow">לפני שמתחילים</div>' : '<div class="ask-ic">' + ICON.addHome + '</div>') +
+    var notif = !IS_IOS && pushState() === 'off' && !notifRefused();
+    openSheet('<div class="ask-ic">' + ICON.addHome + '</div>' +
       '<h3>להוסיף את ' + name + ' למסך הבית</h3>' +
       '<p class="lead">' + (IS_IOS ? 'רק שם ההתקדמות נשמרת בבטחה, ורק משם מגיעה התזכורת היומית ששומרת על הרצף.'
         : 'נפתחת מהאייקון, במסך מלא, וגם בלי קליטה.') + '</p>' + playNote() +
       '<button class="btn gold" data-act="install-popup-go' + tag + '>' + ICON.addHome + 'להוסיף למסך הבית</button>' +
       (notif ? '<button class="btn ghost" data-act="popup-reminder-on" data-from="install_popup">' + ICON.bell + 'להדליק התראות</button>' : '') +
-      '<button class="btn text" data-act="install-popup-later' + tag + '>' + (welcome ? 'להמשיך בדפדפן' : 'אחר כך') + '</button>', 'ask-install' + (welcome ? ' ask-welcome' : ''));
+      '<button class="btn text" data-act="install-popup-later' + tag + '>אחר כך</button>', 'ask-install');
   }
   function notifAskSheet() {
     var st = notifAskState();
@@ -9742,6 +9895,9 @@
   }
   function calcWidget(ctx, moreOpen) {
     var c = calcState(), M = calcMonths(), est = calcEstimate(c);
+    // 0.88: opened from the calculator path's line: the share button steps under the result, and the question about the
+    // grant, the line to the deposit lesson and the tool links are left out (one way forward waits under the sheet, cpNextHtml)
+    var cp = ctx === 'sheet' && cpCalc();
     var tiers = (CALC.tiers || []).map(function (t) {
       return '<button data-act="calc-type" data-v="' + esc(t.id) + '" aria-pressed="' + (c.type === t.id) + '">' + esc(t.label) + (t.note ? '<small>' + esc(t.note) + '</small>' : '') + '</button>';
     }).join('');
@@ -9750,7 +9906,7 @@
       return '<button class="chip-btn" data-act="calc-months-set" data-v="' + p + '" aria-pressed="' + (c.months === p) + '">' + p + ' חודשים' +
         (notes[p] ? '<small>' + esc(notes[p]) + '</small>' : '') + '</button>';
     }).join('');
-    var tier = calcTier(c.type), low = tier && calcTier((CALC.trainingTier || {})[tier.id]);
+    var tier = calcTier(c.type);
     var stepper = function (act, val, min, max, small) {
       return '<div class="stepper' + (small ? ' small' : '') + '"><button data-act="' + act + '" data-d="-1" aria-label="פחות"' + (val <= min ? ' disabled' : '') + '>&minus;</button>' +
         '<b>' + val + '</b><button data-act="' + act + '" data-d="1" aria-label="עוד"' + (val >= max ? ' disabled' : '') + '>+</button></div>';
@@ -9758,14 +9914,14 @@
     var result = est
       ? '<div class="calc-result"><div class="cr-top"><img class="cr-ic" src="' + picSrc('money-bag') + '" alt=""><span>מענק השחרור שלך</span>' +
           '<b class="cr-sum" data-v="' + est.grant + '">' + sumHtml(est.grant) + '</b><small>הערכה. נכנס לחשבון עד 60&nbsp;יום אחרי השחרור</small></div>' +
-          (ctx === 'sheet' ? grantShareHtml(est) : '') + '<div class="cr-rows">' +
+          (ctx === 'sheet' && !cp ? grantShareHtml(est) : '') + '<div class="cr-rows">' +
           calcRow('locked', 'פיקדון אישי', est.pikadon, 'נעול 5 שנים, חוץ מ-6 מטרות') +
-          calcRow('coin', 'ביחד', est.total) + '</div></div>'
+          calcRow('coin', 'ביחד', est.total) + '</div>' + (cp ? grantShareHtml(est).replace('class="btn grant-share"', 'class="btn ghost grant-share"') : '') + '</div>'
       : '<div class="calc-result empty"><p>בוחרים סוג שירות, והסכומים יופיעו כאן.</p></div>';
     // 0.81: the question about the grant comes first. Once it is answered its own button leads on, so the line to the deposit lesson steps aside.
     // Before that, both are on the screen, and only the first one has a filled button
-    var ask = ctx === 'sheet' && est ? grantAskHtml(est) : '';
-    var door = ctx === 'sheet' && est && !(ask && grantAnswer()) ? calcDoorHtml(!!ask) : '';
+    var ask = ctx === 'sheet' && est && !cp ? grantAskHtml(est) : '';
+    var door = ctx === 'sheet' && est && !cp && !(ask && grantAnswer()) ? calcDoorHtml(!!ask) : '';
     return '<div class="calc" data-ctx="' + esc(ctx) + '">' +
       '<div class="calc-field"><span class="eyebrow">סוג השירות</span><div class="seg">' + tiers + '</div></div>' +
       '<div class="calc-field"><span class="eyebrow">חודשי שירות</span>' + stepper('calc-months', c.months, M.min, M.max) + '<div class="chips">' + presets + '</div></div>' +
@@ -9783,11 +9939,11 @@
       '<p class="fine">הערכה לפי הסכומים של משרד הביטחון לחודש שירות, נכון ל' + esc(CALC.asOf || '') + ' (נבדקו ב-' + esc(CALC.checked || '') + '). ' +
         'צריך לפחות ' + M.min + ' חודשי שירות, ונספרים עד ' + M.max + ' חודשים לחייל ועד 24 לחיילת. במסלולי הביניים והמפוצל של שירות לאומי-אזרחי הסכומים נמוכים יותר. ' +
         'הסכומים צמודים למדד. גם המחשבון הרשמי נותן הערכה, והסכום המדויק מופיע באזור האישי באתר האגף.</p>' + (ctx === 'sheet' ? '</details>' : '') +
-      (ctx === 'sheet' && est ? calcToolLinks(!!door) : '') +
+      (cp ? (est ? '<p class="fine">הכלי מחשב לפי מה שבחרת. ' + esc(CFG.disclaimer) + '.</p>' : '') : ctx === 'sheet' && est ? calcToolLinks(!!door) : '') +
       (CALC.officialUrl ? '<a class="btn ghost" href="' + esc(CALC.officialUrl) + '" target="_blank" rel="noopener" data-act="calc-official">למחשבון הרשמי</a>' : '') +
       (ctx === 'sheet' && calcBack && toolInfo(calcBack)
         ? '<button class="btn" data-act="tool" data-id="' + calcBack + '" data-from="calc"' + (calcBack === 'time_machine' || calcBack === 'fees' ? ' data-src="grant" data-amt="0"' : '') + '>חזרה ' + esc(toolTo(calcBack)) + '</button>'
-        : ctx === 'sheet' ? '<button class="btn' + (door || ask ? ' text' : '') + '" data-act="close-sheet">סגירה</button>' : '') + '</div>';
+        : ctx === 'sheet' ? '<button class="btn' + (door || ask || (cp && cpEst()) ? ' text' : '') + '" data-act="close-sheet">סגירה</button>' : '') + '</div>';
   }
   // the profile card (on home until 0.9.2; moved by Jonathan, 18.10): for soldiers, after the pikadon lesson; shows the last estimate
   function calcCard() {
@@ -9799,7 +9955,7 @@
       '<button class="btn' + (est ? ' ghost' : '') + '" data-act="calc-open" data-from="profile">' + (est ? 'לעדכן' : 'לחשב') + '</button></div>';
   }
   function calcSheetInner() {
-    return '<h3>מענק ופיקדון: כמה יהיה לך?</h3>' + (calcFrom === 'share_link' ? '<p class="left-friend">' + ICON.user + '<span>חבר שלח לך את זה. בוחרים סוג שירות, ורואים כמה יוצא לך.</span></p>' : '') + calcWidget('sheet');
+    return '<h3>מענק ופיקדון: כמה יהיה לך?</h3>' + (calcFrom === 'share_link' ? '<p class="left-friend">' + ICON.user + '<span>חבר שלח לך את זה. בוחרים סוג שירות, ורואים כמה יוצא לך.</span></p>' : '') + calcWidget('sheet') + cpNextHtml();
   }
   // back: a tool that sent here for the estimate (0.10); the sheet's main button returns to it
   var calcBack = null;
@@ -9865,7 +10021,7 @@
   function grantOn() { return !!(calcEnabled() && GA.enabled && (GA.options || []).length && !IN_FRAME && S.status !== 'civ'); }
   function grantAnswer() { return S.grant && optById(GA.options, S.grant.a); }
   function grantLesson(o) { return (o && o.lessons || []).map(function (id) { return BY_ID[id]; }).filter(function (l) { return shown(l) && !isDone(l.id); })[0] || null; }
-  function grantOffers(o) { var side = o && o.offers ? BY_ID[(o.lessons || [])[0]] : null; return side && teaserInfo(side) && !vipLocked() ? side : null; }
+  function grantOffers(o) { var side = o && o.offers ? BY_ID[(o.lessons || [])[0]] : null; return side && teaserInfo(side) ? side : null; }
   // one green panel for every state: the picture, what it is, and one filled button
   function grantPanel(pic, title, sub, body) {
     return '<div class="grant-big"><div class="grant-head"><img src="' + esc(picSrc(pic)) + '" alt=""><div><b>' + esc(title) + '</b>' + (sub ? '<span>' + esc(sub) + '</span>' : '') + '</div></div>' + body + '</div>';
@@ -10039,6 +10195,7 @@
     calcDoorWatch();
     grantWatch();
     grantShareWatch();
+    cpNextSync(); // 0.88
   }
   function calcSet(fn) {
     var c = calcState(), M = calcMonths();
@@ -10047,10 +10204,9 @@
     c.training = Math.min(c.months, Math.max(0, Math.round(+c.training || 0)));
     c.at = Date.now();
     S.calc = c; save();
-    var cel = document.querySelector('#sheet .calc') || (root && root.querySelector('.calc'));
-    calcCtx = document.querySelector('#sheet .calc') ? 'sheet' : (cel && cel.getAttribute('data-ctx') === 'onboard') ? 'onboard' : 'lesson';
+    calcCtx = document.querySelector('#sheet .calc') ? 'sheet' : 'lesson';
     sfx.tap();
-    if (calcCtx === 'onboard') { var more = cel.querySelector('details'); onboardMoreOpen = !!(more && more.open); render(); } else calcRefresh();
+    calcRefresh();
     // the profile card under the sheet shows the new estimate when the sheet closes
     var card = root && root.querySelector('.calc-card');
     if (card) card.outerHTML = calcCard();
@@ -10143,7 +10299,7 @@
   function skinPointsTo(x) { var L = CFG.levels[x.level - 1]; return L ? Math.max(0, L.min - S.xp) : 0; }
   function skinsOpenCount() { return skinList().filter(function (x) { return x.open; }).length; }
   function newSkinsCount() { return skinList().filter(function (x) { return x.open && (x.level > 1 || x.friends) && S.skins.seen.indexOf(x.id) < 0; }).length; }
-  function skinsIntroDue() { return skinList().length > 0 && S.onboarded && !!S.status && !S.skins.introSeen && !vipOn(); } // 0.74: one prize in the popups, the offers
+  function skinsIntroDue() { return skinList().length > 0 && S.onboarded && !!S.status && !S.skins.introSeen && !offersOn(); } // 0.74: one prize in the popups, the offers
   function skinName(id) { return SKIN_NAME[id] || ''; }
   function markSkinsSeen() {
     var add = skinList().filter(function (x) { return x.open && (x.level > 1 || x.friends) && S.skins.seen.indexOf(x.id) < 0; });
@@ -10239,16 +10395,10 @@
     navRefresh();
   }
   function navRefresh() { var n = root && root.querySelector('.nav'); if (n) n.outerHTML = renderNav(); }
-  // the level-up row when a level opens a tool and a color: the tool stays first, the row tries the color
-  function skinRow(id) {
-    return '<button class="skin-row" data-act="skin-row" data-id="' + id + '" aria-pressed="false">' + skinSw(id, '') +
-      '<span class="sr-txt"><b>וגם צבע חדש: ' + esc(skinName(id)) + '</b><small>לוחצים כדי לנסות</small></span></button>';
-  }
   // the button to the next step: the open lesson, the next lesson, a mission or practice
   function nextStepBtn(act, from) {
     var cur = currentLesson();
     return cur ? '<button class="btn" data-act="' + act + '" data-id="' + esc(cur.id) + '"' + (from ? ' data-from="' + from + '"' : '') + '>' + (S.inProgress && S.inProgress.lessonId === cur.id ? 'להמשיך בשיעור' : 'לשיעור הבא') + '</button>'
-      : openMissions().length ? '<button class="btn" data-act="nav" data-to="missions">למשימות</button>'
       : doneCount() ? '<button class="btn" data-act="practice">לתרגול</button>' : '';
   }
   // a locked color: the sheet is drawn in that color, with a small preview
@@ -10297,15 +10447,6 @@
   }
   // "א, ב וג"
   function andList(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' ו' + a[a.length - 1]; }
-  // the level-up sheets' line about what comes next: a tool, a color or both (with colors off, the 0.11 tool line)
-  function nextRewardLine() {
-    var tl = toolList(), nt = nextTool(), ns = nextSkin(), allOff = DO.enabled && !levelInfo(S.xp).last ? ' כל שלב נוסף עדיין נותן יום חופש לרצף.' : '';
-    if (!skinList().length) return !tl.length ? '' : nt ? 'הכלי הבא: ' + esc(toolShort(nt.id)) + ', בשלב ' + nt.level + '.' : 'פתחת את כל הכלים.' + allOff;
-    if (nt && ns && nt.level === ns.level) return 'בשלב ' + nt.level + ' נפתחים ' + esc(toolShort(nt.id)) + ' וצבע חדש.';
-    if (nt && (!ns || nt.level < ns.level)) return 'הכלי הבא: ' + esc(toolShort(nt.id)) + ', בשלב ' + nt.level + '.';
-    if (ns) return 'הצבע הבא: ' + esc(skinName(ns.id)) + ', בשלב ' + ns.level + '.';
-    return 'פתחת את כל ' + (tl.length ? 'הכלים והצבעים.' : 'הצבעים.') + allOff;
-  }
 
   // ----- names and words -----
   var TOOL_SHORT = { left_at_discharge: 'מחשבון השק״ם', discharge: 'מחשבון המענק', pikadon_check: 'בודק הפיקדון', time_machine: 'מכונת הזמן', fees: 'מחשבון דמי הניהול', my_plan: 'התוכנית שלי' };
@@ -10350,7 +10491,6 @@
 
   // ----- the tools tab -----
   function lessonsToGo(pts) {
-    if (pts <= P.mission && openMissions().length) return 'משימה אחת שמחכה לך מספיקה.';
     var n = Math.max(1, Math.ceil(pts / ((TOOLS.typicalLessonPoints || 75) * streakTimes(streakIfLearnToday()))));
     return (n === 1 ? 'בערך שיעור אחד' : 'בערך ' + n + ' שיעורים') + '.';
   }
@@ -10698,30 +10838,7 @@
   }
   // the done screen: what the next level brings, or the mission that gets there
   function doneNextLine(r, s, l, nt) {
-    var m = MISSIONS_ON && s.mode === 'lesson' && l && l.mission && !missionState(l.id).done && r.toNext <= P.mission ? l.mission : null;
-    var ns = m ? skinsAtLevel(r.n + 1)[0] : null;
-    if (m) return 'המשימה של השיעור, ' + (m.minutes > 2 ? m.minutes + ' דקות' : 'דקה או שתיים') + ', ' + (nt ? 'פותחת לך את ' + esc(toolShort(nt.id)) + (ns ? ' וצבע חדש' : '')
-      : ns ? 'פותחת לך צבע חדש' : nextLevelDayOff() ? 'מביאה לך יום חופש לרצף' : 'מעלה אותך לשלב ' + (r.n + 1)) + '.';
     return nextLevelLine(r) + '.';
-  }
-  function firstExplainer() {
-    var t2 = toolList().filter(function (t) { return t.level > 1; })[0], fem = t2 && TOOL_FEM[t2.id], s2 = skinList().filter(function (x) { return x.level > 1; })[0];
-    var offNote = DO.enabled ? ' וכל שלב חדש נותן גם יום חופש לרצף: יום בלי שיעור שהרצף לא נשבר בו' + minStreakNote() + '.' : '';
-    // 0.12: tools and colors (they open together at level 2), or colors alone
-    if (s2 && (!t2 || t2.level === s2.level)) {
-      return '<p class="fine first-explainer">' + (t2 ? ICON.toolbox : SKIN_ICON[s2.id]) + '<span>' + (!t2
-        ? (s2.open ? 'הנקודות פותחות צבעים: צבע חדש כבר נפתח לך, והוא מחכה לך בפרופיל.' : 'הנקודות פותחות צבעים: בשלב ' + s2.level + ' נפתח צבע חדש לאפליקציה.')
-        : t2.open
-          ? 'הנקודות פותחות כלים וצבעים: ' + esc(toolShort(t2.id)) + ' כבר ' + (fem ? 'נפתחה' : 'נפתח') + ' לך בלשונית "כלים", וצבע חדש מחכה לך בפרופיל.'
-          : 'הנקודות פותחות כלים וצבעים: בשלב ' + t2.level + ' נפתחים ' + esc(toolShort(t2.id)) + ' וצבע חדש לאפליקציה.') + offNote + '</span></p>';
-    }
-    if (t2) {
-      return '<p class="fine first-explainer">' + ICON.toolbox + '<span>' + (t2.open
-        ? 'הנקודות פותחות כלים, ו' + esc(toolShort(t2.id)) + ' כבר ' + (fem ? 'נפתחה' : 'נפתח') + ' לך בלשונית "כלים".'
-        : 'הנקודות פותחות כלים: בשלב ' + t2.level + ' ' + (fem ? 'נפתחת ' : 'נפתח ') + esc(toolShort(t2.id)) + '.') +
-        (DO.enabled ? ' וכל שלב חדש נותן גם יום חופש לרצף: יום בלי שיעור שהרצף לא נשבר בו' + minStreakNote() + '.' : '') + '</span></p>';
-    }
-    return DO.enabled ? '<p class="fine first-explainer">' + ICON.dayoff + '<span>הנקודות מעלות שלב, וכל שלב חדש נותן יום חופש לרצף: יום בלי שיעור שהרצף לא נשבר בו' + minStreakNote() + '.</span></p>' : '';
   }
 
   // ----- shared inputs: amounts, chips, steppers -----
@@ -10928,8 +11045,6 @@
       '<button class="btn" data-act="tool-next-lesson" data-id="' + esc(l.id) + '" data-tool="left_at_discharge">' + ICON.play + (l.id === TL.lesson ? 'לשיעור: ' + esc(l.title.split(':')[0]) : 'לשיעור') + '</button></div>';
     return '<h3>' + esc(toolName('left_at_discharge')) + '</h3>' +
       (leftFrom === 'share_link' ? '<p class="left-friend">' + ICON.user + '<span>חבר שלח לך את זה. כמה זה יוצא אצלך? חצי דקה.</span></p>' : '') +
-      (leftFrom === 'value_first' ? '<p class="left-friend">' + ICON.clock + '<span>לפני השיעור הראשון: חצי דקה, ומספר שהוא רק שלך.</span></p>' +
-        (c ? '' : '<p class="vf-skip"><button class="link" data-act="close-sheet">לא בשבילי, לדלג לשיעור</button></p>') : '') +
       '<p class="lead">' + (sol ? 'שק״ם, משלוחים, קפה. רואים כמה מזה יכול לחכות לך ביום השחרור.' : 'קפה, משלוחים, שטויות. רואים כמה מזה יכול להישאר לך בצד.') + '</p>' +
       leftWhen(st) +
       '<div class="calc-field left-slide"><div class="left-q"><span class="eyebrow">' + (sol ? 'כמה יוצא לך ביום בשק״ם, בערך' : 'כמה יוצא לך ביום, בערך') + '</span><b>' + leftShek(st.daily) + '</b></div>' +
@@ -11470,7 +11585,7 @@
     var act = el.getAttribute('data-act'), id = el.getAttribute('data-id');
     lastAct = act; lastActAt = Date.now();
     // 0.76: the first tap on the lesson itself (not on the X, the arrow, a word's meaning or the small print) is where it starts
-    if (session && session.held && view === 'lesson' && el.closest('.player') && !/^(quit|back|legal|about|explain|term)$/.test(act)) heldSend('tap');
+    if (session && session.held && view === 'lesson' && el.closest('.player') && !/^(quit|back|legal|about|explain|term|cp-open)$/.test(act)) heldSend('tap'); // 0.88: nor the line to the calculator
     switch (act) {
       case 'nav': {
         var navTo = el.getAttribute('data-to');
@@ -11536,19 +11651,6 @@
         navRefresh();
         break;
       }
-      case 'skin-row': {
-        var rowOn = el.getAttribute('aria-pressed') === 'true';
-        if (!rowOn) { el.setAttribute('data-prev', paintedSkin()); if (!setSkin(id, 'level_up_row') && paintedSkin() !== id) break; }
-        else setSkin(el.getAttribute('data-prev') || 'forest', 'level_up_undo');
-        rowOn = !rowOn;
-        el.setAttribute('aria-pressed', String(rowOn));
-        var rowSw = el.querySelector('.sw');
-        if (rowSw) rowSw.outerHTML = skinSw(id, rowOn ? swOn() : '');
-        var rowSm = el.querySelector('.sr-txt small');
-        if (rowSm) rowSm.textContent = rowOn ? 'זה הצבע שלך עכשיו. לוחצים שוב כדי לחזור' : 'לוחצים כדי לנסות';
-        navRefresh();
-        break;
-      }
       case 'tool-calc': if (toolInfo(id)) calcSheet(id, id); break;
       case 'tool-set': {
         var tk = id, tf = el.getAttribute('data-k');
@@ -11569,15 +11671,6 @@
         break;
       }
       case 'preview': sfx.tap(); previewSheet(id, el.getAttribute('data-from') || (el.closest('#sheet') ? 'sheet' : view)); break;
-      case 'vip-lesson': case 'vip-later': case 'vip-see': {
-        var vkind = el.getAttribute('data-kind');
-        sfx.tap();
-        track('vip_popup_tapped', { kind: vkind, action: act.slice(4), lessons_done: doneCount() });
-        if (act === 'vip-lesson') { notesId = null; startLesson(id); }
-        else if (act === 'vip-see') vipOffersSheet();
-        else closeSheet();
-        break;
-      }
       case 'widget-how': case 'widget-later':
         sfx.tap();
         track('widget_ask_tapped', { action: act.slice(7), n: +waState().n || 0, lessons_done: doneCount() });
@@ -11600,6 +11693,8 @@
       case 'left-share': leftShare(); break;
       case 'grant-share': grantShare(); break;
       case 'calc-open': calcSheet(el.getAttribute('data-from') || view); break;
+      case 'cp-open': cpOpen(el.getAttribute('data-v')); break; // 0.88: the calculator path
+      case 'cp-go': cpStart(); break;
       case 'calc-type': calcSet(function (c) {
         c.type = el.getAttribute('data-v');
         if (!c.trainingEdited) c.training = calcTrainingDefault(c.type);
@@ -11731,8 +11826,6 @@
       case 'pa-open': paLater = null; render(); break;
       case 'pa-lesson': paGoLesson('goal_card'); break;
       case 'pa-weeks': paWeeksTap(); break;
-      case 'exit-rem-on': el.disabled = true; enableReminder('lesson_exit', true, function () { if (view === 'home' && document.querySelector('#sheet .xr-wrap')) closeSheet(); }); break;
-      case 'exit-rem-no': exitRemNo(); break;
       case 'pa-skip': paSkip(); break;
       case 'pa-check': paCheck(el.getAttribute('data-v') === '1'); break;
       case 'pa-again': paAgain(); break;
@@ -11740,6 +11833,7 @@
       case 'mm-amount': mmAmountTap(+el.getAttribute('data-v')); break;
       case 'tm-pick': tmPick(+el.getAttribute('data-i')); break;
       case 'tm-skip': tmSkip(); break;
+      case 'tm-more': tmMoreHours(); break; // 0.87: the three hours, from the one offer
       case 'tm-other': tmOtherOpen(el.getAttribute('data-v'), el); break; // 0.83: an exact hour
       case 'tm-other-go': tmOtherPick(el.getAttribute('data-v')); break;
       case 'sy-go': tmGo(); break;
@@ -11762,7 +11856,7 @@
         var dnId = session && session.lesson ? session.lesson.id : null;
         track('done_next_tapped', { lesson_id: dnId, lessons_done: doneCount(), status_set: !!S.status, focus: !!(session && session.focusShown) });
         // 0.45.2 (Jonathan, 2.12): the one reminder ask comes when lesson 1's done screen is left by any button, "next"
-        // too (0.40 kept it off this button, and 0.45 moved it to lesson 3, which only 15% of new people reach).
+        // too.
         // Inside Instagram or TikTok the "open in the browser" sheet still waits, as before, so lesson 2 comes first there.
         if (doneCount() <= 1 && doneAskState() === 'browser') chainGo('done_next'); else doneAsk(function () { chainGo('done_next'); });
         break;
@@ -11786,40 +11880,6 @@
         break;
       }
       case 'open-browser': openInBrowser(el.getAttribute('data-from') || 'home'); break;
-      case 'mission': if (MISSIONS_ON) missionSheet(id); break;
-      case 'dcheck': checkSheet(id, el.getAttribute('data-from')); break;
-      case 'dcheck-done': checkDoneNow(id); break;
-      case 'mstep': {
-        var ms = S.missions[id] || (S.missions[id] = { steps: [], done: false });
-        ms.steps[+el.getAttribute('data-i')] = el.checked;
-        save();
-        if (el.checked) sfx.tap();
-        var l = BY_ID[id], all = l.mission.steps.every(function (_, i) { return ms.steps[i]; });
-        var btn = document.querySelector('[data-act="mission-done"]');
-        if (btn) { btn.disabled = !all; btn.innerHTML = all ? 'סיימתי את המשימה · ' + plus(P.mission) : 'מסמנים את כל השלבים כדי לסיים'; }
-        break;
-      }
-      case 'mission-done': {
-        var m2 = S.missions[id] || (S.missions[id] = { steps: [], done: false });
-        if (m2.done) break;
-        var before = levelIndex(S.xp);
-        m2.done = true;
-        var grant = awardXp(P.mission);
-        save();
-        track('mission_completed', { lesson_id: id });
-        closeSheet(true);
-        render();
-        if (levelIndex(S.xp) > before) {
-          toolsUnlocked(toolsCrossed(before, levelIndex(S.xp)), 'level_up'); skinsLevelUp(before, levelIndex(S.xp)); save();
-          track('level_up', levelUpProps(grant, before));
-          levelUpSheet(grant, before); break;
-        }
-        sfx.done();
-        confetti();
-        openSheet('<h3>משימה בוצעה</h3><p class="lead">' + plus(P.mission) + ' נקודות. זה החלק שבאמת משנה את המצב הכלכלי.</p>' +
-          '<button class="btn" data-act="close-sheet">יופי</button>');
-        break;
-      }
       case 'goal':
         S.goalXp = +el.getAttribute('data-xp'); save();
         track('goal_set', { goal_xp: S.goalXp, $set: { goal_xp: S.goalXp } });
@@ -11890,15 +11950,13 @@
       case 'fbinv-later': fbInviteAnswer('dismissed', 'later'); closeSheet(); break;
       case 'popup-later': closeSheet(); track('push_declined', { count: S.reminderNo ? S.reminderNo.count : 1, from: 'popup' }); askResult('not_now', 'popup'); render(); break;
       case 'install-popup-go': {
-        var ipPlace = el.getAttribute('data-stage') === 'welcome' ? 'welcome_popup' : 'open_popup';
-        if (deferredInstall) { closeSheet(); installFlow(ipPlace); break; }
-        track('install_clicked', { method: IS_IOS ? 'ios_pointer' : 'pointer', placement: ipPlace, lessons_done: doneCount() });
+        if (deferredInstall) { closeSheet(); installFlow('open_popup'); break; }
+        track('install_clicked', { method: IS_IOS ? 'ios_pointer' : 'pointer', placement: 'open_popup', lessons_done: doneCount() });
         pointerSheet(); // replaces the popup in place
         break;
       }
       case 'install-popup-later': {
-        var ipStage = el.getAttribute('data-stage') === 'welcome' ? 'welcome' : 'home';
-        track('install_popup_later', { variant: el.getAttribute('data-variant') || '', stage: ipStage });
+        track('install_popup_later', { variant: el.getAttribute('data-variant') || '', stage: 'home' });
         closeSheet(); // this open had its popup
         break;
       }
@@ -12034,7 +12092,7 @@
       case 'partner-link': {
         var pp = partnerById(id);
         // 0.78: stand = the answer to the question above the offers at the tap (null = not answered), link_first = the layout
-        track('partner_link_clicked', { option_id: el.getAttribute('data-option'), partner_id: id, partner: pp ? pp.name : null, place: el.getAttribute('data-place') || null, referral: !!(pp && pp.friendReferral), selfcheck: offerCheckAns[id] || null, stand: S.stand ? S.stand.a : null, link_first: linkFirst(), opening: openingOn(pp), unit_id: CFG.partner && CFG.partner.unitId, lesson_id: view === 'done' && session && session.lesson ? session.lesson.id : null, $set: { partner_link_clicked: true } });
+        track('partner_link_clicked', { option_id: el.getAttribute('data-option'), partner_id: id, partner: pp ? pp.name : null, place: el.getAttribute('data-place') || null, referral: !!(pp && pp.friendReferral), stand: S.stand ? S.stand.a : null, link_first: true, opening: openingOn(pp), unit_id: CFG.partner && CFG.partner.unitId, lesson_id: view === 'done' && session && session.lesson ? (el.getAttribute('data-place') === 'done_teaser' && session.teaseL) || session.lesson.id : null, $set: { partner_link_clicked: true } });
         partnerOut = { id: id, place: el.getAttribute('data-place') || null, at: Date.now() }; // 0.53: partner_link_returned when the person is back
         followTapped(id, el.getAttribute('data-place')); // 0.78: kept on the device, for "how did it go?"
         flush();
@@ -12050,13 +12108,15 @@
         if (dt && !dt.open) {
           track(act === 'partner-more' ? 'partner_more_opened' : 'partner_offer_opened', { partner_id: id, place: el.getAttribute('data-place') || null, opening: openingOn(partnerById(id)) });
           // 0.78: once it is open, the link is brought into sight
-          if (act === 'partner-offer-open' && linkFirst()) setTimeout(function () { offerReveal(dt); }, 60);
+          if (act === 'partner-offer-open') setTimeout(function () { offerReveal(dt); }, 60);
         }
         break;
       }
       case 'partner-stand': {
         // 0.78 the question above the offers: the answer stays on the device, and every copy on the page is drawn again in place
         var sv = el.getAttribute('data-v'), sBox = el.closest('.stand');
+        // 0.89: another answer, and the reminder that hung on the old one goes
+        if (disRemClear()) track('discharge_reminder_off', { place: el.getAttribute('data-place') || null, by: 'answer_changed' });
         if (sv === 'undo') { standPrev = S.stand ? S.stand.a : standPrev; S.stand = null; }
         else if (optById(ST.options, sv)) {
           S.stand = { a: sv, fear: null, when: null, day: dayKey() };
@@ -12069,12 +12129,49 @@
       case 'partner-stand-fear': case 'partner-stand-when': {
         var fv = el.getAttribute('data-v'), isFear = act === 'partner-stand-fear', fBox = el.closest('.stand');
         if (!S.stand || !optById(isFear ? ST.afraid && ST.afraid.options : ST.later && ST.later.options, fv)) break;
-        if (isFear) S.stand.fear = fv; else S.stand.when = fv;
+        if (isFear) S.stand.fear = fv; else { if (S.stand.when !== fv && disRemClear()) track('discharge_reminder_off', { place: el.getAttribute('data-place') || null, by: 'answer_changed' }); S.stand.when = fv; }
         save();
         track(isFear ? 'partner_fear_answered' : 'partner_when_answered', { answer: fv, place: el.getAttribute('data-place') || null, $set: isFear ? { partner_fear: fv } : { partner_when: fv } });
         sfx.tap(); standRedraw(fBox);
         break;
       }
+      case 'partner-stand-amount': {
+        var ab = el.getAttribute('data-v'), aBox = el.closest('.stand');
+        if (!S.stand || S.amount.stand || (ab !== 'skip' && !optById(CFG.investAmountBands, ab))) break;
+        S.amount.stand = ab; save();
+        var sa = { from: 'stand', place: el.getAttribute('data-place') || null, stand: S.stand.a, band: ab, skipped: ab === 'skip' };
+        if (ab !== 'skip') sa.$set = { invest_amount: ab };
+        track('invest_amount', sa);
+        sfx.tap(); standRedraw(aBox);
+        break;
+      }
+      case 'discharge-remind': {
+        var rv = el.getAttribute('data-v'), rBox = el.closest('.stand'), rPlace = el.getAttribute('data-place') || null, known = rv === 'yes' ? disRemKnown() : null;
+        if (rv === 'off') { disRemClear(); disRemOwn = true; track('discharge_reminder_off', { place: rPlace, by: 'button' }); }
+        else {
+          track('discharge_reminder_answered', { answer: rv === 'yes' ? 'yes' : 'no', known: !!known, place: rPlace });
+          if (rv === 'no') { S.disRem = { no: true }; save(); }
+          else if (known) disRemSet(known, true, rPlace);
+          else disRemPick = 9;
+        }
+        sfx.tap(); standRedraw(rBox);
+        break;
+      }
+      case 'discharge-month': {
+        var mv = el.getAttribute('data-v'), mBox = el.closest('.stand');
+        if (!disRemPick) break; // a second tap on a month that was already chosen
+        if (mv === 'more') disRemPick = Math.min(36, disRemPick + 9);
+        else disRemSet(mv, false, el.getAttribute('data-place') || null);
+        sfx.tap(); standRedraw(mBox);
+        // the long list is gone: keep the answer on the screen
+        if (mv !== 'more') Array.prototype.forEach.call(document.querySelectorAll('.stand[data-place="' + mBox.getAttribute('data-place') + '"] .stand-date'), function (b) {
+          var t = b.getBoundingClientRect();
+          if (t.height && (t.top < 70 || t.bottom > innerHeight - 110)) b.scrollIntoView({ block: 'center' });
+        });
+        break;
+      }
+      case 'home-offer': sfx.tap(); homeOfferOpen(el.getAttribute('data-from')); break;
+      case 'home-offer-hide': homeOfferHide(); track('partner_home_hidden', {}); render(); break;
       case 'partner-help':
         // the link itself opens WhatsApp; this only counts it
         track('partner_help_tapped', { from: el.getAttribute('data-from') || null, partner_id: S.ptap ? S.ptap.id : null, stand: S.stand ? S.stand.a : null });
@@ -12082,16 +12179,6 @@
         break;
       case 'partner-follow': sfx.pair(); followAnswer(el.getAttribute('data-v')); break;
       case 'partner-follow-where': sfx.tap(); followWhere(el.getAttribute('data-v')); break;
-      case 'partner-check': {
-        // the self-check before the link: redraw only this block, so an open tray and the scroll stay as they are
-        var pc = partnerById(id), v = el.getAttribute('data-v'), gate = el.closest('.offer-gate');
-        if (!pc || !pc.offer || !gate) break;
-        if (v === 'undo') delete offerCheckAns[id]; else offerCheckAns[id] = v === 'yes' ? 'yes' : 'no';
-        if (v !== 'undo') track('partner_selfcheck', { partner_id: id, answer: offerCheckAns[id], place: el.getAttribute('data-place') || null });
-        sfx.pair();
-        gate.outerHTML = offerGate(pc, el.getAttribute('data-option'), el.getAttribute('data-place'));
-        break;
-      }
       case 'reset':
         openSheet('<h3>לאפס את כל ההתקדמות?</h3><p class="lead">הנקודות, הרצף, השיעורים והמשימות יימחקו מהמכשיר הזה.</p>' +
           '<div class="row"><button class="btn ghost" data-act="close-sheet">ביטול</button><button class="btn bad" data-act="reset-confirm">לאפס</button></div>');
@@ -12583,6 +12670,7 @@
         first_acquisition_source: S.acq && !S.acq.back ? S.acq.s : undefined, first_utm_source: UTM.utm_source || undefined, first_utm_campaign: UTM.utm_campaign || undefined,
         first_utm_medium: UTM.utm_medium || undefined, first_utm_content: UTM.utm_content || undefined } // 0.53: the medium and the creative of the link
     });
+    abAssigned(); // 0.90: exp_assigned for every test this device was drawn into (once per test)
     var place = placeRead(), placed = false;
     if (!RELOAD_KIND && !(place && place.mode === 'lesson')) abandonedCheck(); // 0.50: a lesson left in the middle on an earlier visit (a reload is the same visit)
     if (FRESH_LOAD && !hasProgress()) {
@@ -12622,7 +12710,7 @@
     var showIntro = DO.enabled && !carryCode && !exitCode && S.onboarded && S.status && doneCount() && !S.offIntroSeen;
     if (showIntro) offToast = null;
     if (place && !carryCode && !exitCode) placed = placeBack(place);
-    // 0.76 (the research of 26-27.12: of 213 new people 74 never started a lesson): a device with nothing on it opens on
+    // 0.76: a device with nothing on it opens on
     // the first question of the first lesson. Home comes after it; whoever leaves in the middle meets home, with the
     // lesson waiting in "להמשיך", at the next open.
     var auto = !placed && !carryCode && !exitCode && firstOpenDue();
@@ -12650,8 +12738,6 @@
       toolInfo('left_at_discharge') && toolInfo('left_at_discharge').open) { openAsked = true; openTool('left_at_discharge', 'share_link'); }
     // 0.85: the same for a friend's grant ("ולך?"): the grant calculator first, once
     else if (grantShareRef(OPEN_REF) && grantShareOn() && view === 'home' && !sheetOpen && !carryCode && !exitCode && !hasProgress() && !(S.calc && S.calc.type)) { openAsked = true; calcSheet('share_link'); }
-    // 0.60 (E16): the 'value' arm of the value-first test: the calculator before the first lesson, once
-    else if (valueFirstDue() && view === 'home' && !sheetOpen && !carryCode && !exitCode) { openAsked = true; track('value_first_shown', { ref: OPEN_REF, source: OPEN_SOURCE }); openTool('left_at_discharge', 'value_first'); }
     else if (showIntro && view === 'home' && !sheetOpen) { openAsked = true; daysOffIntro(); }
     else if (OPEN_SOURCE !== 'push') { if (!(view === 'home' && !sheetOpen && returnLand())) maybeAsk(); } // 0.60 (E21)
     else { returnLand(); reminderLand(); }
