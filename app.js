@@ -907,6 +907,8 @@
     copy: { cfg: 'reminderCopyTest', b: 'new', salt: 'copy1' },
     // 0.70: lessons with almost no reading (config.lessonFlow2), ?flow=new|base
     flow: { cfg: 'lessonFlow2', b: 'new', salt: 'flow1' },
+    // 0.87: one ready offer for tomorrow's reminder instead of three hours (config.oneOfferTest), ?ask1=one|base
+    ask1: { cfg: 'oneOfferTest', b: 'one', salt: 'ask1' },
     // 0.88: the calculator path (config.calcPathTest), ?calc=path|base
     calc: { cfg: 'calcPathTest', b: 'path', salt: 'calc1' } };
   var abCache = {};
@@ -1789,7 +1791,7 @@
     if (CHG) p.join_wave = joinWave(); // 0.79.2: which versions were live at the first open
     p.fx = fxGroup(); // 0.59: the answer-effects test group
     try { p.rem_ask = remAskGroup(); } catch (e) { /* 0.60: the reminder-ask test group; never stops an event */ }
-    try { ['ret', 'val', 'short', 'back', 'flow', 'calc'].forEach(function (n) { var a = abArm(n); if (a) p[n] = a; }); } catch (e) { /* 0.60: the other tests' groups */ }
+    try { ['ret', 'val', 'short', 'back', 'flow', 'ask1', 'calc'].forEach(function (n) { var a = abArm(n); if (a) p[n] = a; }); } catch (e) { /* 0.60: the other tests' groups */ }
     p.f2 = F2; // 0.70: the lessons this device gets right now (the new flow or the old one)
     try { p.rem_copy = remCopy(); } catch (e) { /* 0.68.1: the reminder wording test group */ }
     var d = new Date(); p.local_hour = d.getHours(); p.weekday = d.getDay(); // 0 = Sunday
@@ -1952,8 +1954,7 @@
     if (S.seenDays > 1) { retPending = { gap: gap, day: today }; try { sessionStorage.setItem(RET_KEY, today); } catch (e) { /* ignore */ } }
   }
   // ---------- 0.60: the screen people come back to, as an A/B test (config.returnLandTest, E21) ----------
-  // The why check of 10.12: of 34 new people who came back the next day only 9 finished a lesson, and of the 26 who did
-  // not, 17 left within 30 seconds. Home asks nothing of them. 'focus': the first open of a later day (for someone with
+  // Home asks nothing of a person who comes back. 'focus': the first open of a later day (for someone with
   // a finished lesson) opens the next lesson's card at once, "טוב שחזרת", one tap from starting, the way a tap on a
   // reminder already lands (reminderLand). A goal from yesterday still comes first, with nothing over it. 'base': home
   // as it was. Both arms send return_open (land: lesson | goal | weeks | base | push | none), so the test reads the share of
@@ -3222,9 +3223,7 @@
   // every event. offer strings may use {bonus} {deposit} {months} {name} {who}.
   var offerCheckAns = {};   // partner id -> 'yes' / 'no' for this session (never saved, never sent as a person property)
   // 0.78 (config.partner.linkFirst): in an open offer the link comes first, as a full button, with no deposit question
-  // before it. Of 25 people who opened an offer only 7 answered that question and 2 reached a link: on an iPhone its
-  // buttons sat behind the bottom bar, and the link did not exist until "yes".
-  // 0.78: selfCheck false = no deposit question inside an offer, the link shows at once (Jonathan 27.12)
+  // before it. selfCheck false = no deposit question inside an offer, the link shows at once
   function selfCheck() { return !(CFG.partner && CFG.partner.selfCheck === false); }
   function linkFirst() { return !!(CFG.partner && CFG.partner.linkFirst); }
   function offerFill(p, t) {
@@ -3267,8 +3266,7 @@
       (c ? '<button class="link quiet" data-act="partner-check" data-v="undo" ' + d + '>' + esc(c.undo) + '</button>' : '') + '</div>';
   }
   // 0.81 (config.partner.opening): right under the button, what it takes to open there: how long, what to prepare, how much
-  // to deposit, and what if I change my mind. A friend of Jonathan's opened an account during his service and got stuck
-  // because his ID card was at home: the last line is about that.
+  // to deposit, and what if I change my mind.
   function openingOn(p) { var O = CFG.partner && CFG.partner.opening; return !!(O && O.enabled && p && p.offer && (p.offer.opening || []).length); }
   function offerOpening(p) {
     if (!openingOn(p)) return '';
@@ -3562,7 +3560,7 @@
   }
 
   // ---------- 0.78: "איך הלך עם פתיחת החשבון?" (config.partner.followup) ----------
-  // By 27.12 two people had tapped a partner's link, both stalled, and nothing in the app ever asked them what happened.
+  // Someone taps a partner's link and stalls: until now nothing in the app ever asked them what happened.
   // A tap on a link is now kept on the device (S.ptap). afterHours later, at the next open, one sheet over home asks how
   // it went; whoever got stuck says where and gets a link to our WhatsApp. Closed with no answer: once more after
   // againHours. "Not yet": once more after notyetDays. What the person did at the partner's is known only if they say so.
@@ -3686,7 +3684,7 @@
     if (vipLocked()) return vipLockedBox(''); // 0.74: the button under it already goes on to the next lesson. The mark keeps the 'after' popup from repeating it on home
     var names = t.ps.map(function (p) { return p.name; });
     var who = heAnd(names);
-    // 0.45: the highest benefit in big type, three short lines and a full button (11 saw the old card, 2 tapped it)
+    // 0.45: the highest benefit in big type, three short lines and a full button
     var max = 0;
     t.ps.forEach(function (p) { var v = +String(p.offer.bonus || '').replace(/[^0-9]/g, ''); if (v > max) max = v; });
     var big = t.C.big && max ? '<div class="dt-big"><span class="dt-sum">' + fillIn(t.C.big, { max: fmt(max) + ' ₪' }) + '</span>' +
@@ -3811,7 +3809,7 @@
   // press, and the one item to pick there.
   var IN_APP_BROWSER = /Instagram|FBAN|FBAV|FB_IAB|musical_ly|BytedanceWebview|TikTok|Line\//i.test(navigator.userAgent);
   // ---------- 0.33: out of Instagram's (or TikTok's) built-in browser ----------
-  // 17.11: of 7 people from Instagram 2 started a lesson, and the 3 who stayed in its built-in browser started none. In
+  // In
   // there progress is lost once the app closes, and neither the home-screen icon nor reminders work. A line on home and
   // the ask after a lesson open the same address in the phone's browser, with the progress (#x= / ?x=, taken in by boot).
   var IAB_NAME = { instagram: 'אינסטגרם', facebook: 'פייסבוק', tiktok: 'טיקטוק' }[IN_APP] || 'אפליקציה אחרת';
@@ -3834,8 +3832,7 @@
     u.hash = ''; u.searchParams.delete('x'); u.searchParams.set('source', 'inapp_exit');
     var code = S.onboarded && hasProgress() ? exportCode() : '';
     if (code) { if (inQuery) u.searchParams.set('x', code); else u.hash = 'x=' + code; }
-    // 0.40 (the fault check of 21.11: 3 of 28 new people were counted twice, once inside Instagram and once in the
-    // browser): the anonymous id goes along, so the browser continues as the same person (see adoptUid)
+    // 0.40: the anonymous id goes along, so the browser continues as the same person and is not counted twice (see adoptUid)
     if (S.share && /^[0-9a-f]{24}$/.test(S.uid)) u.searchParams.set('pu', S.uid);
     return u.href;
   }
@@ -6134,8 +6131,7 @@
   }
 
   // ---------- 0.76: the turn for tomorrow (config.tomorrow) ----------
-  // The research of 26-27.12 on next-day return (Jonathan, 27.12: "לבנות עכשיו", fixes 1 to 4). Until now 30 of 213 new
-  // people left their first day with a reminder on, and lesson 1 ended on "השיעור הושלם!" with nothing waiting tomorrow.
+  // Fixes 1 to 4 of the work on next-day return. Until now lesson 1 ended on "השיעור הושלם!" with nothing waiting tomorrow.
   //  1. After the goal for tomorrow comes "מתי נבדוק מחר איך הלך?": three hours, one tap, and only then the phone's own
   //     permission question. Only in the iPhone app, where the phone itself shows the reminder and the hour can be kept;
   //     on the web the sender sends once an evening, so the yes or no question of 0.56 stays.
@@ -6172,9 +6168,9 @@
   function tmOtherOn() { return !!(TM.other && TM.other.enabled && TM.other.label); }
   function tmOtherNew(min, cur) { var a = tmMin((TM.other || {}).at); return { min: min != null ? min : a != null ? a : 18 * 60, open: !!cur, cur: !!cur }; }
   function tmOtherGo(min) { return esc(TM.other.button || '{t}').replace('{t}', ltr(hhmm(min))); }
-  function tmOtherHtml(O, place) {
+  function tmOtherHtml(O, place, label) { // label: 0.87, when the link that led here already said "שעה אחרת"
     if (!O || !tmOtherOn()) return '';
-    if (!O.open) return '<div class="tm-other"><button class="link" data-act="tm-other" data-v="' + place + '">' + esc(TM.other.label) + '</button></div>';
+    if (!O.open) return '<div class="tm-other"><button class="link" data-act="tm-other" data-v="' + place + '">' + esc(label || TM.other.label) + '</button></div>';
     return '<div class="tm-other open' + (O.cur ? ' first' : '') + '"><label><b>' + esc(TM.other.title || TM.other.label) + '</b>' +
       // the hour is written by us, as on every screen (17:25): the phone's own field, laid over it unseen, may say 5:25 PM
       '<span class="tm-clock"><i>' + hhmm(O.min) + '</i>' + ICON.chevron + '<input type="time" required value="' + hhmm(O.min) + '" data-act="tm-time" data-v="' + place + '"></span></label>' +
@@ -6256,19 +6252,73 @@
   }
   function tmTimeStart(s, quiet) {
     if (tmAskKind() !== 'pick') return false;
-    var opts = tmOptions(), g = s.paGoal ? paGoal(s.paGoal) : null, on = pushState() === 'on';
+    var opts = tmOptions(), g = s.paGoal ? paGoal(s.paGoal) : null, on = pushState() === 'on', one = tmOneOpt(s, on);
     if (!opts.length) return false;
-    s.pa.stage = 'time'; s.pa.opts = opts; s.pa.other = tmOtherNew(); s.pa.timeAt = Date.now(); s.pa.busy = false;
+    if (one) opts = [one];
+    s.pa.stage = 'time'; s.pa.opts = opts; s.pa.one = !!one; s.pa.more = false; s.pa.other = tmOtherNew(); s.pa.timeAt = Date.now(); s.pa.busy = false;
     openAsked = true; // no second popup over home in this open
     try { localStorage.setItem(DONE_ASK_KEY, dayKey()); } catch (e) { /* ignore */ } // and no second ask on leaving a done screen today
     track('time_pick_shown', { goal_set: !!g, options: opts.map(function (o) { return o.id; }).join(','), hour_now: new Date().getHours(), reminders_on: on,
-      lesson_id: s.lesson ? s.lesson.id : null, reask: !!s.pa.reask }); // 0.79: reask = the second ask (every event carries the streak)
+      lesson_id: s.lesson ? s.lesson.id : null, reask: !!s.pa.reask, ask: tmAskForm(s) }); // 0.79: reask = the second ask (every event carries the streak)
     // the same funnel as every other reminder ask: push_popup_shown, then reminder_ask_result
     if (!on) track('push_popup_shown', { state: 'off', placement: s.pa.reask ? 'streak' : 'time_pick', n: askCount('notif'), lessons_done: doneCount(), goal_set: !!g, goal: g ? g.id : null });
     if (!quiet) { viewIn = true; render(); window.scrollTo(0, 0); }
     return true;
   }
+  // --- 0.87: one ready offer (config.oneOfferTest; Jonathan, 30.12: "להכין עכשיו, להעלות אחרי 1.1") ---
+  // Of 497 new people who saw the three hours, 178 left with no reminder and about 74 picked an hour and then refused the
+  // phone's question. The 'one' group gets a single offer tied to the goal ("מחר ב-20:00 נבדוק אם עמדת ביעד"), with tomorrow's
+  // message drawn on a phone and one button. "שעה אחרת" opens the three hours, as they were. While the phone asks, the screen
+  // says what is left to do. The second ask (reask) and someone whose reminder is already on keep the three hours.
+  var ONE = CFG.oneOfferTest || {};
+  function tmOneOpt(s, on) {
+    var m = tmMin(ONE.at);
+    // 0.88: the calculator path keeps its own hour screen (three hours under the person's grant)
+    if (on || s.pa.reask || s.mode === 'calc' || m == null || abArm('ask1') !== 'one') return null;
+    return { id: 'eve', min: m, early: 0, label: '', note: '', def: true };
+  }
+  function tmAskForm(s) { return !s.pa.one ? 'three' : s.pa.more ? 'one_more' : 'one'; }
+  // tomorrow's message at that hour, from the same function that plans it. The goal's line says "the number that was locked
+  // yesterday", which nobody has seen yet at this point, so here it says the same thing from today's side
+  function tmOneMessage(min) {
+    try {
+      var d = new Date(), at = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, Math.floor(min / 60), min % 60, 0, 0).getTime();
+      var r = reminderPersonal([{ id: 'preview', day: 1, slot: 0, at: at, pick: true, main: true }])[0];
+      if (!r) return null;
+      var g = r.kind === 'goal' && remGoalLocked() ? paGoal(S.pa.goal) : null;
+      return { t: r.title, b: g ? 'אמרת ' + remGoalSay(g) + '. ' + (ONE.locked || 'עונים, ונפתח מספר חדש.') : r.body };
+    } catch (e) { return null; }
+  }
+  function renderTimeOne(s, g) {
+    var o = s.pa.opts[0], h = hhmm(o.min), nx = currentLesson(), msg = tmOneMessage(o.min);
+    if (s.pa.asking) {
+      return '<div class="pa-wrap gutter tm-time tm-one"><div class="tm-top" role="status"><h1>' + esc(ONE.askTitle || 'נשאר רק לאשר באייפון') + '</h1>' +
+        '<p>' + esc(ONE.askLead || 'בלי האישור, ההודעה של מחר לא תגיע.') + '</p></div></div>';
+    }
+    var what = !g ? (nx ? 'ממשיכים לשיעור ' + (doneCount() + 1) : 'ממשיכים ללמוד') : g.share > 0 || g.id === 'cap' ? 'נבדוק אם עמדת ביעד' : 'נבדוק כמה יצא';
+    return '<div class="pa-wrap gutter tm-time tm-one">' +
+      '<div class="tm-top">' + (g ? '<span class="tm-goal">' + ICON.target + '<span>היעד שלך למחר: ' + tmGoalShort(g) + '</span></span>' : '') +
+        '<h1>מחר ב-<em>' + ltr(h) + '</em><br>' + what + '</h1></div>' +
+      '<div class="tm-phone" role="img" aria-label="' + esc('ההודעה של מחר ב-' + h + (msg ? ': ' + msg.t + '. ' + msg.b : '')) + '">' +
+        '<div class="tm-screen"><i></i><span>מחר</span><b>' + h + '</b></div>' +
+        (msg ? '<div class="tm-msg"><img src="icons/icon-192.png" alt="" width="40" height="40"><span><b>' + esc(msg.t) + '</b><span>' + esc(msg.b) + '</span></span></div>' : '') +
+      '</div>' +
+      '<button class="btn gold" data-act="tm-pick" data-i="0">' + ICON.bell + esc(ONE.yes || 'כן, להזכיר לי מחר') + '</button>' +
+      '<p class="tm-note">' + esc(ONE.note || 'האייפון ישאל אם לאשר. אפשר לכבות בכל רגע.') + '</p>' +
+      '<div class="pa-links"><button class="link" data-act="tm-more">' + esc(ONE.other || 'שעה אחרת') + '</button>' +
+        '<button class="link" data-act="tm-skip">' + esc(ONE.no || 'בלי תזכורת') + '</button></div></div>';
+  }
+  // "שעה אחרת" under the one offer: the three hours, on the same step
+  function tmMoreHours() {
+    var s = session;
+    if (!s || !s.pa || s.pa.stage !== 'time' || !s.pa.one || s.pa.more || s.pa.busy) return;
+    s.pa.more = true; s.pa.opts = tmOptions();
+    sfx.tap();
+    track('time_pick_more', { options: s.pa.opts.map(function (o) { return o.id; }).join(','), sec: tmSec(s) });
+    viewIn = true; render(); window.scrollTo(0, 0);
+  }
   function renderTime(s) {
+    if (s.pa.one && !s.pa.more) return renderTimeOne(s, s.paGoal ? paGoal(s.paGoal) : null);
     var g = s.paGoal ? paGoal(s.paGoal) : null, on = pushState() === 'on';
     // 0.79: asked once more with the streak alive (reaskStart): the streak leads, and the words are config.tomorrow.reask's
     var R = s.pa.reask ? TM.reask || {} : null, n = currentStreak();
@@ -6283,10 +6333,10 @@
       '<div class="tm-opts">' + s.pa.opts.map(function (o, i) {
         return '<button class="tm-opt' + (o.def ? ' first' : '') + '" data-act="tm-pick" data-i="' + i + '"><span><b>' + esc(o.label) + '</b>' +
           (o.note ? '<span>' + esc(o.note) + '</span>' : '') + '</span><i>' + hhmm(o.min) + '</i></button>';
-      }).join('') + '</div>' + tmOtherHtml(s.pa.other, 'pick') +
+      }).join('') + '</div>' + tmOtherHtml(s.pa.other, 'pick', s.pa.more && ONE.exact) +
       '<p class="tm-note">הודעה מגיעה רק אם עוד לא למדת באותו יום. אפשר לכבות בכל רגע.</p>' +
       '<div class="spacer"></div>' +
-      '<button class="link tm-skip" data-act="tm-skip">' + (on ? 'להשאיר את התזכורת כמו שהיא' : 'בלי תזכורת, אזכור לבד') + '</button></div>';
+      '<button class="link tm-skip" data-act="tm-skip">' + (on ? 'להשאיר את התזכורת כמו שהיא' : s.pa.more ? esc(ONE.no || 'בלי תזכורת') : 'בלי תזכורת, אזכור לבד') + '</button></div>';
   }
   function tmPick(i) {
     var s = session, o = s && s.pa && s.pa.stage === 'time' && !s.pa.busy ? s.pa.opts[i] : null;
@@ -6300,10 +6350,12 @@
     S.remAt = { min: o.min, early: o.early, pick: o.id, day: dayKey() }; save();
     sfx.tap();
     track('time_pick_chosen', { option: o.id, hour: Math.floor(Math.max(0, o.min - o.early) / 60), is_default: !!o.def, goal_set: !!(s.paGoal && paGoal(s.paGoal)),
-      sec: tmSec(s), reminders_on: pushState() === 'on', reask: !!s.pa.reask, $set: { reminder_pick: o.id } });
+      sec: tmSec(s), reminders_on: pushState() === 'on', reask: !!s.pa.reask, ask: tmAskForm(s), $set: { reminder_pick: o.id } });
     if (pushState() === 'on') { nativeReminderPlan(); tmEnd(s); return; }
     [].forEach.call(root.querySelectorAll('.tm-opt'), function (b, j) { b.disabled = true; if (j === i) b.classList.add('picked'); }); // the phone's own question is up
     [].forEach.call(root.querySelectorAll('.tm-other input, .tm-other button'), function (b) { b.disabled = true; });
+    // 0.87: the phone's question comes up over a screen that says what it is for (nothing to say when it was allowed before)
+    if (s.pa.one && !s.pa.more && nativePerm !== 'granted') { s.pa.asking = true; render(); window.scrollTo(0, 0); }
     // 0.79: after the second ask the usual done screen follows, which does not name the hour, so 'time_reask' keeps the toast that does
     enableReminder(s.pa.reask ? 'time_reask' : 'time_pick', true, function () { if (session === s && s.pa) tmEnd(s); });
   }
@@ -6311,7 +6363,7 @@
     var s = session;
     if (!s || !s.pa || s.pa.stage !== 'time' || s.pa.busy) return;
     var on = pushState() === 'on', from = s.pa.reask ? 'time_reask' : 'time_pick';
-    track('time_pick_skipped', { goal_set: !!(s.paGoal && paGoal(s.paGoal)), sec: tmSec(s), reminders_on: on, reask: !!s.pa.reask });
+    track('time_pick_skipped', { goal_set: !!(s.paGoal && paGoal(s.paGoal)), sec: tmSec(s), reminders_on: on, reask: !!s.pa.reask, ask: tmAskForm(s) });
     if (!on) {
       // like "לא צריך" at the goal: the home reminder card waits a week (turning the reminder on clears it)
       S.reminderNo = { count: ((S.reminderNo && S.reminderNo.count) || 0) + 1, day: dayKey() }; save();
@@ -6323,7 +6375,7 @@
   function tmEnd(s) { s.pa = null; doneReveal(s, false, false); }
   // ---------- 0.79: the fifth fix of the same research (Jonathan, 27.12: "לבנות עכשיו"), the iPhone app only ----------
   // 1. One quiet message for someone who started the first lesson and left it in the middle (config.tomorrow.quiet).
-  //    Until now 115 of 213 new people never finished lesson 1, and nothing could reach them the next day. The phone has
+  //    Until now nothing could reach them the next day. The phone has
   //    a "quiet permission" that nobody is asked for: what arrives under it is only left in the notification list (no
   //    sound, no banner, nothing on the lock screen), with the phone's own "Keep" and "Turn Off" under it. The app takes
   //    it when the person starts the lesson by an act of their own (an answer, a step forward, a tap on the lesson),
@@ -6800,6 +6852,10 @@
     var fire = glow && ((s.streakUp && (s.mode === 'lesson' || s.mode === 'practice')) || (s.mode === 'repair' && s.passed));
     if (fire && s.mode !== 'repair') sub = s.goalHit ? 'עמדת ביעד היומי.' : 'שיעור אחד מחר, והרצף ממשיך.';
     var correctPts = s.xp - s.bonus - s.perfectBonus - s.speedBonus - (s.streakBonus || 0);
+    var upNext = s.mode === 'lesson' && S.status && !focus ? currentLesson() : null;
+    var upQ = !lean && upNext && l && upNext.id !== l.id ? nextQuestion(upNext) : '';
+    if (upQ) nextQuestionSeen(s, upNext);
+    var askNext = !!upQ && !chainNext(s);
     var nextAt = r.last ? null : toolsAtLevel(r.n + 1)[0] || null, nextSk = r.last ? null : skinsAtLevel(r.n + 1)[0] || null;
     var rows = '<li><span>תשובות נכונות</span><b>' + plus(correctPts) + '</b></li>';
     if (s.giftGiven > 0) rows = '<li class="gift"><span>' + ICON.dayoff + 'מתנה מחבר</span><b>' + daysOffText(s.giftGiven) + '</b></li>' + rows;
@@ -6830,10 +6886,11 @@
         '<div class="tile time"><div class="t-label">זמן</div><div class="t-val">' + ltr(clock(s.time)) + '</div></div>' +
       '</div>' +
       paDoneCard(s) + // 0.50: the goal for tomorrow, right after the personal step
-      (lean || focus ? '' : leftDoneCard(s)) + // 0.51: and the way from that step's number to the release calculator (0.56: not after lesson 1: 1 of 12 opened it)
+      (lean || focus ? '' : leftDoneCard(s)) + // 0.51: and the way from that step's number to the release calculator (0.56: not after lesson 1)
       (fdg && !lean ? firstDayCard(s, fdg, fdgN) : '') + // 0.56: after lesson 1 the line under the title already says "שיעור 1 מתוך 3"
       // 0.45: the offer card sits right under the tiles (before, it came after five other cards, under the fold)
       (l && !lean ? doneTeaser(s, l) : '') +
+      (askNext ? nextUpCard(l) : '') +
       // 0.19 (Daniel: "המסך מבולגן"): the level bar and one line; where the points came from opens on a tap
       '<div class="card tight done-level">' +
         '<div class="progress-row"><span>שלב ' + r.n + '</span><span class="bar gold"><i data-w="' + fillPct(r.pct) + '" style="width:' + fillPct(s.pctBefore) + '%"></i></span><span>' + (r.last ? '' : 'שלב ' + (r.n + 1)) +
@@ -6856,7 +6913,7 @@
       if (ic && !s.installShown) { s.installShown = true; track('install_card_shown', { placement: 'done', lessons_done: doneCount() }); }
       html += ic;
     }
-    if (s.mode === 'lesson' && S.status && !focus) html += nextUpCard(l); // 0.22: no status yet = the next lesson is not known yet
+    if (s.mode === 'lesson' && S.status && !focus && !upQ) html += nextUpCard(l); // 0.22: no status yet = the next lesson is not known yet
     html += legalLine(false) + '<div class="spacer"></div>';
     // after a lesson (or a rescued streak), not after practice: the win is worth sending to friends
     if (!lean && INVITE.enabled && doneCount() >= INVITE.afterLessons && (s.mode === 'lesson' || (s.mode === 'repair' && s.passed))) {
@@ -6864,19 +6921,21 @@
       html += '<button class="btn text invite-link" data-act="invite" data-from="' + (chal ? 'challenge' : 'done') + '" data-id="' + esc(l ? l.id : '') + '">' + ICON.share + (chal ? 'לאתגר חבר' : 'להזמין חבר') + '</button>';
     }
     // 0.33: up to config.chain.upTo lessons, the main button goes straight on to the next lesson (like Duolingo)
-    // 0.40 (the fault check of 21.11): the buttons sit in a foot that stays at the bottom of the screen. Before, the
-    // button started 885 px down, under the first screen of every iPhone but the largest, and of 9 people who were
-    // shown "לשיעור הבא" after lesson 1 only 4 tapped it.
+    // 0.40: the buttons sit in a foot that stays at the bottom of the screen. Before, the button started under the first
+    // screen of every iPhone but the largest.
     html += '<div class="done-foot' + (focus ? ' focus' : '') + '">';
     var fnx = focus ? focusNext(s) : null;
     if (fnx) {
       // 0.67: one big button; the next lesson's name under it (it was a card of its own, nextUpCard)
       if (!s.chainShown) { s.chainShown = true; track('done_next_shown', { lesson_id: l.id, lessons_done: doneCount(), status_set: !!S.status, focus: true }); }
-      html += '<button class="btn gold done-next big" data-act="done-next">' + ICON.play + '<span class="dn-txt"><b>עוד שיעור</b><small>' + esc(fnx.title) + '</small></span></button>' +
+      var fq = nextQuestion(fnx);
+      if (fq) nextQuestionSeen(s, fnx);
+      html += '<button class="btn gold done-next big" data-act="done-next">' + ICON.play + '<span class="dn-txt"><b>עוד שיעור</b><small' + (fq ? ' class="dn-q"' : '') + '>' + esc(fq || fnx.title) + '</small></span></button>' +
         '<button class="btn text" data-act="done-home">חזרה למסלול</button>';
     } else if (chainNext(s)) {
       if (!s.chainShown) { s.chainShown = true; track('done_next_shown', { lesson_id: l.id, lessons_done: doneCount(), status_set: !!S.status }); }
-      html += '<button class="btn gold done-next" data-act="done-next">' + ICON.play + 'לשיעור הבא</button>' +
+      html += (upQ ? '<button class="btn gold done-next big" data-act="done-next">' + ICON.play + '<span class="dn-txt"><b>לשיעור הבא</b><small class="dn-q">' + esc(upQ) + '</small></span></button>'
+          : '<button class="btn gold done-next" data-act="done-next">' + ICON.play + 'לשיעור הבא</button>') +
         '<button class="btn text" data-act="done-home">חזרה למסלול</button>';
     } else if (s.mode === 'practice' && s.enGain && s.enBefore === 0 && enCanStart() && currentLesson() && shown(currentLesson())) {
       html += '<button class="btn gold done-next" data-act="done-lesson">' + ICON.play + 'לשיעור הבא</button>' +
@@ -7051,8 +7110,7 @@
     return '<div class="echo"><span class="eyebrow">' + ICON.target + 'אצלך</span><p>' + html + '</p></div>';
   }
   // ---------- 0.33: from the done screen straight to the next lesson ----------
-  // The 17.11 data: of those who finished 3+ lessons 4 of 6 came back, of those who finished one, 1 of 9. So the first
-  // lessons lead on to the next one. After lesson 1 the status question comes in between (it picks lesson 2).
+  // The first lessons lead on to the next one. After lesson 1 the status question comes in between (it picks lesson 2).
   var CHAIN = CFG.chain || { upTo: 0 }, chainPending = false;
   function chainNext(s) {
     if (!s || s.mode !== 'lesson' || !s.firstTime || !(CHAIN.upTo > 0) || doneCount() >= CHAIN.upTo || !enCanStart()) return false;
@@ -7084,7 +7142,7 @@
     startFrom = from; startLesson(nx.id); startFrom = null;
   }
   // ---------- 0.33: the reminder ask when leaving the done screen ----------
-  // On 17.11 only 6 of 13 who finished lesson 1 had seen the notifications popup: over home it waited behind the tour and
+  // Many who finished lesson 1 never saw the notifications popup: over home it waited behind the tour and
   // the tools and colors intros (one popup per open), and on iPhone in Safari there is nothing to ask before installing.
   // Now the button that leaves the done screen asks first, once a day, while reminders are off: notifications where they
   // work, "add to the home screen" on iPhone in Safari, and "open in the browser" inside Instagram or TikTok.
@@ -7132,8 +7190,7 @@
   }
   function doneAskGo() { var t = doneThen; doneThen = null; if (t) t(); }
   // ---------- 0.60: the reminder ask as an A/B test ----------
-  // Jonathan, 10.12 ("כן תעשה", after the "why is the data bad" check): people who turned the reminder on in their first
-  // day came back the next day 62% of the time, people who said no 19%, and 20 of 35 said no. Half the people (sticky by
+  // Half the people (sticky by
   // their anonymous id, config.reminderAskTest, a salt of its own so it does not follow the 0.59 answer-effects groups)
   // get 'preview': instead of a question about a reminder, the reminder itself as it will arrive tomorrow (their goal,
   // their streak or their next lesson by name, from the same reminderPersonal() the phone will use), and a line that one
@@ -7179,11 +7236,19 @@
   }
   // 0.17 (30.10, "קודם כל ליצור הוק"): the done screen names the next lesson, so there is something to come back for.
   // Only when a next lesson exists and it is not the one just finished.
+  // 0.86.3: the next lesson is named by the question it answers (config.nextQuestion, the questions themselves are
+  // config.reminders.lessonHooks, the same ones the reminders ask), so there is something to come back for
+  function nextQuestion(nx) { return (CFG.nextQuestion || {}).enabled && nx && RCFG.lessonHooks && RCFG.lessonHooks[nx.id] || ''; }
+  function nextQuestionSeen(s, nx) {
+    if (s.nextqShown) return;
+    s.nextqShown = true; track('next_question_shown', { lesson_id: s.lesson.id, next_lesson_id: nx.id, lessons_done: doneCount() });
+  }
   function nextUpCard(l) {
     var nx = currentLesson();
     if (!nx || (l && nx.id === l.id)) return '';
-    var teaser = nx.what; // 0.19: no guess questions any more, so the lesson's own line
-    return '<div class="next-up u' + esc(nx.unit.id) + '"><span class="eyebrow">השיעור הבא</span><b>' + esc(nx.title) + '</b>' +
+    var q = nextQuestion(nx);
+    var teaser = q ? '' : nx.what; // 0.19: no guess questions any more, so the lesson's own line
+    return '<div class="next-up u' + esc(nx.unit.id) + '"><span class="eyebrow">השיעור הבא</span><b>' + esc(q || nx.title) + '</b>' +
       (teaser ? '<span class="nu-teaser">' + esc(teaser) + '</span>' : '') + '</div>';
   }
 
@@ -8003,7 +8068,7 @@
   }
 
   // ---------- The first screen (0.22) ----------
-  // Jonathan (3.11): "שלא יהיה לו אופציות אחרות חוץ מלהתחיל שיעור". Of 14 new people only one finished a lesson, so until
+  // Jonathan (3.11): "שלא יהיה לו אופציות אחרות חוץ מלהתחיל שיעור". So until
   // the first lesson is done the app is one screen with one button: no points, streak, level, path, tabs or popups.
   // Lesson 0.2 opens the path for every status, so the status question waits for after it. The landing page's button
   // lands here too: Jonathan (3.11) wants the person to tap to start, not to be dropped into the lesson.
@@ -8025,8 +8090,8 @@
       '<button class="btn gold start-btn" data-act="first-lesson">' + ICON.play + (ip ? 'להמשיך את השיעור' : 'להתחיל את השיעור הראשון') + '</button>' +
       '<p class="fine center">' + esc(CFG.disclaimer) + '.</p></div>';
   }
-  // 0.26.1 (10.11): 42 of 46 new people from TikTok opened the app and never tapped start, and nothing tells us if they
-  // read the screen or left at once. These events say how long the first screen was in front of them.
+  // 0.26.1: when someone opens the app and never taps start, nothing tells us if they read the screen or left at once.
+  // These events say how long the first screen was in front of them.
   var startAt = 0, startTaps = 0, startEnded = false;
   // 'home_link' (0.30): home with a lesson card that a ?go= link opened, kept apart from 'home' so the first-screen comparison stays clean
   // 'lesson' (0.76): the first question of lesson 1, on a device the first open put straight into it
@@ -8967,8 +9032,7 @@
     try { localStorage.setItem(ASKS_KEY, JSON.stringify(c)); } catch (e) { /* ignore */ }
     return c[kind];
   }
-  // 0.40 (the fault check of 21.11): of the App Store people who were asked for notifications once, 5 of 11 turned
-  // them on; of those asked three times or more, 0 of 6. So after config.reminders.maxAsks asks the popup rests, and
+  // 0.40: after config.reminders.maxAsks asks the popup rests, and
   // comes back once every askAgainDays days. The card on home, the profile and the settings stay as they were.
   function notifAskRest() {
     var max = +RCFG.maxAsks || 0, gap = +RCFG.askAgainDays || 0;
@@ -9069,8 +9133,8 @@
       (v !== 'tools' || toolsTab()) && !(v === 'home' && (S.inProgress || PRC && paGoalDue())); // 0.74.1: yesterday's question comes before the walkthrough
   }
   // 0.40 (Jonathan, 23.11: "אותו דבר אני רוצה גם למסך של השיעורים"): the first open of a new person gets the same grey
-  // backdrop over the path, with the first lesson lit and a button that starts it. The fault check of 21.11: the first
-  // lesson needed two taps and had no start button, and 13 of 28 new people never started. One step only, since a tour
+  // backdrop over the path, with the first lesson lit and a button that starts it (before, it needed two taps and had no
+  // start button). One step only, since a tour
   // of several steps before the first lesson is more to read before anything happens. It comes back at every open until
   // the lesson was started from it or it was skipped. Kept on the device only, never in a transfer code.
   var START_TOUR_KEY = 'dribit.startTour.v1';
@@ -12026,6 +12090,7 @@
       case 'mm-amount': mmAmountTap(+el.getAttribute('data-v')); break;
       case 'tm-pick': tmPick(+el.getAttribute('data-i')); break;
       case 'tm-skip': tmSkip(); break;
+      case 'tm-more': tmMoreHours(); break; // 0.87: the three hours, from the one offer
       case 'tm-other': tmOtherOpen(el.getAttribute('data-v'), el); break; // 0.83: an exact hour
       case 'tm-other-go': tmOtherPick(el.getAttribute('data-v')); break;
       case 'sy-go': tmGo(); break;
@@ -12048,7 +12113,7 @@
         var dnId = session && session.lesson ? session.lesson.id : null;
         track('done_next_tapped', { lesson_id: dnId, lessons_done: doneCount(), status_set: !!S.status, focus: !!(session && session.focusShown) });
         // 0.45.2 (Jonathan, 2.12): the one reminder ask comes when lesson 1's done screen is left by any button, "next"
-        // too (0.40 kept it off this button, and 0.45 moved it to lesson 3, which only 15% of new people reach).
+        // too.
         // Inside Instagram or TikTok the "open in the browser" sheet still waits, as before, so lesson 2 comes first there.
         if (doneCount() <= 1 && doneAskState() === 'browser') chainGo('done_next'); else doneAsk(function () { chainGo('done_next'); });
         break;
@@ -12908,7 +12973,7 @@
     var showIntro = DO.enabled && !carryCode && !exitCode && S.onboarded && S.status && doneCount() && !S.offIntroSeen;
     if (showIntro) offToast = null;
     if (place && !carryCode && !exitCode) placed = placeBack(place);
-    // 0.76 (the research of 26-27.12: of 213 new people 74 never started a lesson): a device with nothing on it opens on
+    // 0.76: a device with nothing on it opens on
     // the first question of the first lesson. Home comes after it; whoever leaves in the middle meets home, with the
     // lesson waiting in "להמשיך", at the next open.
     var auto = !placed && !carryCode && !exitCode && firstOpenDue();
