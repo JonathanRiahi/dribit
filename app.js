@@ -282,6 +282,9 @@
       // asked once more with the streak alive (config.tomorrow.reask): { day, streak }. They belong to this phone.
       quiet: null,
       reask: null,
+      // 0.90 the tests this device was already reported in (exp_assigned, exp_exposed): { 'a:calc': 'calc1', 'x:calc': 'calc1' }.
+      // Stays on this device: never in transfer codes.
+      exp: null,
       // 0.78 the question above the partners' offers (config.partner.stand): { a: the answer, fear / when: the answer to
       // its follow-up, day }. Stays on this device: never in transfer codes.
       stand: null,
@@ -441,6 +444,9 @@
     s.quiet = isRec(qm) && typeof qm.at === 'number' && isFinite(qm.at) ? { at: qm.at, day: isDayKey(qm.day) ? qm.day : null,
       end: okWord(qm.end) ? qm.end : undefined, tap: isDayKey(qm.tap) ? qm.tap : undefined } : null;
     s.reask = isRec(s.reask) ? { day: isDayKey(s.reask.day) ? s.reask.day : null, streak: Math.round(num0(s.reask.streak)) } : null;
+    var ex = s.exp, exo = {}; // 0.90 the tests already reported
+    if (isRec(ex)) Object.keys(ex).slice(0, 60).forEach(function (k) { if (typeof ex[k] === 'string' && ex[k].length < 24) exo[k] = ex[k]; });
+    s.exp = exo;
     // 0.78 the answer above the offers, and the last tap on a partner's link
     var sd = s.stand, pt = s.ptap;
     s.stand = isRec(sd) && okWord(sd.a) ? { a: sd.a, fear: okWord(sd.fear) ? sd.fear : null, when: okWord(sd.when) ? sd.when : null,
@@ -925,6 +931,8 @@
     ask1: { cfg: 'oneOfferTest', b: 'one', salt: 'ask1' },
     // 0.88: the calculator path (config.calcPathTest), ?calc=path|base
     calc: { cfg: 'calcPathTest', b: 'path', salt: 'calc1' } };
+  // 0.90: the tests that keep the split their people already have (see abArm). A new test is NOT added here.
+  var AB_OLD = { ret: 1, val: 1, back: 1, copy: 1, tease: 1, flow: 1, ask1: 1, calc: 1 };
   var abCache = {};
   function abArm(name) {
     if (abCache.hasOwnProperty(name)) return abCache[name];
@@ -941,8 +949,35 @@
     if (!S.uid) return null;
     var k = String(S.uid) + ':' + (c.key || t.salt), h = 2166136261;
     for (var i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    // 0.90: every test added from now on gets one more mixing step, so that two tests with look-alike keys are split
+    // independently (back1 and copy1 were not: the same people fell together 56% of the time instead of 50%). The tests
+    // in AB_OLD keep the split their people already have.
+    if (!AB_OLD.hasOwnProperty(name)) { h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b) >>> 0; h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35) >>> 0; h = (h ^ (h >>> 16)) >>> 0; }
     return (abCache[name] = (h % 1000) / 1000 < (c.share != null ? +c.share : 0.5) ? t.b : 'base');
   }
+  // ---------- 0.90: one pair of events for every test (Jonathan, 1.1.2027: "את שני הדברים ותבנה עכשיו") ----------
+  // Until now every report built its own "who was in the test". Two events, the same for every test:
+  //   exp_assigned  once per device and test: this device was drawn into a group (sent at the first open after the draw)
+  //   exp_exposed   once per device and test: the person reached the screen the test changes (abSeen(name) is called there,
+  //                 for BOTH groups, at the same place)
+  // Both carry exp (the test's name in AB), exp_key (config key: a new key is a new draw), arm and day_n. Only real tests
+  // are reported (a share between 0 and 1); team devices and devices pinned by a link are not.
+  function abReport(kind, name) {
+    try {
+      var t = AB[name], c = (t && CFG[t.cfg]) || {}, sh = c.share != null ? +c.share : 0.5, key = String(c.key || (t && t.salt) || ''), pin = null;
+      if (!t || !c.enabled || !(sh > 0 && sh < 1) || S.team || !S.uid || !key) return;
+      try { pin = localStorage.getItem('dribit-ab-' + name); } catch (e) { /* private mode */ }
+      if (pin) return;
+      var arm = abArm(name), mark = (kind === 'exp_exposed' ? 'x:' : 'a:') + name;
+      if (!arm) return;
+      if (!isRec(S.exp)) S.exp = {};
+      if (S.exp[mark] === key) return;
+      S.exp[mark] = key; save();
+      track(kind, { exp: name, exp_key: key, arm: arm, share: sh, day_n: isDayKey(S.firstDay) ? daysBetween(S.firstDay, dayKey()) : null });
+    } catch (e) { /* a report never stops the screen */ }
+  }
+  function abSeen(name) { abReport('exp_assigned', name); abReport('exp_exposed', name); }
+  function abAssigned() { Object.keys(AB).forEach(function (n) { abReport('exp_assigned', n); }); }
 
   // ---------- 0.70: lessons with almost no reading (config.lessonFlow2) ----------
   // Jonathan, 19.12 ("אין להם כוח לקרוא... תעבוד עכשיו בלילה לשנות את כל השיעורים"). In this flow a question marked "pre"
@@ -6452,6 +6487,7 @@
     try { localStorage.setItem(DONE_ASK_KEY, dayKey()); } catch (e) { /* ignore */ } // and no second ask on leaving a done screen today
     track('time_pick_shown', { goal_set: !!g, options: opts.map(function (o) { return o.id; }).join(','), hour_now: new Date().getHours(), reminders_on: on,
       lesson_id: s.lesson ? s.lesson.id : null, reask: !!s.pa.reask, ask: tmAskForm(s) }); // 0.79: reask = the second ask (every event carries the streak)
+    if (!on && !s.pa.reask && s.mode !== 'calc' && tmMin(ONE.at) != null) abSeen('ask1'); // 0.90: the screen the one-offer test changes, both groups
     // the same funnel as every other reminder ask: push_popup_shown, then reminder_ask_result
     if (!on) track('push_popup_shown', { state: 'off', placement: s.pa.reask ? 'streak' : 'time_pick', n: askCount('notif'), lessons_done: doneCount(), goal_set: !!g, goal: g ? g.id : null });
     if (!quiet) { viewIn = true; render(); window.scrollTo(0, 0); }
@@ -7669,8 +7705,9 @@
   function lessonLike(s) { s = s || session; return !!s && (s.mode === 'lesson' || s.mode === 'calc'); }
   // --- 1. the line that opens it ---
   function cpEntryDue() {
-    var l = cpL1();
-    return !!(l && cpOn() && session && session.mode === 'lesson' && session.lesson === l && !doneCount() && !(S.cp && S.cp.done));
+    var l = cpL1(), at = !!(l && session && session.mode === 'lesson' && session.lesson === l && !doneCount() && !(S.cp && S.cp.done));
+    if (at && CP && calcEnabled() && !IN_FRAME) abSeen('calc'); // 0.90: both groups are "exposed" at the place where the 'path' group sees the line
+    return at && cpOn();
   }
   // place: 'first' (the first question of the first open) | 'exit' (lesson 1's exit window)
   function cpEntryHtml(place) {
@@ -13168,6 +13205,7 @@
         first_acquisition_source: S.acq && !S.acq.back ? S.acq.s : undefined, first_utm_source: UTM.utm_source || undefined, first_utm_campaign: UTM.utm_campaign || undefined,
         first_utm_medium: UTM.utm_medium || undefined, first_utm_content: UTM.utm_content || undefined } // 0.53: the medium and the creative of the link
     });
+    abAssigned(); // 0.90: exp_assigned for every test this device was drawn into (once per test)
     var place = placeRead(), placed = false;
     if (!RELOAD_KIND && !(place && place.mode === 'lesson')) abandonedCheck(); // 0.50: a lesson left in the middle on an earlier visit (a reload is the same visit)
     if (FRESH_LOAD && !hasProgress()) {
