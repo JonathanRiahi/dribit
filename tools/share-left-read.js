@@ -48,4 +48,11 @@ const OPEN = "event IN ('app_opened', 'day_started')";
   console.log('\n=== arrivals from a friend\'s share card (all countries, team out) ===');
   console.log('  new people with ref share_left | landing visits with source share_left');
   console.log('  ' + n[0].join(' | '));
+  const d = await hogql(`
+    SELECT toString(toDate(toTimeZone(timestamp, 'Asia/Jerusalem'))) AS day, toString(properties.$geoip_country_code) AS c, ${P('ref')} AS ref,
+      toString(properties.$browser) AS br, toString(properties.$os) AS os, uniq(person_id)
+    FROM events WHERE ${RANGE} AND ${T} AND event = 'first_open' AND ${P('ref')} IN ('share_left', 'lp_share_left') GROUP BY day, c, ref, br, os ORDER BY day`);
+  console.log('\n=== those new people, by day ===');
+  console.log('  day | country | ref | browser | os | people');
+  for (const x of d) console.log('  ' + x.map((v) => v || '-').join(' | '));
 })().catch((e) => { console.error(e.message || e); process.exit(1); });
