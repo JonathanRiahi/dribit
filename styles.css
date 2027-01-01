@@ -3022,3 +3022,36 @@ p.land-again svg { width: 20px; height: 20px; flex: none; }
 .calc-next::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; margin-bottom: 2px; height: 30px; background: linear-gradient(rgba(255, 255, 255, 0), var(--surface) 30%); pointer-events: none; }
 /* in the path the share button stands under the two quiet lines */
 .sheet.tall .calc-result .btn.ghost.grant-share { margin-top: 4px; }
+
+/* ---------- 0.89.1: the home comparison card and the discharge reminder, as drawn in Claude Design ---------- */
+.ho-title { font-family: var(--font-display); font-weight: 600; font-size: 22px; line-height: 1.2; }
+.ho-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ho-tile { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 4px 10px; border-radius: var(--r-md); background: var(--brand-soft); color: var(--brand); text-align: center; }
+.ho-tile.broker { background: var(--q-violet-soft); color: var(--q-violet-ink); }
+.ho-tile.bank { background: var(--gold-soft); color: var(--gold-ink); }
+.ho-tile svg { width: 30px; height: 30px; }
+.ho-tile span { font-size: 15px; font-weight: 700; line-height: 1.2; color: var(--ink); }
+.stand-ask { display: flex; align-items: center; gap: 12px; margin-top: 4px; padding-top: 14px; border-top: 2px solid var(--line); }
+.stand-ask .rc-ic { background: var(--gold-soft); color: var(--flame-deep); }
+:root[data-theme="dark"] .stand-ask .rc-ic { color: var(--flame); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .stand-ask .rc-ic { color: var(--flame); } }
+.stand-ask b { font-family: var(--font-display); font-weight: 600; font-size: 20px; line-height: 1.2; }
+.stand-row { display: flex; gap: 10px; padding-bottom: 4px; }
+.stand-row .btn { flex: 1; min-height: 52px; padding-inline: 8px; font-size: 17px; }
+.stand-months { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.stand-months .chip-btn { min-height: 56px; padding: 6px 4px; text-align: center; font-family: var(--font-display); font-weight: 600; font-size: 16.5px; line-height: 1.25; }
+.stand-months small { display: block; font-family: var(--font-body); font-size: 14px; font-weight: 400; color: var(--ink-2); }
+.stand-date { display: flex; align-items: center; gap: 14px; margin-top: 4px; padding: 14px; border-radius: var(--r-md); background: var(--bg); }
+.stand-date > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.stand-date > div b { font-family: var(--font-display); font-weight: 600; font-size: 18px; line-height: 1.25; }
+.stand-date > div span { font-size: 15px; line-height: 1.4; color: var(--ink-2); }
+.sd-cal { flex: none; width: 76px; overflow: hidden; border: 2px solid var(--line); border-top: 16px solid var(--flame); border-radius: var(--r-md); background: var(--surface); text-align: center; padding: 7px 0; }
+.sd-cal b { display: block; font-family: var(--font-display); font-weight: 600; font-size: 17px; line-height: 1.2; }
+.sd-cal small { display: block; font-size: 14px; font-weight: 700; color: var(--ink-2); }
+.dr-line { display: flex; align-items: flex-start; padding: 16px 8px 14px; border-radius: var(--r-md); background: var(--bg); }
+.dr-line > div { flex: none; width: 96px; display: flex; flex-direction: column; align-items: center; gap: 7px; }
+.dr-line i { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: var(--brand-soft); color: var(--brand); }
+.dr-line .to i { background: var(--gold-soft); color: var(--gold-ink); }
+.dr-line svg { width: 28px; height: 28px; }
+.dr-line b { font-size: 15px; font-weight: 700; line-height: 1.25; text-align: center; }
+.dr-line > span { flex: 1; min-width: 0; margin-top: 4px; padding-bottom: 4px; border-bottom: 3px dotted var(--ink-3); text-align: center; font-size: 15px; font-weight: 700; color: var(--ink-2); }
