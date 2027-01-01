@@ -284,6 +284,10 @@
       // at: ms of the tap, n: times the question showed, next: ms from which it may show (null = no more), ans, where,
       // re: "not yet" was already asked again }. Stays on this device: never in transfer codes.
       ptap: null,
+      // 0.89 the reminder asked for the discharge (config.partner.stand.later.remind): { month: 'YYYY-MM', due: the day it may
+      // show from, day: when it was asked for, shown: the day it showed }, or { no: true } when it was turned down. Stays on
+      // this device: never in transfer codes.
+      disRem: null,
       // 0.81 the plan for the discharge grant (config.calculator.grantAsk): { a: the answer, day }. Stays on this device, never in
       // transfer codes.
       grant: null,
@@ -439,6 +443,9 @@
     s.ptap = isRec(pt) && okWord(pt.id) && num0(pt.at) > 1.7e12 && pt.at <= Date.now() + 864e5 ? { id: pt.id, place: okWord(pt.place) ? pt.place : null,
       at: pt.at, n: Math.floor(num0(pt.n)), next: num0(pt.next) > 1.7e12 ? pt.next : null, ans: okWord(pt.ans) ? pt.ans : null,
       where: okWord(pt.where) ? pt.where : null, re: pt.re === true } : null;
+    var dr = s.disRem;
+    s.disRem = !isRec(dr) ? null : dr.no === true ? { no: true } : /^\d{4}-(0[1-9]|1[0-2])$/.test(dr.month || '') && isDayKey(dr.due)
+      ? { month: dr.month, due: dr.due, day: isDayKey(dr.day) ? dr.day : null, shown: isDayKey(dr.shown) ? dr.shown : null } : null;
     // 0.81 the plan for the grant
     var gr = s.grant;
     s.grant = isRec(gr) && (gr.a == null || okWord(gr.a)) ? { a: gr.a || null, day: isDayKey(gr.day) ? gr.day : null } : null;
@@ -905,6 +912,8 @@
     back: { cfg: 'returnBackTest', b: 'new', salt: 'back1' },
     // 0.68.1: the reminder wording test (config.reminderCopyTest): 'new' = the 0.68 lines, 'base' = the lines before them
     copy: { cfg: 'reminderCopyTest', b: 'new', salt: 'copy1' },
+    // 0.89: the offer card after a lesson only from a number of active days (config.teaserDaysTest), ?tease=late|base
+    tease: { cfg: 'teaserDaysTest', b: 'late', salt: 'tease1' },
     // 0.70: lessons with almost no reading (config.lessonFlow2), ?flow=new|base
     flow: { cfg: 'lessonFlow2', b: 'new', salt: 'flow1' },
     // 0.87: one ready offer for tomorrow's reminder instead of three hours (config.oneOfferTest), ?ask1=one|base
@@ -1794,6 +1803,7 @@
     try { ['ret', 'val', 'short', 'back', 'flow', 'ask1', 'calc'].forEach(function (n) { var a = abArm(n); if (a) p[n] = a; }); } catch (e) { /* 0.60: the other tests' groups */ }
     p.f2 = F2; // 0.70: the lessons this device gets right now (the new flow or the old one)
     try { p.rem_copy = remCopy(); } catch (e) { /* 0.68.1: the reminder wording test group */ }
+    try { var ta = abArm('tease'); if (ta) p.tease = ta; } catch (e) { /* 0.89: the offer card's test group */ }
     var d = new Date(); p.local_hour = d.getHours(); p.weekday = d.getDay(); // 0 = Sunday
     if (root) p.view = screenName();
     p.$os = UA.os; if (UA.osv) p.$os_version = UA.osv; p.$browser = UA.browser; p.$device_type = UA.device;
@@ -1980,12 +1990,18 @@
     // 0.78 'follow': someone who tapped a partner's link two days or more ago is asked how it went, in place of the lesson
     // card of this open. Yesterday's goal and the day-after landing still come first.
     var fu = ok && !push && !goal && !landDue() && followDue();
-    var land = !ok ? 'none' : push ? 'push' : landDue() ? 'full' : goal ? 'goal' : fu ? 'follow' : ok && paWeeksDue() ? 'weeks' : arm === 'focus' ? 'lesson' : 'base'; // weeks (0.74.1): its own button opens the lesson
+    var dr = ok && !push && !goal && !landDue() && !fu && disRemDue(); // 0.89: the reminder they asked for
+    var land = !ok ? 'none' : push ? 'push' : landDue() ? 'full' : goal ? 'goal' : fu ? 'follow' : dr ? 'discharge' : ok && paWeeksDue() ? 'weeks' : arm === 'focus' ? 'lesson' : 'base'; // weeks (0.74.1): its own button opens the lesson
     track('return_open', { land: land, eligible: ok, gap_days: r.gap, lessons_done_before: doneCount(), has_lesson_in_progress: !!S.inProgress, goal_due: goal, status_set: !!S.status });
     if (land === 'full') return landOpen('return');
     if (land === 'follow') {
       openAsked = true; // nothing else over home in this open
       setTimeout(function () { if (view === 'home' && !sheetOpen && !tour) followSheet(); }, 500);
+      return true;
+    }
+    if (land === 'discharge') {
+      openAsked = true;
+      setTimeout(function () { if (view === 'home' && !sheetOpen && !tour) disRemSheet('open'); }, 500);
       return true;
     }
     if (land === 'push' || arm !== 'focus' || !ok) return false;
@@ -2670,7 +2686,7 @@
   function calm() { return !!(CFG.calmPath && CFG.calmPath.enabled) && isDayKey(S.firstDay) && S.firstDay !== dayKey() && doneCount() >= 1; }
   var homeDrawn = false;
   function revealCurrent() {
-    var lead = root.querySelector('.pa-check, .pa-weeks, .resume-card, .repair-card, .energy-card, .reminder-card');
+    var lead = root.querySelector('.pa-check, .pa-weeks, .resume-card, .repair-card, .energy-card, .reminder-card:not(.home-offer-seen)');
     if (lead) {
       var lr = lead.getBoundingClientRect();
       if (lr.top < 0 || lr.bottom > window.innerHeight) window.scrollTo(0, 0);
@@ -2797,7 +2813,7 @@
             : 'הודעה קצרה רק בימים שעוד לא עשית שיעור. אפשר לכבות בפרופיל.') + '</span></div></div>' +
           '<div class="row"><button class="btn" data-act="' + (rs === 'install' ? 'install' : 'reminder-on') + '" data-from="home" data-placement="home">' +
             (rs === 'install' ? 'איך מתקינים' : 'להפעיל') + '</button><button class="btn text" data-act="reminder-later">לא עכשיו</button></div></div>';
-      } else html += installCard('home');
+      } else html += installCard('home') || homeOffer(); // 0.89: last in line, so it never takes the place of another card
     }
     // 0.13: the daily check sits under the resume and rescue cards; it is content, not an ask, so it never hides the asks
     var asks = html.indexOf('reminder-card') >= 0 || html.indexOf('install-card') >= 0;
@@ -3371,9 +3387,11 @@
 
   // the neutral three-options comparison on the unit page (in lessons and in the home cards never; on the done screen
   // only the offer, through offerCard). In each option: title, text, who earns, the lesson, and an offer tray last.
-  var partnerCardSeen = false;
-  function compareCard(u) {
+  // place = where it was opened from: the unit page, or (0.89) the card on home / the discharge reminder
+  var partnerCardSeen = {};
+  function compareCard(u, place) {
     var P = CFG.partner;
+    place = place || 'unit_sheet';
     if (!P || !(P.showComparison || P.enabled) || String(u.id) !== String(P.unitId) || !(P.options || []).length) return '';
     var all = livePartners();
     var items = P.options.map(function (o) {
@@ -3383,14 +3401,14 @@
         '<span class="chip ' + (ps.length ? 'gold' : 'plain') + '">' + esc(ps.length > 1 && P.paidLineMany ? P.paidLineMany : ps.length ? P.paidLine : P.unpaidLine) + '</span>' +
         (shown(l) ? '<button class="link" data-act="preview" data-id="' + esc(l.id) + '">לשיעור "' + esc(l.title) + '"</button>' : '') +
         (plain.length ? '<p class="cmp-partners">אפשר לפתוח אצל: ' + plain.map(function (p) {
-          return '<a class="link" href="' + esc(p.url) + '" target="_blank" rel="noopener sponsored" data-act="partner-link" data-id="' + esc(p.id) + '" data-option="' + esc(o.id) + '" data-place="unit_sheet">' + esc(p.name) + '</a>';
+          return '<a class="link" href="' + esc(p.url) + '" target="_blank" rel="noopener sponsored" data-act="partner-link" data-id="' + esc(p.id) + '" data-option="' + esc(o.id) + '" data-place="' + esc(place) + '">' + esc(p.name) + '</a>';
         }).join(', ') + '</p>' : '') +
         (ps.length ? '<p class="fine">' + esc(P.notRanking || 'זה לא דירוג. כדאי להשוות תעריפונים לפני שבוחרים.') + '</p>' : '') +
         (offers.length && vipLocked() ? vipLockedBox('') // 0.74
-          : offers.length > 1 && P.table && P.table.enabled ? '<div class="cmp-table">' + offerTable(offers, 'unit_sheet') + '</div>'
-          : offers.map(function (p) { return partnerOffer(p, o.id, 'unit_sheet'); }).join('')) + '</li>';
+          : offers.length > 1 && P.table && P.table.enabled ? '<div class="cmp-table">' + offerTable(offers, place) + '</div>'
+          : offers.map(function (p) { return partnerOffer(p, o.id, place, true); }).join('')) + '</li>';
     }).join('');
-    if (!partnerCardSeen) { partnerCardSeen = true; track('partner_card_viewed', { unit_id: u.id, partners: all.length, comparison_only: !all.length }); }
+    if (!partnerCardSeen[place]) { partnerCardSeen[place] = true; track('partner_card_viewed', { place: place, unit_id: u.id, partners: all.length, comparison_only: !all.length }); }
     // partners with an offer card carry their disclosure next to their link, so it is not repeated here
     var disc = [];
     all.forEach(function (p) { var t = p.disclosure || P.disclosure; if (!p.offer && t && disc.indexOf(t) < 0) disc.push(t); });
@@ -3520,19 +3538,159 @@
       }).join('') + '</div></div>';
     }
     var more = '';
-    if (cur.id === 'want' && ST.want) more = '<p class="stand-p">' + esc(ST.want.text) + '</p>' + helpLink(ST.want.wa, ST.want.waText, 'stand_want');
+    if (cur.id === 'want' && ST.want) more = '<p class="stand-p">' + esc(ST.want.text) + '</p>' + helpLink(ST.want.wa, ST.want.waText, 'stand_want') + standAmount(place);
     else if (cur.id === 'afraid' && ST.afraid && (ST.afraid.options || []).length) {
       var f = optById(ST.afraid.options, st.fear);
       more = '<b class="stand-q2">' + esc(ST.afraid.q) + '</b>' + standChips('partner-stand-fear', ST.afraid.options, st.fear, place) +
         (f ? '<p class="stand-p">' + esc(f.text) + '</p>' + (f.wa ? helpLink(ST.afraid.wa, ST.afraid.waText, 'stand_fear') : '') + standLesson(BY_ID[f.lessonId]) +
-          (f.compare ? '<button class="link" data-act="unit" data-id="' + esc(CFG.partner.unitId) + '">' + esc(CFG.partner.doneBack) + '</button>' : '') : '');
+          (f.compare ? '<button class="link" data-act="unit" data-id="' + esc(CFG.partner.unitId) + '">' + esc(CFG.partner.doneBack) + '</button>' : '') + standAmount(place) : '');
     } else if (cur.id === 'later' && ST.later && (ST.later.options || []).length) {
       more = '<b class="stand-q2">' + esc(ST.later.q) + '</b>' + standChips('partner-stand-when', ST.later.options, st.when, place) +
-        (optById(ST.later.options, st.when) ? '<p class="stand-p">' + esc(ST.later.done) + '</p>' + standLesson(BY_ID[ST.later.lessonId]) : '');
+        (st.when === 'discharge' && (disRemOn() || disRemLive()) ? disRemAsk(place) : optById(ST.later.options, st.when) ? '<p class="stand-p">' + esc(ST.later.done) + '</p>' + standLesson(BY_ID[ST.later.lessonId]) : '');
     }
     return '<div class="stand done"' + dp + '><div class="stand-ans">' + ICON.check + '<span>' + esc(cur.label) + '</span></div>' + more +
       '<button class="link quiet" data-act="partner-stand" data-v="undo"' + dp + '>' + esc(ST.undo || 'לשנות את התשובה') + '</button></div>';
   }
+  // 0.89 (config.partner.stand.amount): a short survey after "I have money aside": how much could you deposit this year, in
+  // ranges. The answer changes nothing on the screen, and is kept under the key 'stand' next to the answer of lesson 5.2.
+  function standAmount(place) {
+    var C = ST.amount || {}, bands = CFG.investAmountBands || [], dp = ' data-place="' + esc(place) + '"';
+    if (!C.enabled || !bands.length) return '';
+    if (S.amount.stand) return '<div class="stand-ans">' + ICON.check + '<span>' + esc(C.thanks) + '</span></div>';
+    return '<b class="stand-q2">' + esc(C.q) + '</b><p class="stand-p">' + esc(C.note) + '</p><div class="stand-chips">' + bands.map(function (b) {
+      return '<button class="chip-btn" data-act="partner-stand-amount" data-v="' + esc(b.id) + '"' + dp + '>' + esc(b.label) + '</button>';
+    }).join('') + '</div><button class="link quiet" data-act="partner-stand-amount" data-v="skip"' + dp + '>' + esc(C.skip) + '</button>';
+  }
+
+  // ---------- 0.89: a reminder for the discharge (config.partner.stand.later.remind) ----------
+  // Whoever answered "after the discharge" can ask to be reminded: one tap, and the month of the discharge when the app does
+  // not know it yet (the "how much is left" tool may already have the enlistment date). From the first of that month one
+  // sheet over home says so, once. In the iPhone app, with the reminders on, the phone also shows one message that day.
+  // The month stays on the phone: the events carry only a range of months.
+  var DR = (ST.later && ST.later.remind) || {}, disRemPick = false, disRemOwn = false; // disRemOwn: a reminder was cancelled, so next time the person picks the month
+  function disRemOn() { return !!DR.enabled && leftSoldier(); } // who is asked
+  // a reminder that was set and was not shown yet. Someone who was discharged before the day still gets it (the grant comes
+  // up to 60 days later), and can still cancel it
+  function disRemLive() {
+    var r = S.disRem;
+    return !!(DR.enabled && S.status !== 'civ' && r && r.month && isDayKey(r.due) && !r.shown && daysBetween(r.due, dayKey()) <= (DR.untilDays || 60));
+  }
+  function disRemName(m) { return LEFT_MONTHS[+m.slice(5) - 1] + ' ' + m.slice(0, 4); }
+  function disRemKnown() {
+    if (disRemOwn || S.status === 'pre') return null; // the tool's list of years does not fit someone who is about to finish
+    var sp = leftSpan(leftState());
+    return sp && !sp.over && sp.dy ? sp.dy + '-' + ('0' + (sp.dm + 1)).slice(-2) : null;
+  }
+  function disRemAsk(place) {
+    var r = S.disRem, dp = ' data-place="' + esc(place) + '"', now = new Date(), opts = '';
+    // only while it is still ahead: after it was shown (or its time passed) there is nothing left to promise
+    if (disRemLive()) {
+      var due = parseDay(r.due), ahead = dayKey() < r.due;
+      return '<div class="stand-ans">' + ICON.bell + '<span>' + (!ahead ? esc(DR.next) : r.due === r.month + '-01' ? fillIn(DR.set, { month: disRemName(r.month) }) : fillIn(DR.setDay, { date: due.getDate() + '.' + (due.getMonth() + 1) })) + '</span></div>' +
+        (ahead ? '<p class="stand-p">' + esc(IS_NATIVE && S.reminder && S.reminder.on ? DR.wherePhone : DR.whereApp) + '</p>' : '') +
+        '<button class="link quiet" data-act="discharge-remind" data-v="off"' + dp + '>' + esc(DR.off) + '</button>';
+    }
+    if (r) return '<p class="stand-p">' + esc(ST.later.done) + '</p>' + standLesson(BY_ID[ST.later.lessonId]);
+    if (disRemPick) {
+      for (var i = 0; i < 36; i++) {
+        var m = dayKey(new Date(now.getFullYear(), now.getMonth() + i, 1)).slice(0, 7);
+        opts += '<option value="' + m + '">' + disRemName(m) + '</option>';
+      }
+      return '<b class="stand-q2">' + esc(DR.when) + '</b><label class="left-sel"><select required data-act="discharge-month"' + dp + ' aria-label="' + esc(DR.when) + '">' +
+        '<option value="" selected disabled>' + esc(DR.pick) + '</option>' + opts + '</select>' + ICON.chevron + '</label>';
+    }
+    return '<b class="stand-q2">' + esc(DR.q) + '</b><div class="stand-chips"><button class="chip-btn" data-act="discharge-remind" data-v="yes"' + dp + '>' + esc(DR.yes) + '</button>' +
+      '<button class="chip-btn" data-act="discharge-remind" data-v="no"' + dp + '>' + esc(DR.no) + '</button></div>';
+  }
+  function disRemSet(month, known, place) {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month || '')) return;
+    var today = dayKey(), first = month + '-01', n = (+month.slice(0, 4) - +today.slice(0, 4)) * 12 + (+month.slice(5) - +today.slice(5, 7));
+    disRemPick = false;
+    // a discharge in this very month: a week from now
+    S.disRem = { month: month, due: first > today ? first : dayKey(addDays(parseDay(today), 7)), day: today, shown: null };
+    save();
+    track('discharge_reminder_set', { months_band: n < 3 ? '0-2' : n < 6 ? '3-5' : n < 12 ? '6-11' : '12+', known: !!known, place: place || null, reminders_on: !!(S.reminder && S.reminder.on) });
+    if (IS_NATIVE) nativeReminderPlan();
+  }
+  function disRemClear() {
+    // true = one was still waiting (a reminder that was already shown is not a cancelled one)
+    var had = !!(S.disRem && S.disRem.month), live = disRemLive();
+    S.disRem = null; disRemPick = false;
+    if (had) { save(); if (IS_NATIVE) nativeReminderPlan(); }
+    return live;
+  }
+  function disRemDue() {
+    return disRemLive() && dayKey() >= S.disRem.due;
+  }
+  // one message on the phone, planned together with the daily reminders (each plan replaces the one before it).
+  // The id has no month in it, because a tap on the message sends the id
+  function disRemItem() {
+    var r = S.disRem;
+    if (!disRemLive()) return [];
+    var at = parseDay(r.due); at.setHours(+RCFG.hour || 18, 0, 0, 0);
+    return at.getTime() > Date.now() + 60000 ? [{ id: 'discharge', kind: 'discharge', at: at.getTime(), title: DR.pushTitle, body: DR.pushBody }] : [];
+  }
+  function disRemSheet(from) {
+    var r = S.disRem;
+    if (!disRemLive()) return;
+    openAsked = true; askOpenedAt = Date.now();
+    r.shown = dayKey(); save();
+    if (IS_NATIVE) nativeReminderPlan(); // the message planned for this evening is not needed any more
+    track('discharge_reminder_shown', { from: from || 'home', days_since_set: isDayKey(r.day) ? daysBetween(r.day, dayKey()) : null, lessons_done: doneCount() });
+    flush();
+    var tool = toolInfo('discharge');
+    openSheet('<div class="follow" data-follow="discharge"><div class="ask-ic">' + ICON.bell + '</div><h3>' + esc(DR.title) + '</h3><p class="lead">' + esc(DR.lead) + '</p>' +
+      (tool && tool.open ? '<button class="btn" data-act="tool" data-id="discharge" data-from="discharge_reminder">' + esc(DR.calc) + '</button>' : '') +
+      '<button class="btn ghost" data-act="home-offer" data-from="discharge_reminder">' + esc(DR.compare) + '</button>' +
+      '<button class="btn text" data-act="close-sheet">' + esc(DR.later) + '</button></div>', 'ask-follow');
+    followFocus();
+  }
+
+  // ---------- 0.89: the comparison on home, near the discharge and after it (config.partner.homeCard) ----------
+  // For the statuses in the config only, from minDays active days, and only when no other card is on home. A tap opens the
+  // comparison of the investing unit by itself. "Not now", and a tap too, put the card away for hideDays days.
+  // Home opens on the card only until it was seen once. After that it opens on the next lesson, as always (calmPath).
+  var HOME_OFFER_KEY = 'dribit.homeOffer.v1', HOME_OFFER_SEEN = 'dribit.homeOfferSeen.v1', homeOfferSeen = false;
+  function homeOffer() {
+    var P = CFG.partner, C = P && P.homeCard;
+    if (!C || !C.enabled || (C.statuses || []).indexOf(S.status) < 0 || !doneCount() || (S.seenDays || 0) < (C.minDays || 0) || !compareUnit()) return '';
+    try { var x = localStorage.getItem(HOME_OFFER_KEY); if (isDayKey(x) && daysBetween(x, dayKey()) < (C.hideDays || 30)) return ''; } catch (e) { return ''; }
+    if (!homeOfferSeen) setTimeout(homeOfferWatch, 0);
+    var before = false;
+    try { before = !!localStorage.getItem(HOME_OFFER_SEEN); } catch (e) { /* ignore */ }
+    return '<div class="card reminder-card home-offer' + (before ? ' home-offer-seen' : '') + '"><div class="eyebrow">' + esc(livePartners().length ? C.eyebrow : 'השוואה · לא המלצה') + '</div><div class="rc-head"><span class="rc-ic">' + ICON.coins + '</span><div>' +
+      '<b>' + esc(C.title) + '</b><span>' + esc(C.text) + '</span></div></div>' +
+      '<div class="row"><button class="btn" data-act="home-offer" data-from="home">' + esc(C.cta) + '</button><button class="btn text" data-act="home-offer-hide">' + esc(C.later) + '</button></div></div>';
+  }
+  // counted like the offers (offersWatch): only after a second on the screen with nothing over it, because home may glide
+  // past the card or open with a sheet on top. Looks once a second, and only while an unseen card is on home.
+  var homeOfferT = null;
+  function homeOfferWatch() {
+    if (homeOfferT) return;
+    var was = false;
+    homeOfferT = setInterval(function () {
+      var el = root.querySelector('.home-offer');
+      if (!el || homeOfferSeen) { clearInterval(homeOfferT); homeOfferT = null; return; }
+      if (!offerOnScreen(el)) { was = false; return; }
+      if (!was) { was = true; return; }
+      homeOfferSeen = true;
+      try { localStorage.setItem(HOME_OFFER_SEEN, dayKey()); } catch (e) { /* ignore */ }
+      track('partner_home_viewed', { partners: livePartners().length, lessons_done: doneCount() });
+    }, 1000);
+  }
+  function compareUnit() {
+    var P = CFG.partner;
+    return (P && (P.showComparison || P.enabled) && (P.options || []).length && UNITS.filter(function (u) { return String(u.id) === String(P.unitId); })[0]) || null;
+  }
+  function homeOfferHide() { try { localStorage.setItem(HOME_OFFER_KEY, dayKey()); } catch (e) { /* ignore */ } }
+  function homeOfferOpen(from) {
+    var u = compareUnit();
+    if (!u) return;
+    track(from === 'home' ? 'partner_home_tapped' : 'discharge_reminder_compare', { partners: livePartners().length, lessons_done: doneCount() });
+    if (from === 'home') { homeOfferHide(); if (view === 'home') render(); }
+    openSheet(compareCard(u, from === 'home' ? 'home_card' : 'discharge_reminder') + '<button class="btn text" data-act="close-sheet">סגירה</button>', 'tall compare-only');
+  }
+
   // every copy of the question on the page (the profile behind a sheet too) is drawn again in place, so an open offer
   // and the scroll stay where they are. from = the copy that was tapped: the focus goes back into it.
   function standRedraw(from) {
@@ -3678,9 +3836,11 @@
     return ps.length ? { C: C, ps: ps } : null;
   }
   function doneTeaser(s, l) {
-    var t = s.mode === 'lesson' && s.firstTime ? teaserInfo(l) : null;
+    var first = s.mode === 'lesson' && s.firstTime;
+    if (first && abArm('tease') === 'late') { l = teaserLate(s, l); if (!l) return ''; }
+    var t = first ? teaserInfo(l) : null;
     if (!t) return '';
-    if (teaserSeen[l.id] !== s) { teaserSeen[l.id] = s; track('partner_teaser_viewed', { lesson_id: l.id, place: 'done_teaser', locked: vipLocked(), partners: t.ps.length, lessons_done: doneCount() }); if (vipLocked()) vipMark('a', dayKey()); }
+    if (teaserSeen[l.id] !== s) { teaserSeen[l.id] = s; track('partner_teaser_viewed', { lesson_id: l.id, held: !!(s.lesson && s.lesson.id !== l.id), place: 'done_teaser', locked: vipLocked(), partners: t.ps.length, lessons_done: doneCount() }); if (vipLocked()) vipMark('a', dayKey()); }
     if (vipLocked()) return vipLockedBox(''); // 0.74: the button under it already goes on to the next lesson. The mark keeps the 'after' popup from repeating it on home
     var names = t.ps.map(function (p) { return p.name; });
     var who = heAnd(names);
@@ -3695,6 +3855,27 @@
     return '<div class="card done-teaser' + (big ? ' has-big' : '') + '"><div class="eyebrow">' + esc(t.C.eyebrow || CFG.partner.doneEyebrow) + '</div>' +
       '<b>' + esc(t.C.title) + '</b>' + big + pts +
       '<button class="btn' + (big ? '' : ' ghost') + '" data-act="teaser" data-id="' + esc(l.id) + '">' + ICON.coins + '<span>' + esc(t.C.cta) + '</span></button></div>';
+  }
+  // 0.89 (config.teaserDaysTest): in the 'late' arm the card waits until the person was in the app on minDays days. A card
+  // that was held comes after the next lesson once they were, so the test is about when and not about whether.
+  // The lesson whose card this done screen shows, or null.
+  var TEASE_KEY = 'dribit.teaseHeld.v1';
+  function teaserLate(s, l) {
+    var min = +(CFG.teaserDaysTest || {}).minDays || 0, own = !!teaserInfo(l), held = null;
+    if ((S.seenDays || 0) < min) {
+      if (own && !s.teaseHeld) {
+        s.teaseHeld = true;
+        try { localStorage.setItem(TEASE_KEY, l.id); } catch (e) { /* ignore */ }
+        track('partner_teaser_held', { lesson_id: l.id, min_days: min, lessons_done: doneCount() });
+      }
+      return null;
+    }
+    if (s.teaseL) return BY_ID[s.teaseL] || null;
+    try { held = localStorage.getItem(TEASE_KEY); } catch (e) { /* ignore */ }
+    // never next to the offer that lesson 5.2 has of its own
+    var show = own ? l : (CFG.partner.offerLessons || []).indexOf(l.id) < 0 && held && teaserInfo(BY_ID[held]) ? BY_ID[held] : null;
+    if (show) { s.teaseL = show.id; try { localStorage.removeItem(TEASE_KEY); } catch (e) { /* ignore */ } }
+    return show;
   }
   function teaserSheet(id, from) {
     var l = BY_ID[id], t = teaserInfo(l), P = CFG.partner;
@@ -8168,6 +8349,7 @@
     if (S.inProgress && !shown(BY_ID[S.inProgress.lessonId])) S.inProgress = null;
     save();
     if (changed) track('status_set', { status: v, start_unit_id: S.startUnit, source: source || 'profile', $set: { status: v, start_unit_id: S.startUnit } });
+    if (changed && S.disRem && IS_NATIVE) nativeReminderPlan(); // 0.89: the discharge message follows the status
     // 0.10: a new status can open a tool (civ has the time machine at level 2): no level-up sheet, the tab badge shows it
     if (changed && had) toolsUnlocked(toolList().filter(function (t) { return t.open && t.level > 1 && openBefore.indexOf(t.id) < 0; }), 'status_change');
   }
@@ -8730,7 +8912,7 @@
   function nativeReminderPlan() {
     if (!IS_NATIVE) { webReminderPlan(); return; } // 0.56: the web's lines are planned at the same moments
     if (!S.reminder || !S.reminder.on) return;
-    var list = reminderPersonal(nativeReminderItems());
+    var list = reminderPersonal(nativeReminderItems()).concat(disRemItem()); // 0.89: and the one for the discharge
     remRemember(list);
     nativeCall('notifications.schedule', { items: list }).catch(function () { /* ignore */ });
   }
@@ -8789,6 +8971,7 @@
     nativeCall('launch.info').then(function (r) {
       if (r && r.notification) {
         var tp = remTapProps(r.notification.id); tp.app_open = true; tp.kind = r.notification.kind || 'daily'; track('push_clicked', tp);
+        if (tp.kind === 'discharge' && disRemLive() && !paGoalDue() && !(session && view === 'lesson')) { openAsked = true; remToHome(); setTimeout(function () { if (view === 'home' && !sheetOpen && !tour) disRemSheet('push'); }, 500); return; }
         if (tp.kind === 'quiet' && quietOpen()) return; // 0.79: back into the lesson itself
         reminderLand();
       }
@@ -9334,7 +9517,7 @@
     var asked = function () { return openAsked || !!(PRC && paGoalDue() && paLater !== dayKey()); };
     var vk = function () { var k = vipKind(); return k && (k !== 'back' || !asked()) ? k : null; };
     var wd = function () { return vipKind() !== 'open' && widgetAskDue(); }; // 0.82: right after a lesson too, in place of 'after'
-    if ((asked() && !vk() && !wd()) || view !== 'home' || sheetOpen || tour || tourDue('home') || !doneCount() || !pastStatus() || !(vk() || wd() || thanksDue() || socAskDue() || followDue() || toolsIntroDue() || skinsIntroDue() || installAskState() || notifAskState() || fbInviteDue())) return;
+    if ((asked() && !vk() && !wd()) || view !== 'home' || sheetOpen || tour || tourDue('home') || !doneCount() || !pastStatus() || !(vk() || wd() || thanksDue() || socAskDue() || followDue() || disRemDue() || toolsIntroDue() || skinsIntroDue() || installAskState() || notifAskState() || fbInviteDue())) return;
     askTimer = setTimeout(function tick() {
       var quiet = Date.now() - lastTouchAt;
       if (quiet < 700) { askTimer = setTimeout(tick, 700 - quiet); return; }
@@ -9344,6 +9527,7 @@
       else if (thanksDue()) thanksSheet(thanksDue());
       else if (socAskDue()) { openAsked = true; socInviteSheet(S.social.group, null, 'link'); } // 0.31: the group they were invited to comes first
       else if (followDue()) followSheet(); // 0.78: "how did it go?" two days after a tap on a partner's link
+      else if (disRemDue()) disRemSheet('home'); // 0.89: the reminder they asked for
       else if (isStandalone() && notifAskState()) notifAskSheet(); // 0.21: in the home-screen app notifications come first
       else if (w) widgetAskSheet();
       else if (v) vipSheet(v);
@@ -12385,7 +12569,7 @@
       case 'partner-link': {
         var pp = partnerById(id);
         // 0.78: stand = the answer to the question above the offers at the tap (null = not answered), link_first = the layout
-        track('partner_link_clicked', { option_id: el.getAttribute('data-option'), partner_id: id, partner: pp ? pp.name : null, place: el.getAttribute('data-place') || null, referral: !!(pp && pp.friendReferral), selfcheck: offerCheckAns[id] || null, stand: S.stand ? S.stand.a : null, link_first: linkFirst(), opening: openingOn(pp), unit_id: CFG.partner && CFG.partner.unitId, lesson_id: view === 'done' && session && session.lesson ? session.lesson.id : null, $set: { partner_link_clicked: true } });
+        track('partner_link_clicked', { option_id: el.getAttribute('data-option'), partner_id: id, partner: pp ? pp.name : null, place: el.getAttribute('data-place') || null, referral: !!(pp && pp.friendReferral), selfcheck: offerCheckAns[id] || null, stand: S.stand ? S.stand.a : null, link_first: linkFirst(), opening: openingOn(pp), unit_id: CFG.partner && CFG.partner.unitId, lesson_id: view === 'done' && session && session.lesson ? (el.getAttribute('data-place') === 'done_teaser' && session.teaseL) || session.lesson.id : null, $set: { partner_link_clicked: true } });
         partnerOut = { id: id, place: el.getAttribute('data-place') || null, at: Date.now() }; // 0.53: partner_link_returned when the person is back
         followTapped(id, el.getAttribute('data-place')); // 0.78: kept on the device, for "how did it go?"
         flush();
@@ -12408,6 +12592,8 @@
       case 'partner-stand': {
         // 0.78 the question above the offers: the answer stays on the device, and every copy on the page is drawn again in place
         var sv = el.getAttribute('data-v'), sBox = el.closest('.stand');
+        // 0.89: another answer, and the reminder that hung on the old one goes
+        if (disRemClear()) track('discharge_reminder_off', { place: el.getAttribute('data-place') || null, by: 'answer_changed' });
         if (sv === 'undo') { standPrev = S.stand ? S.stand.a : standPrev; S.stand = null; }
         else if (optById(ST.options, sv)) {
           S.stand = { a: sv, fear: null, when: null, day: dayKey() };
@@ -12420,12 +12606,36 @@
       case 'partner-stand-fear': case 'partner-stand-when': {
         var fv = el.getAttribute('data-v'), isFear = act === 'partner-stand-fear', fBox = el.closest('.stand');
         if (!S.stand || !optById(isFear ? ST.afraid && ST.afraid.options : ST.later && ST.later.options, fv)) break;
-        if (isFear) S.stand.fear = fv; else S.stand.when = fv;
+        if (isFear) S.stand.fear = fv; else { if (S.stand.when !== fv && disRemClear()) track('discharge_reminder_off', { place: el.getAttribute('data-place') || null, by: 'answer_changed' }); S.stand.when = fv; }
         save();
         track(isFear ? 'partner_fear_answered' : 'partner_when_answered', { answer: fv, place: el.getAttribute('data-place') || null, $set: isFear ? { partner_fear: fv } : { partner_when: fv } });
         sfx.tap(); standRedraw(fBox);
         break;
       }
+      case 'partner-stand-amount': {
+        var ab = el.getAttribute('data-v'), aBox = el.closest('.stand');
+        if (!S.stand || S.amount.stand || (ab !== 'skip' && !optById(CFG.investAmountBands, ab))) break;
+        S.amount.stand = ab; save();
+        var sa = { from: 'stand', place: el.getAttribute('data-place') || null, stand: S.stand.a, band: ab, skipped: ab === 'skip' };
+        if (ab !== 'skip') sa.$set = { invest_amount: ab };
+        track('invest_amount', sa);
+        sfx.tap(); standRedraw(aBox);
+        break;
+      }
+      case 'discharge-remind': {
+        var rv = el.getAttribute('data-v'), rBox = el.closest('.stand'), rPlace = el.getAttribute('data-place') || null, known = rv === 'yes' ? disRemKnown() : null;
+        if (rv === 'off') { disRemClear(); disRemOwn = true; track('discharge_reminder_off', { place: rPlace, by: 'button' }); }
+        else {
+          track('discharge_reminder_answered', { answer: rv === 'yes' ? 'yes' : 'no', known: !!known, place: rPlace });
+          if (rv === 'no') { S.disRem = { no: true }; save(); }
+          else if (known) disRemSet(known, true, rPlace);
+          else disRemPick = true;
+        }
+        sfx.tap(); standRedraw(rBox);
+        break;
+      }
+      case 'home-offer': sfx.tap(); homeOfferOpen(el.getAttribute('data-from')); break;
+      case 'home-offer-hide': homeOfferHide(); track('partner_home_hidden', {}); render(); break;
       case 'partner-help':
         // the link itself opens WhatsApp; this only counts it
         track('partner_help_tapped', { from: el.getAttribute('data-from') || null, partner_id: S.ptap ? S.ptap.id : null, stand: S.stand ? S.stand.a : null });
@@ -12820,6 +13030,7 @@
       var ca = e.target.getAttribute && e.target.getAttribute('data-act');
       if (ca === 'tool-num') toolTyped(e.target, true);
       else if (ca === 'tm-time') tmOtherTyped(e.target);
+      else if (ca === 'discharge-month') { var mBox = e.target.closest('.stand'); disRemSet(e.target.value, false, e.target.getAttribute('data-place')); standRedraw(mBox); }
       else if (ca === 'tool-range') leftRanged(e.target, true);
       else if (ca === 'grant-range') grantRanged(e.target, true);
       // 0.49: the enlistment month and year are plain <select>s (the phone's own wheel)

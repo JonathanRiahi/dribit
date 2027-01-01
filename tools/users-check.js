@@ -549,7 +549,7 @@ const V53 = (v) => `match(${v}, '^(0\\\\.(5[3-9]|[6-9][0-9])|[1-9])')`;
       FROM events WHERE event IN ${PEV} AND ${SINCE} AND ${T} GROUP BY person_id
     ) e ON p.person_id = e.person_id`;
   print('משפך השותפים (אנשים): מי הגיע למקום שבו רואים את ההטבות, ומי לחץ', ['who', 'opened the app', 'finished 1+ lesson', 'finished 3+', 'finished lesson 0.5', 'profile card seen LOCKED', 'profile card seen OPEN',
-    'offer card after a lesson seen', 'offer card tapped', 'comparison in unit page seen', 'offer after 5.2 seen', 'saw offers anywhere', 'opened an offer tray', 'tapped a partner link', 'tapped terms', 'answered invest intent'], await hogql(`
+    'offer card after a lesson seen', 'offer card tapped', 'comparison seen (any place)', 'offer after 5.2 seen', 'saw offers anywhere', 'opened an offer tray', 'tapped a partner link', 'tapped terms', 'answered invest intent'], await hogql(`
     SELECT g, count(), countIf(fin), countIf(fin3), countIf(f05), countIf(plock), countIf(popen), countIf(tv), countIf(tt), countIf(cv), countIf(ov),
       countIf(popen OR tv OR cv OR ov), countIf(oo), countIf(lk), countIf(tm), countIf(ii)
     FROM (${PF}) ARRAY JOIN arrayFilter(x -> x != '', [if(c = 'IL', '1 IL since 1.10', ''), if(c = 'IL' AND d0 >= toDate('2026-11-19'), '2 IL since 19.11', ''),
