@@ -10,6 +10,7 @@
         people who come back for the grant and stop at the general lessons
      6. the first day, group against group (so a drop in lesson starts is seen early)
      7-8. the path's own funnel, and the next-day return inside the path group by what a person did (a split, not a cause)
+     9. the same two numbers for the people who joined in the five days before the switch went on
    What was agreed before the test (30.12.2026): it passes when 25% of everyone drawn come back the next day and 10% come
    back and finish a lesson. About 430 people in each group are needed to tell 5% from 10%; with fewer it is a direction.
 
@@ -71,11 +72,11 @@ const SINCE = "timestamp >= toDateTime('2026-10-01 00:00:00')"; // long before F
   console.log(team.line());
 
   // the people: day 0 and the days they opened the app
-  const NEW = `
+  const people = (who) => `
     SELECT person_id, d0, ds, ia FROM (
       SELECT person_id, min(timestamp) AS t0, ${day('min(timestamp)')} AS d0, groupUniqArray(${day('timestamp')}) AS ds, max(${IOS}) AS ia, argMin(${CTRY}, timestamp) AS c
       FROM events WHERE ${R.OPEN} AND ${SINCE} AND ${T} GROUP BY person_id
-    ) WHERE c = 'IL' AND toString(toTimeZone(t0, 'Asia/Jerusalem')) >= '${FROM}:00'`;
+    ) WHERE c = 'IL' AND ${who}`;
   const ev = (name) => `e.event = '${name}'`;
   const any = (cond) => `countIf(${cond}) > 0`;
   const on0 = (cond) => `countIf(${cond} AND ${day('e.timestamp')} = p.d0) > 0`;
@@ -83,7 +84,7 @@ const SINCE = "timestamp >= toDateTime('2026-10-01 00:00:00')"; // long before F
   const EVENTS = ['app_opened', 'day_started', 'first_open', 'lesson_started', 'lesson_completed', 'calc_path_offered', 'calc_path_tapped', 'calc_path_result',
     'calc_path_started', 'calc_path_completed', 'calc_path_exited', 'calc_path_return', 'native_reminder_on', 'push_subscribed'].map((x) => `'${x}'`).join(', ');
   // one row per person. arm0 / a10 = the group on their events (the newest value, they do not change)
-  const PP = `
+  const rows = (who, firstDay) => `
     SELECT p.person_id AS pid, p.d0 AS d0, p.ds AS ds, p.ia AS ia, ${R.TODAY} AS td,
       argMaxIf(${P('calc', 'e.')}, e.timestamp, ${inSet('calc', ['path', 'base'])}) AS arm0,
       argMaxIf(${P('ask1', 'e.')}, e.timestamp, ${inSet('ask1', ['one', 'base'])}) AS a10,
@@ -95,13 +96,16 @@ const SINCE = "timestamp >= toDateTime('2026-10-01 00:00:00')"; // long before F
       ${any(`${ev('calc_path_offered')} AND ${P('place', 'e.')} = 'first'`)} AS saw1, ${any(`${ev('calc_path_offered')} AND ${P('place', 'e.')} = 'exit'`)} AS saw2,
       ${any(ev('calc_path_tapped'))} AS tap, ${any(ev('calc_path_result'))} AS gotres, ${any(ev('calc_path_started'))} AS qst,
       ${any(ev('calc_path_completed'))} AS cp, ${on0(ev('calc_path_completed'))} AS cp0, ${any(ev('calc_path_exited'))} AS lft, ${any(ev('calc_path_return'))} AS rback
-    FROM events e INNER JOIN (${NEW}) p ON e.person_id = p.person_id
-    WHERE e.event IN (${EVENTS}) AND e.timestamp >= toDateTime('${FROM_DAY} 00:00:00') - INTERVAL 1 DAY AND ${TE}
+    FROM events e INNER JOIN (${people(who)}) p ON e.person_id = p.person_id
+    WHERE e.event IN (${EVENTS}) AND e.timestamp >= toDateTime('${firstDay} 00:00:00') - INTERVAL 1 DAY AND ${TE}
     GROUP BY p.person_id, p.d0, p.ds, p.ia`;
+  const PP = rows(`toString(toTimeZone(t0, 'Asia/Jerusalem')) >= '${FROM}:00'`, FROM_DAY);
+  // the five days before the switch went on (27.12 to 31.12.2026): nobody there was drawn, so they show where the two numbers stood
+  const BEFORE = rows("d0 >= toDate('2026-12-27') AND d0 <= toDate('2026-12-31')", '2026-12-27');
   const ARM = "multiIf(arm0 = 'path', 'path', arm0 = 'base', 'base', '(no group on their events)')";
   const A1 = "multiIf(a10 = 'one', 'one offer', a10 = 'base', 'three hours', 'not drawn')";
-  const by = (title, head, expr, cols, where, notes) => section(title, ['group', ...head],
-    `SELECT ${expr} AS g, ${cols.join(', ')} FROM (${PP}) WHERE ${where || '1 = 1'} GROUP BY g ORDER BY g`, notes);
+  const by = (title, head, expr, cols, where, notes, from) => section(title, ['group', ...head],
+    `SELECT ${expr} AS g, ${cols.join(', ')} FROM (${from || PP}) WHERE ${where || '1 = 1'} GROUP BY g ORDER BY g`, notes);
 
   // the two numbers of the test
   const e1 = `countIf(${R.can1('d0', 'td')})`, n1 = `countIf(${R.d1('d0', 'ds', 'td')})`;
@@ -135,6 +139,9 @@ const SINCE = "timestamp >= toDateTime('2026-10-01 00:00:00')"; // long before F
   await by('8. קבוצת path: חזרה למחרת לפי מה שעשו ביום הראשון', MAIN_HEAD,
     "multiIf(cp0, '1 finished the path', tap, '2 tapped, did not finish', saw, '3 saw the line, did not tap', '4 did not see the line')", MAIN, "arm0 = 'path'",
     ['פיצול ולא סיבה: מי שלוחץ על השורה רצה יותר מלכתחילה.']);
+
+  await by('9. לפני ההדלקה, להשוואה: מי שהצטרף מ-27.12 עד 31.12.2026', MAIN_HEAD, "if(ia, 'iPhone app', 'web / other')", MAIN, null,
+    ['אף אחד מהם לא הוגרל. זה הגל של סרטון המחשבון, אז הקהל שונה ממי שמצטרף עכשיו.'], BEFORE);
 
   if (failed) { console.error(`${failed} sections failed`); process.exit(1); }
 })().catch((e) => { console.error(String(e && e.message || e)); process.exit(1); });
