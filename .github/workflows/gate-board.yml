@@ -1,0 +1,34 @@
+# Gate board: the weekly rows of the experiments sheet (next-day return, "back the next day and finished a lesson", first
+# week) and the split check of every running test (tools/experiments.js). Counts only, team excluded.
+# Same POSTHOG_API_KEY / POSTHOG_PROJECT_ID secrets as the other reports.
+# Runs every Sunday morning, by hand (Actions > Gate board > Run workflow), or on a push to a branch that changes the report.
+name: Gate board
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '30 4 * * 0' # Sunday 06:30 in Israel (07:30 in summer)
+  push:
+    branches-ignore: [main]
+    paths:
+      - tools/gate-board.js
+      - tools/experiments.js
+      - .github/workflows/gate-board.yml
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node tools/gate-board.js
+        env:
+          POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
+          POSTHOG_PROJECT_ID: ${{ secrets.POSTHOG_PROJECT_ID }}
+          TEAM_IDS: ${{ secrets.TEAM_IDS }}
