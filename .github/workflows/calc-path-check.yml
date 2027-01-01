@@ -1,0 +1,36 @@
+# Calculator-path check: the read of the calculator-path test (config.calcPathTest, on since 1.1.2027): next-day return and
+# "back the next day and finished a lesson", group against group, the control numbers and the path's own funnel.
+# Counts only, team excluded. Same POSTHOG_API_KEY / POSTHOG_PROJECT_ID secrets as the other reports.
+# Runs by hand, or on a push to a branch that changes the report itself.
+name: Calc path check
+
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: 'First open at this Israel-time minute or later (YYYY-MM-DD HH:MM)'
+        default: '2027-01-01 10:03'
+  push:
+    branches-ignore: [main]
+    paths:
+      - tools/calc-path-check.js
+      - .github/workflows/calc-path-check.yml
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node tools/calc-path-check.js
+        env:
+          FROM: ${{ inputs.from || '2027-01-01 10:03' }}
+          POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
+          POSTHOG_PROJECT_ID: ${{ secrets.POSTHOG_PROJECT_ID }}
+          TEAM_IDS: ${{ secrets.TEAM_IDS }}
