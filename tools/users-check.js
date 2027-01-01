@@ -549,7 +549,7 @@ const V53 = (v) => `match(${v}, '^(0\\\\.(5[3-9]|[6-9][0-9])|[1-9])')`;
       FROM events WHERE event IN ${PEV} AND ${SINCE} AND ${T} GROUP BY person_id
     ) e ON p.person_id = e.person_id`;
   print('משפך השותפים (אנשים): מי הגיע למקום שבו רואים את ההטבות, ומי לחץ', ['who', 'opened the app', 'finished 1+ lesson', 'finished 3+', 'finished lesson 0.5', 'profile card seen LOCKED', 'profile card seen OPEN',
-    'offer card after a lesson seen', 'offer card tapped', 'comparison in unit page seen', 'offer after 5.2 seen', 'saw offers anywhere', 'opened an offer tray', 'tapped a partner link', 'tapped terms', 'answered invest intent'], await hogql(`
+    'offer card after a lesson seen', 'offer card tapped', 'comparison seen (any place)', 'offer after 5.2 seen', 'saw offers anywhere', 'opened an offer tray', 'tapped a partner link', 'tapped terms', 'answered invest intent'], await hogql(`
     SELECT g, count(), countIf(fin), countIf(fin3), countIf(f05), countIf(plock), countIf(popen), countIf(tv), countIf(tt), countIf(cv), countIf(ov),
       countIf(popen OR tv OR cv OR ov), countIf(oo), countIf(lk), countIf(tm), countIf(ii)
     FROM (${PF}) ARRAY JOIN arrayFilter(x -> x != '', [if(c = 'IL', '1 IL since 1.10', ''), if(c = 'IL' AND d0 >= toDate('2026-11-19'), '2 IL since 19.11', ''),
@@ -719,15 +719,16 @@ const V53 = (v) => `match(${v}, '^(0\\\\.(5[3-9]|[6-9][0-9])|[1-9])')`;
   // 3 taps or more and 2 lessons or more finished after a tap; stop with no tap at all, after a check that it arrives.
   // "turned it off" / "kept it loud" = the phone's own two buttons under the message, read from the permission changing
   // on a later open (notif_permission, before = provisional, via = phone: not through a question of the app).
-  await section('ההודעה השקטה (0.79, אפליקציית האייפון, ישראל): מי שהתחיל את השיעור הראשון ויצא באמצע. went out = תוכננה ולא בוטלה לפני השעה שלה',
+  await section('ההודעה השקטה (0.79, אפליקציית האייפון, ישראל): מי שהתחיל את השיעור הראשון ויצא באמצע. went out = תוכננה, לא בוטלה, והשעה שלה כבר עברה',
     ['people planned', 'dropped: lesson finished first', 'dropped: reminder turned on', 'dropped: said no / blocked', 'went out', 'tapped it', 'back in the lesson from the tap',
       'finished a lesson after a tap', 'finished lesson 1 at all', 'opened the app the day after (D1 eligible)', 'D1 eligible', '% D1', 'turned it off on the phone', 'kept it loud on the phone'], `
-    SELECT count(), countIf(why = 'finished'), countIf(why = 'reminder'), countIf(why IN ('declined', 'blocked')), countIf(why = ''), countIf(tap), countIf(res), countIf(fint), countIf(fin),
+    SELECT count(), countIf(why = 'finished'), countIf(why = 'reminder'), countIf(why IN ('declined', 'blocked')), countIf(ifNull(why, '') = '' AND due <= now()), countIf(tap), countIf(res), countIf(fint), countIf(fin),
       countIf(${R.can1('d0', 'td')} AND has(ds, addDays(d0, 1))), countIf(${R.can1('d0', 'td')}), ${R.pct(`countIf(${R.can1('d0', 'td')} AND has(ds, addDays(d0, 1)))`, `countIf(${R.can1('d0', 'td')})`)},
       countIf(off), countIf(loud)
     FROM (
       SELECT person_id, toDate(toTimeZone(minIf(timestamp, event = 'quiet_planned'), 'Asia/Jerusalem')) AS d0, argMinIf(${CTRY}, timestamp, ${OPEN}) AS c, ${R.TODAY} AS td,
         groupUniqArrayIf(toDate(${IL}), ${OPEN}) AS ds, argMaxIf(${P('reason')}, timestamp, event = 'quiet_cancelled') AS why,
+        addMinutes(maxIf(timestamp, event = 'quiet_planned'), toInt(60 * toFloat(argMaxIf(properties.hours_ahead, timestamp, event = 'quiet_planned')))) AS due,
         countIf(event = 'push_clicked' AND ${P('kind')} = 'quiet') > 0 AS tap, countIf(event = 'lesson_resumed' AND ${P('from')} = 'quiet_reminder') > 0 AS res,
         countIf(event = 'lesson_completed' AND ${P('quiet_tap')} = 'true') > 0 AS fint, countIf(event = 'lesson_completed') > 0 AS fin,
         countIf(event = 'notif_permission' AND ${P('before')} = 'provisional' AND ${P('permission')} = 'denied' AND ${P('via')} = 'phone') > 0 AS off,
@@ -746,4 +747,17 @@ const V53 = (v) => `match(${v}, '^(0\\\\.(5[3-9]|[6-9][0-9])|[1-9])')`;
     WHERE ((event IN ('time_pick_shown', 'time_pick_chosen', 'time_pick_skipped') AND ${P('reask')} = 'true')
         OR (event IN ('reminder_ask_result', 'native_reminder_on', 'push_denied') AND ${P('from')} = 'time_reask'))
       AND timestamp >= toDateTime('2026-12-27 00:00:00') AND ${T} AND ${ILP} GROUP BY 1, 2 ORDER BY 1, 2`);
+  // 0.87.0: one ready offer for tomorrow's reminder instead of three hours (config.oneOfferTest, ask1 = 'one' | 'base'), the
+  // iPhone app, the end of lesson 1. Primary: % with the reminder on among those who saw the screen; guard: D1 of the same
+  // people. Before it (27-30.12): 497 saw the three hours, 178 skipped, 242 ended with the reminder on (49%).
+  await section('הצעה אחת לתזכורת (0.87, A/B, אפליקציית האייפון, ישראל): מי שראה את המסך בסוף שיעור 1. one = הצעה אחת, base = שלוש שעות',
+    ['ask1', 'saw the screen', 'said yes / picked an hour', 'skipped', 'refused on the phone', 'reminder on', '% on of those who saw', 'opened "another hour"', ...R.HEAD], `
+    SELECT g, count(), countIf(ch), countIf(sk), countIf(dn), countIf(ron), ${R.pct('countIf(ron)', 'count()')}, countIf(mo), ${R.cols('d0', 'ds', 'td')} FROM (
+      SELECT person_id, toDate(toTimeZone(minIf(timestamp, ${OPEN}), 'Asia/Jerusalem')) AS d0, argMinIf(${CTRY}, timestamp, ${OPEN}) AS c, ${R.TODAY} AS td, groupUniqArrayIf(toDate(${IL}), ${OPEN}) AS ds,
+        argMinIf(${P('ask1')}, timestamp, event = 'time_pick_shown' AND ${P('reask')} != 'true' AND ${P('reminders_on')} != 'true') AS g,
+        countIf(event = 'time_pick_chosen' AND ${P('reask')} != 'true') > 0 AS ch, countIf(event = 'time_pick_skipped' AND ${P('reask')} != 'true') > 0 AS sk,
+        countIf(event = 'push_denied' AND ${P('from')} = 'time_pick') > 0 AS dn, countIf(event = 'native_reminder_on' AND ${P('from')} = 'time_pick') > 0 AS ron, countIf(event = 'time_pick_more') > 0 AS mo
+      FROM events WHERE (${OPEN} OR event IN ('time_pick_shown', 'time_pick_chosen', 'time_pick_skipped', 'time_pick_more', 'push_denied', 'native_reminder_on')) AND ${SINCE} AND ${T}
+      GROUP BY person_id HAVING countIf(${OPEN}) > 0
+    ) WHERE c = 'IL' AND g IN ('one', 'base') GROUP BY g ORDER BY g`);
 })().catch((e) => { console.error(e.message); process.exit(1); });

@@ -32,13 +32,14 @@ const print = (title, head, rows) => {
 const FROM = () => `timestamp >= toDateTime('${SINCE} 00:00:00', 'Asia/Jerusalem') AND ${T}`;
 
 // the place of every partner event. "seen" has a different event per place:
-//   unit_sheet  = partner_card_viewed (the comparison on the unit-5 page)
+//   unit_sheet  = partner_card_viewed (the comparison on the unit-5 page; from 0.89 also home_card and discharge_reminder,
+//                 by the event's own place)
 //   lesson_done = partner_offer_viewed (5.2 done screen, after "כן, בקרוב")
 //   profile     = partner_profile_viewed with open = true (locked = the card without names or links)
 //   done_teaser = partner_teaser_viewed (0.30: the small card on the done screen of 0.5, 4.4, 5.3, 5.1, 5.5), then
 //                 partner_teaser_tapped opens the sheet with the offers
 const PLACE = `multiIf(
-  event = 'partner_card_viewed', 'unit_sheet',
+  event = 'partner_card_viewed', if(notEmpty(toString(properties.place)), toString(properties.place), 'unit_sheet'),
   event = 'partner_offer_viewed', toString(properties.place),
   event = 'partner_profile_viewed', if(toString(properties.open) = 'true', 'profile', 'profile_locked'),
   event IN ('partner_teaser_viewed', 'partner_teaser_tapped'), 'done_teaser',
@@ -97,14 +98,14 @@ const SEEN = "event IN ('partner_card_viewed', 'partner_offer_viewed', 'partner_
     GROUP BY w ORDER BY w`));
 
   print('קישור ישיר לשיעור (?go=, 0.30): מי נכנס ומה עשה', ['go', 'lesson', 'people', 'new people', 'started that lesson', 'finished it', 'saw the teaser', 'tapped a link'], await hogql(`
-    SELECT g.go, g.l, count(), countIf(g.ret = 'false'), sum(x.ls), sum(x.lc), sum(x.tv), sum(x.pl) FROM
+    SELECT g.go, g.l, count(), countIf(g.ret = 'false'), sum(x.ls), countIf(has(x.lc, g.l)), sum(x.tv), sum(x.pl) FROM
       (SELECT person_id, argMin(toString(properties.go), timestamp) AS go, argMin(toString(properties.lesson_id), timestamp) AS l,
           argMin(toString(properties.returning), timestamp) AS ret
         FROM events WHERE event = 'deep_link_opened' AND ${FROM()} GROUP BY person_id) g
     LEFT JOIN
       (SELECT e.person_id AS pid,
           max(if(e.event = 'lesson_started' AND toString(e.properties.from) = 'deep_link', 1, 0)) AS ls,
-          max(if(e.event = 'lesson_completed' AND toString(e.properties.lesson_id) = '0.5', 1, 0)) AS lc,
+          groupUniqArrayIf(toString(e.properties.lesson_id), e.event = 'lesson_completed') AS lc,
           max(if(e.event = 'partner_teaser_viewed', 1, 0)) AS tv,
           max(if(e.event = 'partner_link_clicked', 1, 0)) AS pl
         FROM events e WHERE e.event IN ('lesson_started', 'lesson_completed', 'partner_teaser_viewed', 'partner_link_clicked') AND ${team.not('e.')}

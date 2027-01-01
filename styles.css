@@ -2407,6 +2407,8 @@ details.sec-fold[open] summary svg { transform: rotate(90deg); }
 .btn.done-next.big svg { width: 24px; height: 24px; flex: none; }
 .btn.done-next.big .dn-txt { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; min-width: 0; }
 .btn.done-next.big .dn-txt small { font-size: 13.5px; font-weight: 600; opacity: .85; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 0.86.3: a question instead of a name is read whole, on two or three lines */
+.btn.done-next.big .dn-txt small.dn-q { white-space: normal; overflow: visible; text-align: start; line-height: 1.3; margin-top: 2px; text-wrap: balance; }
 .done-foot.focus { padding-top: 26px; }
 /* the money number: what stayed in the pocket by the goal of lesson 1 */
 .money-card { display: flex; flex-direction: column; gap: 10px; border-color: var(--brand); background: var(--brand-soft); }
@@ -2762,6 +2764,8 @@ details.offer { scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 70px); }
 .ot-row > .offer-body > .offer-act.first:first-child { margin-top: 8px; }
 .vip-offers > .stand, .teaser-sheet > .stand { margin: 0; }
 /* 3. "how did it go?" over home, a day after a tap on a partner's link */
+.home-offer .eyebrow { margin-bottom: 8px; }
+.compare-only .compare { margin-top: 0; padding-top: 0; border-top: 0; } /* the comparison by itself in a sheet: no line above it */
 .follow { display: flex; flex-direction: column; gap: 14px; }
 .follow h3 { margin: 0; text-wrap: balance; }
 .follow h3:focus { outline: none; }
@@ -2798,6 +2802,21 @@ details.offer { scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 70px); }
 .tm-opt:disabled:not(.picked) { opacity: .5; }
 .tm-note { margin-top: 18px; text-align: center; font-size: 14.5px; line-height: 1.45; color: var(--ink-2); text-wrap: balance; }
 .tm-skip { align-self: center; color: var(--ink-2); font-weight: 600; font-size: 15px; text-decoration: none; padding: 12px; }
+/* 0.87: one ready offer: tomorrow's message on a drawn phone, on the page itself, and one button */
+.tm-one .tm-top h1 em { font-style: normal; color: var(--brand); }
+.tm-phone { position: relative; align-self: center; width: 100%; max-width: 350px; height: 250px; margin: auto 0; padding-block: 0; }
+.tm-screen { position: absolute; top: 0; inset-inline: 0; margin-inline: auto; width: 240px; height: 100%; box-sizing: border-box; text-align: center; border: 3px solid color-mix(in srgb, var(--ink) 20%, var(--bg)); border-bottom: 0; border-radius: 44px 44px 0 0; background: var(--surface); -webkit-mask-image: linear-gradient(#000 60%, transparent); mask-image: linear-gradient(#000 60%, transparent); }
+.tm-screen i { display: block; width: 74px; height: 20px; border-radius: 999px; margin: 12px auto 0; background: color-mix(in srgb, var(--ink) 20%, var(--bg)); }
+.tm-screen span { display: block; margin-top: 12px; font-weight: 600; font-size: 16px; line-height: 1.3; color: var(--ink-2); }
+.tm-screen b { display: block; direction: ltr; font-family: var(--font-display); font-weight: 600; font-size: 62px; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.tm-msg { position: absolute; top: 150px; inset-inline: 0; display: flex; align-items: flex-start; gap: 12px; padding: 14px; border-radius: 22px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 10px 26px rgba(0, 0, 0, .14); }
+.tm-msg img { border-radius: 9px; flex: none; }
+.tm-msg > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.tm-msg b { font-size: 16.5px; line-height: 1.35; }
+.tm-msg span span { font-size: 16px; line-height: 1.4; color: var(--ink-2); text-wrap: balance; }
+.tm-one .btn { flex: none; }
+.tm-one .tm-note { margin-top: 16px; font-size: 15px; }
+.tm-one .pa-links { margin-top: 4px; }
 /* 0.83: an exact hour, under the hours offered (config.tomorrow.other) */
 .tm-other { display: flex; flex-direction: column; margin-top: 6px; }
 .tm-other .link { align-self: center; min-height: 44px; padding: 8px 16px; font-size: 16px; }
@@ -2893,6 +2912,7 @@ p.land-again svg { width: 20px; height: 20px; flex: none; }
 #app.view-in .land-wrap > :nth-child(5) { animation-delay: .18s; }
 #app.view-in .land-wrap > .done-foot { animation: rise .35s cubic-bezier(.2, .9, .3, 1) .3s backwards; }
 @media (max-height: 700px) {
+  .tm-phone { height: 224px; } .tm-screen i { margin-top: 9px; height: 16px; } .tm-screen span { margin-top: 6px; } .tm-screen b { font-size: 52px; } .tm-msg { top: 118px; }
   .tm-top { margin-top: 4px; } .tm-top h1 { font-size: 26px; margin-top: 12px; } .tm-opts { margin-top: 18px; gap: 10px; } .tm-opt { padding-block: 12px; }
   .sy-hero .fl-ic { width: 66px; height: 66px; } .sy-hero h1 { font-size: 32px; } .sy-hero p { display: none; } .sy-when { margin-top: 14px; font-size: 22px; }
   .sy-row { padding-block: 8px; } .land-head h1 { font-size: 24px; } .land-num .pa-big { font-size: 38px; }
@@ -2983,3 +3003,55 @@ p.land-again svg { width: 20px; height: 20px; flex: none; }
 .fw-q.dunno { align-items: center; background: none; border-style: dashed; box-shadow: none; }
 .fw-q.dunno b { font-weight: 600; color: var(--ink-2); }
 .sheet.ask-why textarea { min-height: 92px; }
+
+/* ---------- 0.88: the calculator path (config.calcPathTest) ---------- */
+/* the line that opens the grant calculator: under the first question of the first open, and in lesson 1's exit window */
+.calc-in { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 6px; min-height: 44px; font-size: 16px; line-height: 1.4; color: var(--ink-2); }
+.calc-in img { width: 22px; height: 22px; }
+.calc-in .link { display: inline-flex; align-items: center; min-height: 44px; }
+.sheet .calc-in { margin-top: -4px; }
+/* the way forward under the calculator's result: it stays at the bottom of the sheet while the sheet scrolls */
+.calc-next {
+  position: sticky; bottom: calc(-20px - env(safe-area-inset-bottom, 0px)); z-index: 2;
+  margin: 0 calc(-1 * max(16px, env(safe-area-inset-right, 0px))) calc(-20px - env(safe-area-inset-bottom, 0px)) calc(-1 * max(16px, env(safe-area-inset-left, 0px)));
+  padding: 12px max(16px, env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  background: var(--surface); border-top: 2px solid var(--line);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.calc-next p { text-align: center; font-size: 16px; line-height: 1.4; color: var(--ink-2); }
+.calc-next::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; margin-bottom: 2px; height: 30px; background: linear-gradient(rgba(255, 255, 255, 0), var(--surface) 30%); pointer-events: none; }
+/* in the path the share button stands under the two quiet lines */
+.sheet.tall .calc-result .btn.ghost.grant-share { margin-top: 4px; }
+
+/* ---------- 0.89.1: the home comparison card and the discharge reminder, as drawn in Claude Design ---------- */
+.ho-title { font-family: var(--font-display); font-weight: 600; font-size: 22px; line-height: 1.2; }
+.ho-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ho-tile { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 4px 10px; border-radius: var(--r-md); background: var(--brand-soft); color: var(--brand); text-align: center; }
+.ho-tile.broker { background: var(--q-violet-soft); color: var(--q-violet-ink); }
+.ho-tile.bank { background: var(--gold-soft); color: var(--gold-ink); }
+.ho-tile svg { width: 30px; height: 30px; }
+.ho-tile span { font-size: 15px; font-weight: 700; line-height: 1.2; color: var(--ink); }
+.stand-ask { display: flex; align-items: center; gap: 12px; margin-top: 4px; padding-top: 14px; border-top: 2px solid var(--line); }
+.stand-ask .rc-ic { background: var(--gold-soft); color: var(--flame-deep); }
+:root[data-theme="dark"] .stand-ask .rc-ic { color: var(--flame); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .stand-ask .rc-ic { color: var(--flame); } }
+.stand-ask b { font-family: var(--font-display); font-weight: 600; font-size: 20px; line-height: 1.2; }
+.stand-row { display: flex; gap: 10px; padding-bottom: 4px; }
+.stand-row .btn { flex: 1; min-height: 52px; padding-inline: 8px; font-size: 17px; }
+.stand-months { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.stand-months .chip-btn { min-height: 56px; padding: 6px 4px; text-align: center; font-family: var(--font-display); font-weight: 600; font-size: 16.5px; line-height: 1.25; }
+.stand-months small { display: block; font-family: var(--font-body); font-size: 14px; font-weight: 400; color: var(--ink-2); }
+.stand-date { display: flex; align-items: center; gap: 14px; margin-top: 4px; padding: 14px; border-radius: var(--r-md); background: var(--bg); }
+.stand-date > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.stand-date > div b { font-family: var(--font-display); font-weight: 600; font-size: 18px; line-height: 1.25; }
+.stand-date > div span { font-size: 15px; line-height: 1.4; color: var(--ink-2); }
+.sd-cal { flex: none; width: 76px; overflow: hidden; border: 2px solid var(--line); border-top: 16px solid var(--flame); border-radius: var(--r-md); background: var(--surface); text-align: center; padding: 7px 0; }
+.sd-cal b { display: block; font-family: var(--font-display); font-weight: 600; font-size: 17px; line-height: 1.2; }
+.sd-cal small { display: block; font-size: 14px; font-weight: 700; color: var(--ink-2); }
+.dr-line { display: flex; align-items: flex-start; padding: 16px 8px 14px; border-radius: var(--r-md); background: var(--bg); }
+.dr-line > div { flex: none; width: 96px; display: flex; flex-direction: column; align-items: center; gap: 7px; }
+.dr-line i { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: var(--brand-soft); color: var(--brand); }
+.dr-line .to i { background: var(--gold-soft); color: var(--gold-ink); }
+.dr-line svg { width: 28px; height: 28px; }
+.dr-line b { font-size: 15px; font-weight: 700; line-height: 1.25; text-align: center; }
+.dr-line > span { flex: 1; min-width: 0; margin-top: 4px; padding-bottom: 4px; border-bottom: 3px dotted var(--ink-3); text-align: center; font-size: 15px; font-weight: 700; color: var(--ink-2); }

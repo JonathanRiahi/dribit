@@ -164,20 +164,22 @@ const YES = (k) => `${P(k)} IN ('true', '1')`;
   await seenBy('4d. מי ראה הצעה על המסך: ביום כמה מאז הפתיחה הראשונה',
     "multiIf(dn < 1, 'day 0', dn < 2, 'day 1', dn < 7, 'days 2-6', dn < 30, 'days 7-29', 'day 30+')");
 
-  // 5. every real tap on a partner link: the moment it happened (no ids)
-  await section('5. כל לחיצה על קישור (בלי הצוות): מתי ומי, בלי מזהים',
-    ['date IL', 'partner', 'place', 'day since first open', 'lessons done', 'points', 'status', 'surface', 'hour', 'answered yes before'], `
-    SELECT toString(toDate(${IL})), ${P('partner_id')}, ${P('place')}, ${P('day_n')}, ${P('lessons_done')}, ${P('xp_total')}, ${P('status')}, ${P('surface')}, ${P('local_hour')}, ${P('selfcheck')}
-    FROM events WHERE event = 'partner_link_clicked' AND ${SINCE} AND ${T} ORDER BY timestamp`);
-  await section('5b. האנשים שלחצו על קישור: מה קרה איתם אחר כך (בלי מזהים)',
-    ['tap date IL', 'active days in total', 'lessons finished in total', 'days active after the tap', 'last seen IL', 'points now'], `
-    SELECT toString(toDate(toTimeZone(k.tk, 'Asia/Jerusalem'))), uniq(toDate(toTimeZone(e.timestamp, 'Asia/Jerusalem'))), uniqIf(toString(e.properties.lesson_id), e.event = 'lesson_completed'),
-      uniqIf(toDate(toTimeZone(e.timestamp, 'Asia/Jerusalem')), toDate(toTimeZone(e.timestamp, 'Asia/Jerusalem')) > toDate(toTimeZone(k.tk, 'Asia/Jerusalem'))),
-      toString(toDate(toTimeZone(max(e.timestamp), 'Asia/Jerusalem'))), max(toFloat(e.properties.xp_total))
-    FROM events e JOIN (
-      SELECT person_id, min(timestamp) AS tk FROM events WHERE event = 'partner_link_clicked' AND ${SINCE} AND ${T} GROUP BY person_id
-    ) k ON e.person_id = k.person_id
-    WHERE e.timestamp >= toDateTime('2026-10-01 00:00:00') GROUP BY k.person_id, k.tk ORDER BY k.tk`);
+  // 5. the taps on a partner link, in groups. Never a row per tap or per person: a date, a status and a number of points
+  // side by side can point at one person, and this log is public.
+  await section('5. לחיצות על קישור (בלי הצוות), לפי שבוע (מיום ראשון) וחברה', ['week from', 'partner', 'taps', 'people'], `
+    SELECT toString(toStartOfWeek(toDate(${IL}), 0)), ${P('partner_id')}, count(), uniq(person_id)
+    FROM events WHERE event = 'partner_link_clicked' AND ${SINCE} AND ${T} GROUP BY 1, 2 ORDER BY 1, 2`);
+  await section('5b. האנשים שלחצו על קישור: מה קרה איתם אחר כך, יחד',
+    ['people who tapped', 'tapped on their first day', 'finished 1+ lesson', 'finished 3+ lessons', 'active on a later day after the tap'], `
+    SELECT count(), countIf(td = d0), countIf(ls >= 1), countIf(ls >= 3), countIf(aft > 0) FROM (
+      SELECT k.person_id AS pid, toDate(toTimeZone(any(k.tk), 'Asia/Jerusalem')) AS td,
+        toDate(toTimeZone(minIf(e.timestamp, e.event IN ('app_opened', 'day_started')), 'Asia/Jerusalem')) AS d0,
+        uniqIf(toString(e.properties.lesson_id), e.event = 'lesson_completed') AS ls,
+        countIf(e.event IN ('app_opened', 'day_started') AND toDate(toTimeZone(e.timestamp, 'Asia/Jerusalem')) > toDate(toTimeZone(k.tk, 'Asia/Jerusalem'))) AS aft
+      FROM events e JOIN (
+        SELECT person_id, min(timestamp) AS tk FROM events WHERE event = 'partner_link_clicked' AND ${SINCE} AND ${T} GROUP BY person_id
+      ) k ON e.person_id = k.person_id
+      WHERE e.timestamp >= toDateTime('2026-10-01 00:00:00') GROUP BY k.person_id)`);
 
   // 6. the weekly trend (Sunday to Saturday, Israel)
   await section('6. לפי שבוע (ראשון עד שבת, ישראל): פעילים, ראו הצעה על המסך, פתחו, ענו, לחצו',

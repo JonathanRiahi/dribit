@@ -1,0 +1,23 @@
+# Notes check: fails when a comment in a file that the site serves says something internal about a partner.
+# The log prints only the file, the line and the rule. See tools/notes-check.js.
+name: Notes check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node tools/notes-check.js
