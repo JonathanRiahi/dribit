@@ -81,6 +81,11 @@
     ff: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12.5 5.2v13.6L2.8 12zM21.5 5.2v13.6L11.8 12z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
     heart: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.2l-1.4-1.3C5.4 15.3 2 12.2 2 8.4 2 5.3 4.4 3 7.5 3c1.7 0 3.4.8 4.5 2.1C13.1 3.8 14.8 3 16.5 3 19.6 3 22 5.3 22 8.4c0 3.8-3.4 6.9-8.6 11.5z"/></svg>',
     rescue: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M5.6 5.6l3.6 3.6M14.8 14.8l3.6 3.6M18.4 5.6l-3.6 3.6M9.2 14.8l-3.6 3.6"/></svg>',
+    jarOne: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v2l1.5 2.5V19a2 2 0 01-2 2h-9a2 2 0 01-2-2v-7.5L7 9zM8 4h8M9 15h6"/></svg>',
+    trend: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16M5 15l4.5-5 3.5 3L19 6M15 6h4v4"/></svg>',
+    bankHouse: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 9.5L12 4l8.5 5.5zM6 10v7M10 10v7M14 10v7M18 10v7M3.5 20h17"/></svg>',
+    gradCap: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9.5L12 5l9.5 4.5L12 14zM6.5 11.5V16c3 2.5 8 2.5 11 0v-4.5M21.5 9.5V15"/></svg>',
+    coinStack: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="7" rx="7" ry="3"/><path d="M5 7v5c0 1.7 3.1 3 7 3s7-1.3 7-3V7M5 12v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"/></svg>',
     bell: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a1.5 1.5 0 011.5 1.5v.9A6 6 0 0118 10v4.2l1.7 2.3a1 1 0 01-.8 1.6H5.1a1 1 0 01-.8-1.6L6 14.2V10a6 6 0 014.5-5.6v-.9A1.5 1.5 0 0112 2zm-2.5 17.5h5a2.5 2.5 0 01-5 0z"/></svg>',
     dots: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>',
     // a beach umbrella: a day off for the streak
@@ -3567,7 +3572,7 @@
   // not know it yet (the "how much is left" tool may already have the enlistment date). From the first of that month one
   // sheet over home says so, once. In the iPhone app, with the reminders on, the phone also shows one message that day.
   // The month stays on the phone: the events carry only a range of months.
-  var DR = (ST.later && ST.later.remind) || {}, disRemPick = false, disRemOwn = false; // disRemOwn: a reminder was cancelled, so next time the person picks the month
+  var DR = (ST.later && ST.later.remind) || {}, disRemPick = 0, disRemOwn = false; // disRemPick: how many months are offered (0 = not choosing). disRemOwn: a reminder was cancelled, so next time the person picks the month
   function disRemOn() { return !!DR.enabled && leftSoldier(); } // who is asked
   // a reminder that was set and was not shown yet. Someone who was discharged before the day still gets it (the grant comes
   // up to 60 days later), and can still cancel it
@@ -3583,29 +3588,33 @@
   }
   function disRemAsk(place) {
     var r = S.disRem, dp = ' data-place="' + esc(place) + '"', now = new Date(), opts = '';
+    var head = function (t) { return '<div class="stand-ask"><span class="rc-ic">' + ICON.bell + '</span><b>' + esc(t) + '</b></div>'; };
     // only while it is still ahead: after it was shown (or its time passed) there is nothing left to promise
     if (disRemLive()) {
       var due = parseDay(r.due), ahead = dayKey() < r.due;
-      return '<div class="stand-ans">' + ICON.bell + '<span>' + (!ahead ? esc(DR.next) : r.due === r.month + '-01' ? fillIn(DR.set, { month: disRemName(r.month) }) : fillIn(DR.setDay, { date: due.getDate() + '.' + (due.getMonth() + 1) })) + '</span></div>' +
-        (ahead ? '<p class="stand-p">' + esc(IS_NATIVE && S.reminder && S.reminder.on ? DR.wherePhone : DR.whereApp) + '</p>' : '') +
+      var first = r.due === r.month + '-01', mName = LEFT_MONTHS[due.getMonth()];
+      return (!ahead ? '<div class="stand-ans">' + ICON.bell + '<span>' + esc(DR.next) + '</span></div>' :
+        '<div class="stand-date"><span class="sd-cal" aria-hidden="true"><b>' + (first ? mName : due.getDate()) + '</b><small>' + (first ? due.getFullYear() : mName) + '</small></span><div>' +
+        '<b>' + (first ? fillIn(DR.set, { month: disRemName(r.month) }) : fillIn(DR.setDay, { date: due.getDate() + '.' + (due.getMonth() + 1) })) + '</b>' +
+        '<span>' + esc(IS_NATIVE && S.reminder && S.reminder.on ? DR.wherePhone : DR.whereApp) + '</span></div></div>') +
         '<button class="link quiet" data-act="discharge-remind" data-v="off"' + dp + '>' + esc(DR.off) + '</button>';
     }
     if (r) return '<p class="stand-p">' + esc(ST.later.done) + '</p>' + standLesson(BY_ID[ST.later.lessonId]);
     if (disRemPick) {
-      for (var i = 0; i < 36; i++) {
+      for (var i = 0; i < disRemPick; i++) {
         var m = dayKey(new Date(now.getFullYear(), now.getMonth() + i, 1)).slice(0, 7);
-        opts += '<option value="' + m + '">' + disRemName(m) + '</option>';
+        opts += '<button class="chip-btn" data-act="discharge-month" data-v="' + m + '"' + dp + '>' + LEFT_MONTHS[+m.slice(5) - 1] + '<small>' + m.slice(0, 4) + '</small></button>';
       }
-      return '<b class="stand-q2">' + esc(DR.when) + '</b><label class="left-sel"><select required data-act="discharge-month"' + dp + ' aria-label="' + esc(DR.when) + '">' +
-        '<option value="" selected disabled>' + esc(DR.pick) + '</option>' + opts + '</select>' + ICON.chevron + '</label>';
+      return head(DR.when) + '<div class="stand-months" role="group" aria-label="' + esc(DR.when) + '">' + opts + '</div>' +
+        (disRemPick < 36 ? '<button class="link quiet" data-act="discharge-month" data-v="more"' + dp + '>' + esc(DR.more) + '</button>' : '');
     }
-    return '<b class="stand-q2">' + esc(DR.q) + '</b><div class="stand-chips"><button class="chip-btn" data-act="discharge-remind" data-v="yes"' + dp + '>' + esc(DR.yes) + '</button>' +
-      '<button class="chip-btn" data-act="discharge-remind" data-v="no"' + dp + '>' + esc(DR.no) + '</button></div>';
+    return head(DR.q) + '<div class="stand-row"><button class="btn" data-act="discharge-remind" data-v="yes"' + dp + '>' + esc(DR.yes) + '</button>' +
+      '<button class="btn text" data-act="discharge-remind" data-v="no"' + dp + '>' + esc(DR.no) + '</button></div>';
   }
   function disRemSet(month, known, place) {
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month || '')) return;
     var today = dayKey(), first = month + '-01', n = (+month.slice(0, 4) - +today.slice(0, 4)) * 12 + (+month.slice(5) - +today.slice(5, 7));
-    disRemPick = false;
+    disRemPick = 0;
     // a discharge in this very month: a week from now
     S.disRem = { month: month, due: first > today ? first : dayKey(addDays(parseDay(today), 7)), day: today, shown: null };
     save();
@@ -3615,7 +3624,7 @@
   function disRemClear() {
     // true = one was still waiting (a reminder that was already shown is not a cancelled one)
     var had = !!(S.disRem && S.disRem.month), live = disRemLive();
-    S.disRem = null; disRemPick = false;
+    S.disRem = null; disRemPick = 0;
     if (had) { save(); if (IS_NATIVE) nativeReminderPlan(); }
     return live;
   }
@@ -3639,7 +3648,9 @@
     track('discharge_reminder_shown', { from: from || 'home', days_since_set: isDayKey(r.day) ? daysBetween(r.day, dayKey()) : null, lessons_done: doneCount() });
     flush();
     var tool = toolInfo('discharge');
-    openSheet('<div class="follow" data-follow="discharge"><div class="ask-ic">' + ICON.bell + '</div><h3>' + esc(DR.title) + '</h3><p class="lead">' + esc(DR.lead) + '</p>' +
+    openSheet('<div class="follow" data-follow="discharge"><div class="ask-ic">' + ICON.bell + '</div><h3>' + esc(DR.title) + '</h3>' +
+      '<div class="dr-line"><div><i>' + ICON.gradCap + '</i><b>' + esc(DR.from) + '</b></div><span>' + esc(DR.gap) + '</span><div class="to"><i>' + ICON.coinStack + '</i><b>' + esc(DR.to) + '</b></div></div>' +
+      '<p class="lead">' + esc(DR.lead) + '</p>' +
       (tool && tool.open ? '<button class="btn" data-act="tool" data-id="discharge" data-from="discharge_reminder">' + esc(DR.calc) + '</button>' : '') +
       '<button class="btn ghost" data-act="home-offer" data-from="discharge_reminder">' + esc(DR.compare) + '</button>' +
       '<button class="btn text" data-act="close-sheet">' + esc(DR.later) + '</button></div>', 'ask-follow');
@@ -3658,8 +3669,8 @@
     if (!homeOfferSeen) setTimeout(homeOfferWatch, 0);
     var before = false;
     try { before = !!localStorage.getItem(HOME_OFFER_SEEN); } catch (e) { /* ignore */ }
-    return '<div class="card reminder-card home-offer' + (before ? ' home-offer-seen' : '') + '"><div class="eyebrow">' + esc(livePartners().length ? C.eyebrow : 'השוואה · לא המלצה') + '</div><div class="rc-head"><span class="rc-ic">' + ICON.coins + '</span><div>' +
-      '<b>' + esc(C.title) + '</b><span>' + esc(C.text) + '</span></div></div>' +
+    return '<div class="card reminder-card home-offer' + (before ? ' home-offer-seen' : '') + '"><div class="eyebrow">' + esc(livePartners().length ? C.eyebrow : 'השוואה · לא המלצה') + '</div><b class="ho-title">' + esc(C.title) + '</b>' +
+      '<div class="ho-tiles">' + (C.tiles || []).map(function (t) { return '<div class="ho-tile ' + esc(t.id) + '">' + (ICON[t.icon] || '') + '<span>' + esc(t.label) + '</span></div>'; }).join('') + '</div>' +
       '<div class="row"><button class="btn" data-act="home-offer" data-from="home">' + esc(C.cta) + '</button><button class="btn text" data-act="home-offer-hide">' + esc(C.later) + '</button></div></div>';
   }
   // counted like the offers (offersWatch): only after a second on the screen with nothing over it, because home may glide
@@ -12629,9 +12640,22 @@
           track('discharge_reminder_answered', { answer: rv === 'yes' ? 'yes' : 'no', known: !!known, place: rPlace });
           if (rv === 'no') { S.disRem = { no: true }; save(); }
           else if (known) disRemSet(known, true, rPlace);
-          else disRemPick = true;
+          else disRemPick = 9;
         }
         sfx.tap(); standRedraw(rBox);
+        break;
+      }
+      case 'discharge-month': {
+        var mv = el.getAttribute('data-v'), mBox = el.closest('.stand');
+        if (!disRemPick) break; // a second tap on a month that was already chosen
+        if (mv === 'more') disRemPick = Math.min(36, disRemPick + 9);
+        else disRemSet(mv, false, el.getAttribute('data-place') || null);
+        sfx.tap(); standRedraw(mBox);
+        // the long list is gone: keep the answer on the screen
+        if (mv !== 'more') Array.prototype.forEach.call(document.querySelectorAll('.stand[data-place="' + mBox.getAttribute('data-place') + '"] .stand-date'), function (b) {
+          var t = b.getBoundingClientRect();
+          if (t.height && (t.top < 70 || t.bottom > innerHeight - 110)) b.scrollIntoView({ block: 'center' });
+        });
         break;
       }
       case 'home-offer': sfx.tap(); homeOfferOpen(el.getAttribute('data-from')); break;
@@ -13030,7 +13054,6 @@
       var ca = e.target.getAttribute && e.target.getAttribute('data-act');
       if (ca === 'tool-num') toolTyped(e.target, true);
       else if (ca === 'tm-time') tmOtherTyped(e.target);
-      else if (ca === 'discharge-month') { var mBox = e.target.closest('.stand'); disRemSet(e.target.value, false, e.target.getAttribute('data-place')); standRedraw(mBox); }
       else if (ca === 'tool-range') leftRanged(e.target, true);
       else if (ca === 'grant-range') grantRanged(e.target, true);
       // 0.49: the enlistment month and year are plain <select>s (the phone's own wheel)
